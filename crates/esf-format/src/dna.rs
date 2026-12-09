@@ -7,7 +7,7 @@ use esf_data::Info;
 use esf_dogma_engine::{Fit, Slot};
 
 use crate::flags::{EFFECT_RACKS, Place};
-use crate::hull::{is_container, is_ship};
+use crate::hull::{into_cargo, is_container, is_ship};
 use crate::listed::{ByInfo, Listed, fit, to_fit_items};
 
 /// Why a DNA could not be loaded.
@@ -54,7 +54,7 @@ fn number<T: std::str::FromStr>(field: &str) -> Result<T, Error> {
 /// A DNA is `<ship>:<type>;<quantity>:...::`; a type ending in `_` is in the
 /// cargo. A module fills the next free slots of its rack, up to eight; drones
 /// and fighters go in their bay, and anything else in the cargo, charges and
-/// implants too. A DNA without its closing `::` was cut short, and its last
+/// implants too. A container holds everything in its cargo. A DNA without its closing `::` was cut short, and its last
 /// item is left out.
 pub fn load_dna(info: &impl Info, dna: &str) -> Result<Fit, Error> {
     let dna = dna.trim();
@@ -120,8 +120,11 @@ pub fn load_dna(info: &impl Info, dna: &str) -> Result<Fit, Error> {
     let ship = info
         .get_type(ship_type_id)
         .ok_or(Error::UnknownTypeId(ship_type_id))?;
-    if !is_ship(&ship) && !is_container(&ship) {
-        return Err(Error::NotAShip(ship_type_id));
-    }
-    Ok(fit(None, ship_type_id, to_fit_items(&ByInfo(info), listed)))
+    let items = to_fit_items(&ByInfo(info), listed);
+    let items = match () {
+        _ if is_container(&ship) => into_cargo(items),
+        _ if is_ship(&ship) => items,
+        _ => return Err(Error::NotAShip(ship_type_id)),
+    };
+    Ok(fit(None, ship_type_id, items))
 }

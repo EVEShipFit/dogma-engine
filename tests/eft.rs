@@ -63,6 +63,38 @@ fn round_trip(eft: &str) {
 }
 
 #[test]
+fn a_container_holds_everything_in_its_cargo() {
+    let eft = "\
+[Giant Secure Container, Stash]
+Damage Control II
+720mm Howitzer Artillery II, Republic Fleet EMP M
+
+Warrior II x5
+
+Republic Fleet EMP M x1000
+Damage Control II x2
+
+Ocular Filter - Basic
+";
+    let fit = load_eft(eft).unwrap();
+    let held: Vec<_> = fit
+        .items
+        .iter()
+        .map(|item| (item.slot, item.state, item.quantity, item.charge.is_none()))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            (Slot::Cargo, State::Offline, 3, true),
+            (Slot::Cargo, State::Offline, 1001, true),
+            (Slot::Cargo, State::Offline, 1, true),
+            (Slot::Cargo, State::Offline, 5, true),
+            (Slot::Cargo, State::Offline, 1, true),
+        ]
+    );
+}
+
+#[test]
 fn round_trips_every_section() {
     round_trip(EVERYTHING);
 }

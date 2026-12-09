@@ -156,6 +156,28 @@ fn takes_a_deployable() {
 }
 
 #[test]
+fn a_container_holds_everything_in_its_cargo() {
+    let dna = dna(
+        "Small Secure Container",
+        &[
+            ("Damage Control II", 2),
+            ("Hammerhead II", 5),
+            ("High-grade Snake Alpha", 1),
+            ("Damage Control II_", 1),
+        ],
+    );
+    let fit = load_dna(info(), &dna).unwrap();
+    assert_eq!(
+        items(&fit),
+        [
+            item("Damage Control II", Slot::Cargo, 3),
+            item("Hammerhead II", Slot::Cargo, 5),
+            item("High-grade Snake Alpha", Slot::Cargo, 1),
+        ]
+    );
+}
+
+#[test]
 fn needs_a_ship() {
     let dna = format!("{};1::", id("Damage Control II"));
     assert_eq!(load_dna(info(), &dna).unwrap_err(), Error::NoShip);
