@@ -121,6 +121,9 @@ pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
         ));
     };
 
+    /* What a container lists is what it holds, like a fit without a ship. */
+    let container = lookup.classify(hull) == Kind::Container;
+
     let mut items = Vec::new();
     let mut counters = [0; 7];
 
@@ -173,6 +176,11 @@ pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
                 base: type_id,
                 attributes: attributes.collect::<Result<_, _>>()?,
             });
+        }
+
+        if container {
+            items.push(item);
+            continue;
         }
 
         let character_slot = |attribute_id| {

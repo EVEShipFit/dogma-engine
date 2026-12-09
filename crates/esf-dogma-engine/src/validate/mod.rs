@@ -8,7 +8,7 @@ use tsify::Tsify;
 use esf_data::{Info, eve};
 
 use crate::calculate::{
-    CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, CATEGORY_STRUCTURE,
+    CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, CATEGORY_SHIP, CATEGORY_STRUCTURE,
     CATEGORY_STRUCTURE_MODULE, Calculation, ItemResult, is_hull, is_mode, is_module_category,
     is_skill,
 };
@@ -99,6 +99,9 @@ pub enum Rule {
     },
     /// Another subsystem covers the same part of the ship.
     SubsystemTaken,
+    /// An implant or booster on a hull no pilot flies: a structure, container
+    /// or deployable. It does nothing there.
+    NoPilot,
     /// A skill the character is missing, or has not trained far enough.
     Skill {
         /// The type id of the skill.

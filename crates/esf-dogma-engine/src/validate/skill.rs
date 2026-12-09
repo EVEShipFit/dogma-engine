@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use esf_data::Info;
 
-use super::{Context, ItemResult, Rule, Target, Violation};
+use super::{CATEGORY_SHIP, Context, ItemResult, Rule, Target, Violation};
+use crate::fit::Slot;
 
 /// A skill an item asks for, as the pair of attributes naming it and the
 /// level it wants.
@@ -25,8 +26,14 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
 
     report(context, &required, context.ship(), Target::Ship, found);
 
+    /* An implant or booster without a pilot does nothing; it is `no_pilot` instead. */
+    let piloted = context.ship_category_id() == CATEGORY_SHIP;
+
     for item in &context.items {
         if !item.is_used() {
+            continue;
+        }
+        if !piloted && matches!(item.fit.slot, Slot::Implant(_) | Slot::Booster(_)) {
             continue;
         }
 

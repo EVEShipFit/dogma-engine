@@ -9,7 +9,7 @@ use super::attribute_ids::{
 use super::item::{
     Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Object, Origin,
 };
-use super::{CATEGORY_STRUCTURE, Info, Objects, Pass};
+use super::{CATEGORY_SHIP, CATEGORY_STRUCTURE, Info, Objects, Pass};
 use crate::fit::Slot;
 use crate::projection::ProjectedBuff;
 
@@ -467,11 +467,14 @@ impl Pass for PassTwo {
         collect_buff_effects(info, &objects.buffs, &mut effects);
 
         /* A structure is not the pilot's ship; only the structure skills, via
-         * the structure domain, reach it. Implants and boosters not at all. */
+         * the structure domain, reach it. Implants and boosters need a pilot
+         * to plug into, which only a ship has; not a structure, container or
+         * deployable. */
         let structure_fit = objects.ship.category_id == CATEGORY_STRUCTURE;
+        let piloted = objects.ship.category_id == CATEGORY_SHIP;
 
         for (index, item) in objects.items.iter_mut().enumerate() {
-            if structure_fit && item.is_on_char() {
+            if !piloted && item.is_on_char() {
                 item.state = ItemState::Passive;
                 continue;
             }

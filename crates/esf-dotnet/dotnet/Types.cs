@@ -315,6 +315,7 @@ public abstract record Target
 [JsonDerivedType(typeof(NotAFighter), "not_a_fighter")]
 [JsonDerivedType(typeof(SlotTaken), "slot_taken")]
 [JsonDerivedType(typeof(SubsystemTaken), "subsystem_taken")]
+[JsonDerivedType(typeof(NoPilot), "no_pilot")]
 [JsonDerivedType(typeof(ShipRestricted), "ship_restricted")]
 [JsonDerivedType(typeof(CapitalItem), "capital_item")]
 [JsonDerivedType(typeof(StructureItem), "structure_item")]
@@ -340,6 +341,7 @@ public abstract record Rule
     public sealed record NotAFighter : Rule;
     public sealed record SlotTaken : Rule;
     public sealed record SubsystemTaken : Rule;
+    public sealed record NoPilot : Rule;
     public sealed record ShipRestricted : Rule;
     public sealed record CapitalItem : Rule;
     public sealed record StructureItem : Rule;

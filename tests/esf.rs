@@ -183,6 +183,26 @@ fn calculates_a_container_or_deployable() {
 }
 
 #[test]
+fn a_container_holds_what_it_lists() {
+    let fits = load(
+        "%esf/1\nGiant Secure Container\n\nHigh-grade Snake Alpha\nStandard Blue Pill Booster\n5x Hammerhead II\n",
+    );
+    let fit = to_fit(info(), &fits[0]).unwrap();
+    assert_eq!(fit.items.len(), 3);
+    for item in &fit.items {
+        assert_eq!(item.slot, Slot::Cargo);
+        assert_eq!(item.state, State::Offline);
+    }
+    let drones = info_name().type_name_to_id("Hammerhead II").unwrap();
+    let drones = fit
+        .items
+        .iter()
+        .find(|item| item.type_id == drones)
+        .unwrap();
+    assert_eq!(drones.quantity, 5);
+}
+
+#[test]
 fn the_main_fit_is_the_one_not_carried() {
     let fits = load("%esf/1\nHeron \"Scout\"\n\n%esf/1\nRaven\nHeron \"Scout\" @frigate\n");
     assert_eq!(main_fit(&fits).unwrap().hull, fits[1].hull);

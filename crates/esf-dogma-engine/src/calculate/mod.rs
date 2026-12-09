@@ -97,7 +97,7 @@ trait Pass {
     fn pass(info: &impl Info, objects: &mut Objects);
 }
 
-const CATEGORY_SHIP: i32 = 6;
+pub(crate) const CATEGORY_SHIP: i32 = 6;
 const CATEGORY_MODULE: i32 = 7;
 const CATEGORY_SKILL: i32 = 16;
 pub(crate) const CATEGORY_DRONE: i32 = 18;
