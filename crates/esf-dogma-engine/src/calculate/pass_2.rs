@@ -9,7 +9,7 @@ use super::attribute_ids::{
 use super::item::{
     Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Object, Origin,
 };
-use super::{CATEGORY_SHIP, CATEGORY_STRUCTURE, Info, Objects, Pass};
+use super::{CATEGORY_SHIP, Info, Objects, Pass};
 use crate::fit::Slot;
 use crate::projection::ProjectedBuff;
 
@@ -466,11 +466,10 @@ impl Pass for PassTwo {
         }
         collect_buff_effects(info, &objects.buffs, &mut effects);
 
-        /* A structure is not the pilot's ship; only the structure skills, via
-         * the structure domain, reach it. Implants and boosters need a pilot
-         * to plug into, which only a ship has; not a structure, container or
-         * deployable. */
-        let structure_fit = objects.ship.category_id == CATEGORY_STRUCTURE;
+        /* Only a ship is the pilot's: implants and boosters plug into the
+         * pilot, and skills reach the hull via the ship domain. A structure
+         * has its own skills, via the structure domain; a container or
+         * deployable none. */
         let piloted = objects.ship.category_id == CATEGORY_SHIP;
 
         for (index, item) in objects.items.iter_mut().enumerate() {
@@ -488,7 +487,7 @@ impl Pass for PassTwo {
             }
         }
         for (index, skill) in objects.skills.iter_mut().enumerate() {
-            skill.collect_effects(info, Object::Skill(index), structure_fit, &mut effects);
+            skill.collect_effects(info, Object::Skill(index), !piloted, &mut effects);
         }
 
         let item_skills: Vec<_> = objects
