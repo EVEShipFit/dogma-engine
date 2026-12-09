@@ -3,19 +3,18 @@
 use esf::Kind;
 use esf_data::{InfoEsf, eve};
 
-const CATEGORY_SHIP: i32 = 6;
+use crate::hull::{is_container, is_ship};
+
 const CATEGORY_MODULE: i32 = 7;
 const CATEGORY_CHARGE: i32 = 8;
 const CATEGORY_DRONE: i32 = 18;
 const CATEGORY_IMPLANT: i32 = 20;
 const CATEGORY_SUBSYSTEM: i32 = 32;
-const CATEGORY_STRUCTURE: i32 = 65;
 const CATEGORY_STRUCTURE_MODULE: i32 = 66;
 const CATEGORY_FIGHTER: i32 = 87;
 
 const GROUP_BOOSTER: i32 = 303;
 const GROUP_SHIP_MODIFIERS: i32 = 1306;
-const GROUP_CONTAINERS: [i32; 4] = [12, 340, 448, 649];
 
 const EFFECT_LO_POWER: i32 = 11;
 const EFFECT_HI_POWER: i32 = 12;
@@ -47,11 +46,13 @@ impl<'a, I: InfoEsf> Lookup<'a, I> {
         if r#type.group_id() == GROUP_SHIP_MODIFIERS {
             return Kind::Mode;
         }
-        if GROUP_CONTAINERS.contains(&r#type.group_id()) {
+        if is_container(&r#type) {
             return Kind::Container;
         }
+        if is_ship(&r#type) {
+            return Kind::Hull;
+        }
         match r#type.category_id() {
-            CATEGORY_SHIP | CATEGORY_STRUCTURE => Kind::Hull,
             CATEGORY_SUBSYSTEM => Kind::Sub,
             CATEGORY_MODULE | CATEGORY_STRUCTURE_MODULE => self
                 .info

@@ -2,6 +2,7 @@
 //!
 //! The rules of the format itself are tested by the esf/1 test suite.
 
+use esf_data::InfoName;
 use esf_dogma_engine::{Slot, State};
 use esf_format::esf::{
     EsfFit, Location, decode_base64url, encode_base64url, from_fit, load_esf, main_fit, save_esf,
@@ -167,6 +168,18 @@ Gyrostabilizer II !off
 fn cannot_calculate_a_fit_without_a_ship() {
     let fits = load("%esf/1\n- \"Contract\"\nDamage Control II\n");
     assert!(to_fit(info(), &fits[0]).is_err());
+}
+
+#[test]
+fn calculates_a_container_or_deployable() {
+    for hull in ["Small Secure Container", "Small Mobile Siphon Unit"] {
+        let fits = load(&format!("%esf/1\n{hull}\n\n104x Hydrocarbons\n"));
+        let fit = to_fit(info(), &fits[0]).unwrap();
+        assert_eq!(fit.ship.type_id, info_name().type_name_to_id(hull).unwrap());
+        assert_eq!(fit.items.len(), 1, "{hull}");
+        assert_eq!(fit.items[0].slot, Slot::Cargo, "{hull}");
+        assert_eq!(fit.items[0].quantity, 104, "{hull}");
+    }
 }
 
 #[test]

@@ -1,0 +1,37 @@
+{
+  "attackers": [
+    {
+      "alliance_id": 99003091,
+      "character_id": 92328162,
+      "corporation_id": 98134266,
+      "damage_done": 80317,
+      "final_blow": true,
+      "security_status": -2.1,
+      "ship_type_id": 11377,
+      "weapon_type_id": 27351
+    }
+  ],
+  "killmail_id": 65489964,
+  "killmail_time": "2017-10-23T15:22:12Z",
+  "solar_system_id": 30003802,
+  "victim": {
+    "alliance_id": 99001258,
+    "character_id": 972172697,
+    "corporation_id": 98468592,
+    "damage_taken": 80317,
+    "items": [
+      {
+        "flag": 5,
+        "item_type_id": 16651,
+        "quantity_dropped": 104,
+        "singleton": 0
+      }
+    ],
+    "position": {
+      "x": -1370406750208.6272,
+      "y": -220831209503.11478,
+      "z": 522986247747.4959
+    },
+    "ship_type_id": 33477
+  }
+}

@@ -18,7 +18,10 @@ const CATEGORY_CELESTIAL: i32 = 2;
 const CATEGORY_SHIP: i32 = 6;
 const CATEGORY_CHARGE: i32 = 8;
 const CATEGORY_SKILL: i32 = 16;
+const CATEGORY_DEPLOYABLE: i32 = 22;
 const CATEGORY_STRUCTURE: i32 = 65;
+
+const GROUP_CONTAINERS: [i32; 4] = [12, 340, 448, 649];
 
 const MAX_BUFF_ID: i32 = 10_000;
 
@@ -51,6 +54,18 @@ static POOLS: LazyLock<Pools> = LazyLock::new(|| {
             .map(|r#type| r#type.id())
             .collect()
     };
+
+    /* Every hull: ships, structures, containers and deployables. */
+    let ships: Vec<i32> = SDE
+        .types()
+        .filter(|r#type| {
+            matches!(
+                r#type.category_id(),
+                CATEGORY_SHIP | CATEGORY_STRUCTURE | CATEGORY_DEPLOYABLE
+            ) || GROUP_CONTAINERS.contains(&r#type.group_id())
+        })
+        .map(|r#type| r#type.id())
+        .collect();
 
     let items: Vec<i32> = SDE
         .types()
@@ -111,7 +126,7 @@ static POOLS: LazyLock<Pools> = LazyLock::new(|| {
         .collect();
 
     Pools {
-        ships: of(&[CATEGORY_SHIP, CATEGORY_STRUCTURE]),
+        ships,
         charges: of(&[CATEGORY_CHARGE]),
         skills: of(&[CATEGORY_SKILL]),
         items,

@@ -7,6 +7,7 @@ use esf_data::Info;
 use esf_dogma_engine::{Fit, Slot};
 
 use crate::flags::{EFFECT_RACKS, Place};
+use crate::hull::{is_container, is_ship};
 use crate::listed::{ByInfo, Listed, fit, to_fit_items};
 
 /// Why a DNA could not be loaded.
@@ -19,7 +20,7 @@ pub enum Error {
     InvalidNumber(String),
     /// No type has this id.
     UnknownTypeId(i32),
-    /// The type exists, but is not a ship or structure.
+    /// The type exists, but is not a ship, structure, container or deployable.
     NotAShip(i32),
 }
 
@@ -36,9 +37,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-const CATEGORY_SHIP: i32 = 6;
 const CATEGORY_DRONE: i32 = 18;
-const CATEGORY_STRUCTURE: i32 = 65;
 const CATEGORY_FIGHTER: i32 = 87;
 
 const SLOTS_PER_RACK: u8 = 8;
@@ -121,7 +120,7 @@ pub fn load_dna(info: &impl Info, dna: &str) -> Result<Fit, Error> {
     let ship = info
         .get_type(ship_type_id)
         .ok_or(Error::UnknownTypeId(ship_type_id))?;
-    if !matches!(ship.category_id(), CATEGORY_SHIP | CATEGORY_STRUCTURE) {
+    if !is_ship(&ship) && !is_container(&ship) {
         return Err(Error::NotAShip(ship_type_id));
     }
     Ok(fit(None, ship_type_id, to_fit_items(&ByInfo(info), listed)))

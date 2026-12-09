@@ -9,6 +9,8 @@ use crate::harness::{info, input, snapshot_json};
 const SHIP: i32 = 117923593;
 const STRUCTURE: i32 = 117621358;
 const CAPSULE: i32 = 138642919;
+/* A Small Mobile Siphon Unit, a deployable with only a cargo hold. */
+const DEPLOYABLE: i32 = 65489964;
 
 fn killmail(id: i32) -> Fit {
     let killmail: EsiKillmail =
@@ -34,6 +36,11 @@ fn loads_a_structure() {
 #[test]
 fn loads_a_capsule() {
     snapshot_json("killmail-capsule", &killmail(CAPSULE));
+}
+
+#[test]
+fn loads_a_deployable() {
+    snapshot_json("killmail-deployable", &killmail(DEPLOYABLE));
 }
 
 #[test]
