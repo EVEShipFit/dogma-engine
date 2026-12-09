@@ -112,9 +112,12 @@ pub fn main_fit(fits: &[EsfFit]) -> Option<&EsfFit> {
 pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
     let lookup = Lookup { info };
     let hull = fit.hull.map(engine_id).transpose()?;
-    let Some(hull) = hull.filter(|hull| lookup.classify(*hull) == Kind::Hull) else {
+    let Some(hull) =
+        hull.filter(|hull| matches!(lookup.classify(*hull), Kind::Hull | Kind::Container))
+    else {
         return Err(Error::Fit(
-            "only a fit of a ship or structure can be calculated".to_string(),
+            "only a fit of a ship, structure, container or deployable can be calculated"
+                .to_string(),
         ));
     };
 

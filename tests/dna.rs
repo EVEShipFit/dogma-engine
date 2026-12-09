@@ -140,6 +140,22 @@ fn takes_a_structure() {
 }
 
 #[test]
+fn takes_a_container() {
+    let dna = dna("Small Secure Container", &[("Hydrocarbons_", 104)]);
+    let fit = load_dna(info(), &dna).unwrap();
+    assert_eq!(fit.ship.type_id, id("Small Secure Container"));
+    assert_eq!(items(&fit), [item("Hydrocarbons", Slot::Cargo, 104)]);
+}
+
+#[test]
+fn takes_a_deployable() {
+    let dna = dna("Small Mobile Siphon Unit", &[("Hydrocarbons_", 104)]);
+    let fit = load_dna(info(), &dna).unwrap();
+    assert_eq!(fit.ship.type_id, 33477);
+    assert_eq!(items(&fit), [item("Hydrocarbons", Slot::Cargo, 104)]);
+}
+
+#[test]
 fn needs_a_ship() {
     let dna = format!("{};1::", id("Damage Control II"));
     assert_eq!(load_dna(info(), &dna).unwrap_err(), Error::NoShip);

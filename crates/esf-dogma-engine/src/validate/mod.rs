@@ -143,7 +143,7 @@ pub enum Rule {
         /// How many may be.
         allowed: u32,
     },
-    /// The hull is not a ship, structure or container.
+    /// The hull is not a ship, structure, container or deployable.
     NotAHull,
     /// The mode is not a tactical mode.
     NotAMode,

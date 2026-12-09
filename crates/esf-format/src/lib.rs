@@ -39,6 +39,7 @@ pub mod killmail;
 pub mod link;
 
 mod flags;
+mod hull;
 mod listed;
 mod post_load;
 

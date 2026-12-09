@@ -1,4 +1,4 @@
-//! A hull that is not a ship, structure or container.
+//! A hull that is not a ship, structure, container or deployable.
 
 use crate::harness::all;
 
@@ -20,6 +20,12 @@ Tornado "Container"
 10x Hammerhead II @cargo
 "#;
 
+const DEPLOYABLE: &str = r#"%esf/1
+Small Mobile Siphon Unit "Deployable"
+
+104x Hydrocarbons
+"#;
+
 const SHIP: &str = r#"%esf/1
 Tornado "Ship"
 "#;
@@ -29,4 +35,5 @@ validation! {
     module = MODULE, skills: all(5), edit: |fit| fit.ship.type_id = 563;
     unknown = SHIP, skills: all(5), edit: |fit| fit.ship.type_id = -1;
     container = CONTAINER, skills: all(5), edit: |fit| fit.ship.type_id = 11489;
+    deployable = DEPLOYABLE, skills: all(5);
 }

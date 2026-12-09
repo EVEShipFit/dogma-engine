@@ -1,0 +1,35 @@
+---
+source: tests/harness/formats.rs
+expression: json
+---
+{
+  "name": "Killmail 65489964",
+  "ship": {
+    "type_id": 33477
+  },
+  "items": [
+    {
+      "type_id": 16651,
+      "slot": {
+        "type": "cargo"
+      },
+      "quantity": 104,
+      "state": "offline",
+      "charge": null
+    }
+  ],
+  "character": {
+    "skills": {},
+    "security_status": 0.0
+  },
+  "environment": {
+    "damage_profile": {
+      "em": 0.25,
+      "explosive": 0.25,
+      "kinetic": 0.25,
+      "thermal": 0.25
+    },
+    "security": "high_sec",
+    "reactive_armor": "do_not_adapt"
+  }
+}

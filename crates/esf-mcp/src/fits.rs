@@ -301,7 +301,7 @@ impl Game {
                 "{used} of {} fitted, {allowed} allowed",
                 self.type_name(type_id)
             ),
-            Rule::NotAHull => "not a ship, structure or container".to_string(),
+            Rule::NotAHull => "not a ship, structure, container or deployable".to_string(),
             Rule::NotAMode => "the mode is not a tactical mode".to_string(),
             Rule::NotASkill { type_id } => format!("{} is not a skill", self.type_name(type_id)),
             Rule::ChargeGroup => "a charge the module does not take".to_string(),

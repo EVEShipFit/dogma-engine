@@ -102,6 +102,7 @@ const CATEGORY_MODULE: i32 = 7;
 const CATEGORY_SKILL: i32 = 16;
 pub(crate) const CATEGORY_DRONE: i32 = 18;
 pub(crate) const CATEGORY_IMPLANT: i32 = 20;
+const CATEGORY_DEPLOYABLE: i32 = 22;
 const CATEGORY_SUBSYSTEM: i32 = 32;
 pub(crate) const CATEGORY_FIGHTER: i32 = 87;
 pub(crate) const CATEGORY_STRUCTURE: i32 = 65;
@@ -110,10 +111,15 @@ const GROUP_CONTAINERS: [i32; 4] = [12, 340, 448, 649];
 const GROUP_SHIP_MODIFIERS: i32 = 1306;
 
 /// Whether the type can be the hull of a fit: a ship, structure or container.
+/// A container is a type in the Cargo Container, Secure Cargo Container, Audit
+/// Log Secure Container or Freight Container group, or in the Deployable
+/// category; it has a cargo hold and no fitting slots.
 pub(crate) fn is_hull(info: &impl Info, type_id: i32) -> bool {
     info.get_type(type_id).is_some_and(|r#type| {
-        matches!(r#type.category_id(), CATEGORY_SHIP | CATEGORY_STRUCTURE)
-            || GROUP_CONTAINERS.contains(&r#type.group_id())
+        matches!(
+            r#type.category_id(),
+            CATEGORY_SHIP | CATEGORY_STRUCTURE | CATEGORY_DEPLOYABLE
+        ) || GROUP_CONTAINERS.contains(&r#type.group_id())
     })
 }
 
