@@ -399,6 +399,8 @@ class _PlainRule(TypedDict):
         "no_pilot",
         "ship_restricted",
         "capital_item",
+        "structure_item",
+        "ship_item",
         "not_a_hull",
         "not_a_mode",
         "charge_group",

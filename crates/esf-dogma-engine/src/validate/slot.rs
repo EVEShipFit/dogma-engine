@@ -76,6 +76,7 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
             found.push(item.violation(Rule::SubsystemTaken));
         }
         if matches!(item.fit.slot, Slot::Implant(_) | Slot::Booster(_))
+            && item.category_id == CATEGORY_IMPLANT
             && context.ship_category_id() != CATEGORY_SHIP
         {
             found.push(item.violation(Rule::NoPilot));

@@ -62,4 +62,5 @@ validation! {
     augmented_structure = AUGMENTED, skills: all(5), edit: |fit| fit.ship.type_id = 35832;
     augmented_container = AUGMENTED, skills: all(5), edit: |fit| fit.ship.type_id = 11489;
     augmented_deployable = AUGMENTED, skills: all(5), edit: |fit| fit.ship.type_id = 33477;
+    augmented_container_untrained = AUGMENTED, skills: all(0), edit: |fit| fit.ship.type_id = 11489;
 }
