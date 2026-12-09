@@ -396,6 +396,7 @@ class _PlainRule(TypedDict):
         "not_an_implant",
         "slot_taken",
         "subsystem_taken",
+        "no_pilot",
         "ship_restricted",
         "capital_item",
         "not_a_hull",

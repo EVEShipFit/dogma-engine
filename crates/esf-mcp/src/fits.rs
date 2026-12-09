@@ -272,6 +272,7 @@ impl Game {
             Rule::SlotTaken => "another item is in this slot".to_string(),
             Rule::WrongSlotIndex { expected } => format!("belongs in slot {expected}"),
             Rule::SubsystemTaken => "another subsystem covers the same part".to_string(),
+            Rule::NoPilot => "no pilot on this hull to take it".to_string(),
             Rule::Skill {
                 type_id,
                 required,

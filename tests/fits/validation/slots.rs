@@ -34,6 +34,13 @@ Rifter "Ship in cargo"
 Torrent @cargo
 "#;
 
+const AUGMENTED: &str = r#"%esf/1
+Rifter "Augmented"
+
+High-grade Snake Alpha
+Standard Blue Pill Booster
+"#;
+
 const LASER: &str = r#"%esf/1
 Thanatos "Laser"
 
@@ -51,4 +58,8 @@ validation! {
     module_in_fighter_tube = LASER, skills: all(5), edit: |fit| fit.items[0].slot = Slot::FighterTube(0);
     module_in_drone_bay = ONE_MODULE, skills: all(5), edit: |fit| fit.items[0].slot = Slot::DroneBay;
     module_in_fighter_bay = LASER, skills: all(5), edit: |fit| fit.items[0].slot = Slot::FighterBay;
+    augmented_ship = AUGMENTED, skills: all(5);
+    augmented_structure = AUGMENTED, skills: all(5), edit: |fit| fit.ship.type_id = 35832;
+    augmented_container = AUGMENTED, skills: all(5), edit: |fit| fit.ship.type_id = 11489;
+    augmented_deployable = AUGMENTED, skills: all(5), edit: |fit| fit.ship.type_id = 33477;
 }

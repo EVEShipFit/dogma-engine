@@ -146,6 +146,7 @@ Each violation has:
   - `slot_taken`: another item of the fit is in this slot too.
   - `wrong_slot_index`: an implant or booster outside the slot it occupies, which is `expected`.
   - `subsystem_taken`: another subsystem covers the same part of the ship.
+  - `no_pilot`: an implant or booster on a structure, container or deployable, which no pilot flies; it does nothing there.
   - `skill`: the character is missing `type_id`, or has it at `level` where the item asks for `required`.
   - `rig_size`: a rig of size `item` where the `ship` takes another.
   - `ship_restricted`: the item cannot go on this ship at all.

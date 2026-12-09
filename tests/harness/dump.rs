@@ -142,6 +142,7 @@ fn dump_rule(info: &impl Info, rule: Rule) -> String {
             type_name(info, type_id)
         ),
         Rule::RigSize { ship, item } => format!("rig_size {item} ship takes {ship}"),
+        Rule::NoPilot => "no_pilot".to_string(),
         Rule::ShipRestricted => "ship_restricted".to_string(),
         Rule::CapitalItem => "capital_item".to_string(),
         Rule::StructureItem => "structure_item".to_string(),

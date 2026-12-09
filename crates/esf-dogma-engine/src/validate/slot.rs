@@ -1,8 +1,8 @@
 use esf_data::Info;
 
 use super::{
-    CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, Context, Item, Rule, SlotKind, Target,
-    Violation, is_module_category,
+    CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, CATEGORY_SHIP, Context, Item, Rule,
+    SlotKind, Target, Violation, is_module_category,
 };
 use crate::fit::Slot;
 
@@ -74,6 +74,11 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
         }
         if subsystem_taken(context, item) {
             found.push(item.violation(Rule::SubsystemTaken));
+        }
+        if matches!(item.fit.slot, Slot::Implant(_) | Slot::Booster(_))
+            && context.ship_category_id() != CATEGORY_SHIP
+        {
+            found.push(item.violation(Rule::NoPilot));
         }
     }
 }

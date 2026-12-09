@@ -373,6 +373,7 @@ sealed interface Rule {
     @Serializable @SerialName("not_a_fighter") data object NotAFighter : Rule
     @Serializable @SerialName("slot_taken") data object SlotTaken : Rule
     @Serializable @SerialName("subsystem_taken") data object SubsystemTaken : Rule
+    @Serializable @SerialName("no_pilot") data object NoPilot : Rule
     @Serializable @SerialName("ship_restricted") data object ShipRestricted : Rule
     @Serializable @SerialName("capital_item") data object CapitalItem : Rule
     @Serializable @SerialName("structure_item") data object StructureItem : Rule
