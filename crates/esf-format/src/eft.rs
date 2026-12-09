@@ -12,6 +12,7 @@ use crate::flags::{
     EFFECT_HI_POWER, EFFECT_LO_POWER, EFFECT_MED_POWER, EFFECT_RACKS, EFFECT_RIG_SLOT,
     EFFECT_SERVICE_SLOT, EFFECT_SUBSYSTEM,
 };
+use crate::hull::{into_cargo, is_container};
 
 /// Why an EFT could not be loaded or saved.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -355,7 +356,7 @@ fn stack_fit_item(
 /// every line ends in `x<quantity>` goes in the drone bay if it holds only
 /// drones, in the fighter bay if it holds only fighters, and in the cargo hold
 /// otherwise. A single `x<quantity>` line among modules is placed by its own
-/// type.
+/// type. A container or deployable holds everything in its cargo.
 ///
 /// A mutated module or drone is written the way PyFa writes it: the line of
 /// its base type ends in `[<n>]`, and a section describes each mutation as
@@ -527,6 +528,12 @@ pub fn load_eft(info: &impl InfoName, eft: &str) -> Result<Fit, Error> {
         }
     }
 
+    if info
+        .get_type(fit.ship.type_id)
+        .is_some_and(|r#type| is_container(&r#type))
+    {
+        fit.items = into_cargo(std::mem::take(&mut fit.items));
+    }
     Ok(fit)
 }
 
