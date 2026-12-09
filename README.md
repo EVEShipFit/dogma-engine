@@ -150,6 +150,8 @@ Each violation has:
   - `rig_size`: a rig of size `item` where the `ship` takes another.
   - `ship_restricted`: the item cannot go on this ship at all.
   - `capital_item`: a capital item on a ship that is not a capital.
+  - `structure_item`: a structure module or fighter on a hull that is not a structure.
+  - `ship_item`: a module or fighter of a ship on a structure.
   - `max_group`: `used` of `group_id` are `limit` (`fitted`, `online` or `active`), where `allowed` may be.
     This is what keeps a second propulsion module from running: an afterburner and a microwarpdrive share a group.
   - `max_type`: `used` of `type_id` are fitted, where `allowed` may be.
