@@ -46,15 +46,8 @@ public static class DogmaEngine
     public static EsiFitting SaveEsiFitting(Fit fit) => Decode<EsiFitting>(Native.SaveEsiFitting(Encode(fit)));
 
     /// <summary>
-    /// Give a fit loaded from EFT, ESI or DNA the states EVE gives it on import:
-    /// <list type="bullet">
-    /// <item>the ship starts in its first mode;</item>
-    /// <item>a cloak or mass entangler is online, not active;</item>
-    /// <item>a module past its group's limit, like a microwarpdrive next to an afterburner, goes a state lower;</item>
-    /// <item>only the drones that fit in space launch, most damaging first;</item>
-    /// <item>fighters fill the empty tubes.</item>
-    /// </list>
-    /// Set the skills in <see cref="Fit.Character"/> first: they decide how many drones launch.
+    /// Set the module, drone and fighter states the fit would get when imported in-game, as EFT, ESI and DNA don't store them.
+    /// Set the skills in <see cref="Fit.Character"/> first.
     /// </summary>
     public static Fit PostLoad(Fit fit) => Decode<Fit>(Native.PostLoad(Encode(fit)));
 

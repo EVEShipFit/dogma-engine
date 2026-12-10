@@ -125,15 +125,9 @@ fn save_esi_fitting<'py>(py: Python<'py>, fit: &Bound<'py, PyAny>) -> PyResult<B
     Ok(pythonize(py, &fitting)?)
 }
 
-/// Give a fit loaded from EFT, ESI or DNA the states EVE gives it on import:
-///
-/// - the ship starts in its first mode;
-/// - a cloak or mass entangler is online, not active;
-/// - a module past its group's limit, like a microwarpdrive next to an afterburner, goes a state lower;
-/// - only the drones that fit in space launch, most damaging first;
-/// - fighters fill the empty tubes.
-///
-/// Set the character's skills first: they decide how many drones launch.
+/// Set the module, drone and fighter states the fit would get when imported
+/// in-game, as EFT, ESI and DNA don't store them. Set the character's skills
+/// first.
 #[pyfunction]
 fn post_load<'py>(py: Python<'py>, fit: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
     let sde = sde()?;

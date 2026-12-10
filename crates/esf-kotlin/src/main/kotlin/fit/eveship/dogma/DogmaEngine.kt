@@ -47,15 +47,8 @@ object DogmaEngine {
         json.decodeFromString(Native.saveEsiFitting(json.encodeToString(fit)))
 
     /**
-     * Give a fit loaded from EFT, ESI or DNA the states EVE gives it on import:
-     *
-     * - the ship starts in its first mode;
-     * - a cloak or mass entangler is online, not active;
-     * - a module past its group's limit, like a microwarpdrive next to an afterburner, goes a state lower;
-     * - only the drones that fit in space launch, most damaging first;
-     * - fighters fill the empty tubes.
-     *
-     * Set the skills in [Fit.character] first: they decide how many drones launch.
+     * Set the module, drone and fighter states the fit would get when imported in-game, as EFT, ESI and DNA don't store them.
+     * Set the skills in [Fit.character] first.
      */
     fun postLoad(fit: Fit): Fit = json.decodeFromString(Native.postLoad(json.encodeToString(fit)))
 
