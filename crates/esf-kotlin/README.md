@@ -47,7 +47,7 @@ val fromEsi = DogmaEngine.loadEsiFitting(fitting)
 val toEsi = DogmaEngine.saveEsiFitting(fit)
 // Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
 val fromDna = DogmaEngine.loadDna(dna)
-// EFT, ESI and DNA have no states; with the skills set, this sets the ones EVE gives an imported fit:
+// EFT, ESI and DNA carry no states; this sets the ones EVE gives on import (set the skills first):
 val settled = DogmaEngine.postLoad(fromEsi.copy(character = Character(skills = skills)))
 // Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
 val fromKillmail = DogmaEngine.loadKillmail(killmail)

@@ -117,8 +117,15 @@ pub fn save_esi_fitting(fit: Ts<Fit>) -> Result<Ts<EsiFitting>, JsError> {
     Ok(fitting.into_ts()?)
 }
 
-/// Set a fit loaded from EFT, an ESI fitting or DNA to the states EVE gives
-/// it on import. Set the skills of the character first.
+/// Give a fit loaded from EFT, ESI or DNA the states EVE gives it on import:
+///
+/// - the ship starts in its first mode;
+/// - a cloak or mass entangler is online, not active;
+/// - a module past its group's limit, like a microwarpdrive next to an afterburner, goes a state lower;
+/// - only the drones that fit in space launch, most damaging first;
+/// - fighters fill the empty tubes.
+///
+/// Set the character's skills first: they decide how many drones launch.
 #[wasm_bindgen]
 pub fn post_load(fit: Ts<Fit>) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
