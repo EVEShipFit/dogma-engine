@@ -65,14 +65,10 @@ def save_esi_fitting(fit: Fit) -> EsiFitting:
     """
 
 def post_load(fit: Fit) -> Fit:
-    """Set a fit loaded from EFT, an ESI fitting or DNA to the states EVE
-    gives it on import. Set the skills of the character first.
+    """Set the module, drone and fighter states the fit would get when
+    imported in-game, as EFT, ESI and DNA don't store them.
 
-    A ship with modes starts in its first; a cloak is online rather than
-    active; of modules with a limit on how many can be online or active, like
-    a microwarpdrive and an afterburner, only the first keep their state; only
-    the drones that fit in space are launched, the most damaging first; and
-    fighters fill the empty tubes.
+    Set the character's skills first.
 
     Raises:
         RuntimeError: the SDE is not loaded.

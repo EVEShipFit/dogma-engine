@@ -64,7 +64,7 @@ const fromEsi = load_esi_fitting(fitting);
 const toEsi = save_esi_fitting(fit);
 /* Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix: */
 const fromDna = load_dna(dna);
-/* EFT, ESI and DNA have no states; with the skills set, this sets the ones EVE gives an imported fit: */
+/* EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first): */
 const settled = post_load({ ...fromEsi, character: { skills } });
 /* Or if you have a killmail, as ESI returns it, for the fit of the ship that died: */
 const fromKillmail = load_killmail(killmail);

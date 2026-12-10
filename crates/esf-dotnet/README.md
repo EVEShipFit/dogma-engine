@@ -43,7 +43,7 @@ var fromEsi = DogmaEngine.LoadEsiFitting(fitting);
 var toEsi = DogmaEngine.SaveEsiFitting(fit);
 // Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
 var fromDna = DogmaEngine.LoadDna(dna);
-// EFT, ESI and DNA have no states; with the skills set, this sets the ones EVE gives an imported fit:
+// EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
 var settled = DogmaEngine.PostLoad(fromEsi with { Character = new Character { Skills = skills } });
 // Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
 var fromKillmail = DogmaEngine.LoadKillmail(killmail);

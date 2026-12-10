@@ -53,7 +53,7 @@ from_esi = dogma.load_esi_fitting(fitting)
 to_esi = dogma.save_esi_fitting(fit)
 # Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
 from_dna = dogma.load_dna(dna)
-# EFT, ESI and DNA have no states; with the skills set, this sets the ones EVE gives an imported fit:
+# EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
 settled = dogma.post_load({**from_esi, "character": {"skills": skills}})
 # Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
 from_killmail = dogma.load_killmail(killmail)

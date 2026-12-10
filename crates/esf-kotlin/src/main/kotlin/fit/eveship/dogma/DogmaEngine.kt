@@ -46,7 +46,10 @@ object DogmaEngine {
     fun saveEsiFitting(fit: Fit): EsiFitting =
         json.decodeFromString(Native.saveEsiFitting(json.encodeToString(fit)))
 
-    /** Set an imported fit to the states EVE gives it on import; set the skills of the character first. */
+    /**
+     * Set the module, drone and fighter states the fit would get when imported in-game, as EFT, ESI and DNA don't store them.
+     * Set the skills in [Fit.character] first.
+     */
     fun postLoad(fit: Fit): Fit = json.decodeFromString(Native.postLoad(json.encodeToString(fit)))
 
     /** Load the fit of the ship that died from a killmail, as ESI returns it. */

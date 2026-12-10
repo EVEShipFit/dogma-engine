@@ -45,7 +45,10 @@ public static class DogmaEngine
     /// <summary>Write a fit as an ESI fitting.</summary>
     public static EsiFitting SaveEsiFitting(Fit fit) => Decode<EsiFitting>(Native.SaveEsiFitting(Encode(fit)));
 
-    /// <summary>Set an imported fit to the states EVE gives it on import; set the skills of the character first.</summary>
+    /// <summary>
+    /// Set the module, drone and fighter states the fit would get when imported in-game, as EFT, ESI and DNA don't store them.
+    /// Set the skills in <see cref="Fit.Character"/> first.
+    /// </summary>
     public static Fit PostLoad(Fit fit) => Decode<Fit>(Native.PostLoad(Encode(fit)));
 
     /// <summary>Load the fit of the ship that died from a killmail, as ESI returns it.</summary>

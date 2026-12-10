@@ -125,8 +125,9 @@ fn save_esi_fitting<'py>(py: Python<'py>, fit: &Bound<'py, PyAny>) -> PyResult<B
     Ok(pythonize(py, &fitting)?)
 }
 
-/// Set a fit loaded from EFT, an ESI fitting or DNA to the states EVE gives
-/// it on import. Set the skills of the character first.
+/// Set the module, drone and fighter states the fit would get when imported
+/// in-game, as EFT, ESI and DNA don't store them. Set the character's skills
+/// first.
 #[pyfunction]
 fn post_load<'py>(py: Python<'py>, fit: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
     let sde = sde()?;

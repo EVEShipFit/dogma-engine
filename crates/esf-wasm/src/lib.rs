@@ -117,8 +117,9 @@ pub fn save_esi_fitting(fit: Ts<Fit>) -> Result<Ts<EsiFitting>, JsError> {
     Ok(fitting.into_ts()?)
 }
 
-/// Set a fit loaded from EFT, an ESI fitting or DNA to the states EVE gives
-/// it on import. Set the skills of the character first.
+/// Set the module, drone and fighter states the fit would get when imported
+/// in-game, as EFT, ESI and DNA don't store them. Set the character's skills
+/// first.
 #[wasm_bindgen]
 pub fn post_load(fit: Ts<Fit>) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
