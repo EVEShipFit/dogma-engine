@@ -27,6 +27,8 @@ const DAMAGE_ATTRIBUTES: [&str; 4] = [
 /// it imports that fit.
 ///
 /// - A ship with modes and none set starts in its first mode.
+/// - A module is in no higher a state than it can reach, so a passive module,
+///   like a capacitor battery or a rig, is online, not active.
 /// - A cloak or mass entangler is online, not active.
 /// - Of a group with a limit on how many can be online or active, like a
 ///   microwarpdrive and an afterburner, the first ones keep their state and
@@ -56,6 +58,12 @@ pub fn post_load(info: &impl InfoEsf, fit: &mut Fit) {
         validate: true,
     };
     let calculation = calculate(info, fit, &options);
+
+    for (item, result) in fit.items.iter_mut().zip(&calculation.items) {
+        if in_rack(item.slot) {
+            item.state = item.state.min(result.max_state);
+        }
+    }
 
     let mut limits: Vec<(State, i32, u32)> = Vec::new();
     let mut too_many_drones = false;

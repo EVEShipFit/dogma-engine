@@ -39,6 +39,20 @@ fn keeps_a_fit_eve_allows() {
 }
 
 #[test]
+fn onlines_a_passive_module() {
+    let eft = "[Rifter, Passive]\nOverdrive Injector System II\n\n1MN Afterburner II\nSmall Cap Battery II\n\n\nSmall Core Defense Field Extender I";
+    assert_eq!(
+        settle(eft, all(5)),
+        [
+            item("Overdrive Injector System II", 1, State::Online),
+            item("1MN Afterburner II", 1, State::Active),
+            item("Small Cap Battery II", 1, State::Online),
+            item("Small Core Defense Field Extender I", 1, State::Online),
+        ]
+    );
+}
+
+#[test]
 fn onlines_a_cloak() {
     let eft = "[Rifter, Cloak]\n\n\nPrototype Cloaking Device I";
     assert_eq!(
@@ -123,7 +137,7 @@ fn onlines_one_of_a_group_with_an_online_limit() {
     assert_eq!(
         settle(eft, all(5)),
         [
-            item("Basic Mining Survey Chipset", 1, State::Active),
+            item("Basic Mining Survey Chipset", 1, State::Online),
             item("ML-3 Compact Mining Survey Chipset", 1, State::Offline),
         ]
     );
