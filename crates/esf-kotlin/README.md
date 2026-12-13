@@ -46,6 +46,27 @@ val esf = DogmaEngine.saveEsf(fit)
 val link = "esf1:" + DogmaEngine.saveEsfLink(fit)
 ```
 
+Every result has its attributes by ID; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
+For example, the EHP and DPS of the fit, and the DPS of each weapon:
+
+```kotlin
+// Attribute IDs, as listed on https://sde.eveship.fit/.
+const val EHP = -43 // ehp
+const val DPS = -12 // damagePerSecondWithoutReload
+
+val ehp = calculation.ship.attributes.getValue(EHP).value
+// A fit without weapons or drones has no DPS at all.
+val dps = calculation.ship.attributes[DPS]?.value ?: 0.0
+println("%.0f EHP, %.1f DPS".format(ehp, dps))
+
+// The results of the items are in the order of the items of the fit.
+for ((item, result) in fit.items.zip(calculation.items)) {
+    result.attributes[DPS]?.let { println("type ${item.typeId}: %.1f DPS".format(it.value)) }
+}
+```
+
+The main repository explains [what Dogma is](https://github.com/EVEShipFit/dogma-engine#what-dogma-is), [which attributes are on the ship, an item, its charge or the character](https://github.com/EVEShipFit/dogma-engine#reading-a-calculation), and [what every field of a fit and a calculation means](https://github.com/EVEShipFit/dogma-engine#input-and-output).
+
 `loadSde` may only be called once per process.
 
 An EFT import matches the English names in `sde.dat`.
@@ -82,7 +103,6 @@ These are `importFitOrNull`, `loadEftOrNull`, `loadDnaOrNull`, `loadLinkOrNull`,
 A call made the wrong way still throws a plain `IllegalArgumentException` (a number the engine does not take) or `IllegalStateException` (calling before `loadSde`).
 Every call is thread-safe, so a thread pool calculates fits in parallel.
 
-What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 
 ### Advanced
 

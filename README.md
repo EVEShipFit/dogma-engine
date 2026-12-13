@@ -15,19 +15,106 @@ This library calculates accurately statistics of an EVE Online ship fit.
 The input are several data-files provided by EVE Online, together with a ship fit.
 The output are all the Dogma attributes of the ship, its items and the character.
 
-## Implementation
+## What Dogma is
 
-This Dogma engine implements a multi-pass approach.
+Dogma is the rules system EVE Online uses for the numbers of ships, and of everything fitted to them or flying them.
+Every ship, module, charge, drone, skill and implant has _attributes_, numbered values like the `maxVelocity` (37) of a ship, the `cpu` (50) a module uses, or the `emDamage` (114) of a charge.
+The SDE, the data EVE publishes, gives the base value of each.
 
-- [pass 1](./crates/esf-dogma-engine/src/calculate/pass_1.rs): collect all the Dogma attributes of the hull and modules.
-- [pass 2](./crates/esf-dogma-engine/src/calculate/pass_2.rs): collect all the Dogma effects of the hull and modules.
-- [pass 3](./crates/esf-dogma-engine/src/calculate/pass_3.rs): apply all the Dogma effects to the hull/modules, calculating the actual Dogma attribute values.
-- [pass 4](./crates/esf-dogma-engine/src/calculate/pass_4.rs): augment the Dogma attributes with EVEShip.fit specific attributes, that are too complex for the Dogma itself to handle.
+What changes those values are _effects_, which every type has too.
+An effect holds modifiers, like "add this attribute of mine to the `maxVelocity` of the ship", or "multiply the rate of fire of every small projectile turret by this".
+That is how a skill boosts a module, a module boosts the ship, and the bonuses of a hull boost its weapons.
+Some modifiers are stacking penalised, so a third damage module adds less than the first.
+
+The engine starts from the base values, applies every effect of the fit the way EVE does, and returns the result:
+the numbers EVE shows in the fitting window and in the "show info" of the ship and its modules.
+
+Dogma knows nothing about effective hitpoints, damage per second or whether the capacitor is stable; EVE works those out in its user interface.
+This engine works those out as well, and returns them as attributes of their own.
+They have a negative ID, to keep them apart from the attributes of EVE, and like those, their IDs do not change.
+
+Every attribute, those of EVE and those this engine adds, is listed with its ID, name, unit and meaning on [sde.eveship.fit](https://sde.eveship.fit/).
+
+## Reading a calculation
+
+A calculation has a result for every part of the fit, and every result has its attributes by ID: the `base` value from the SDE, and the `value` after all effects.
+Which attribute is on which result follows EVE:
+
+- `ship`: the hull, with everything about the ship as a whole.
+  Hitpoints and resistances, speed and agility, signature radius, targeting, capacitor, and the fitting resources it has (`cpuOutput`) and has left (`cpuFree`).
+  The totals of the fit are here too, like `ehp`, `damagePerSecondWithoutReload` of all weapons and drones together, `alignTime` and `capacitorStablePercentage`.
+- `items`: one result per item of the fit, in the same order.
+  A module has what it does and what it costs: the rate of fire (`speed`) of a gun, the `armorDamageAmount` of an armor repairer, the `cpu` it uses.
+  A weapon or drone also has its own `damagePerSecondWithoutReload` and `damageVolley`.
+  Drones, fighters, implants, boosters and cargo are items too.
+  - `charge`: the charge loaded in the module, like ammunition with its damage per damage type.
+- `mode`: the tactical mode, for a ship that has one.
+- `character`: the pilot, with what skills give outside of the ship, like how many drones the pilot can launch (`maxActiveDrones`) and from how far they can be controlled (`droneControlDistance`).
+
+A result only has the attributes of its type, plus those this engine adds that apply to it, so an attribute can be absent.
+Values are in the unit the SDE stores them in, which is not always the one EVE shows:
+a resistance is stored as how much damage gets through (`0.36` is a resistance of 64%), and a rate of fire in milliseconds.
+[sde.eveship.fit](https://sde.eveship.fit/) gives the unit of each attribute.
+For the attributes this engine adds, only `value` means something.
+
+For example, a Rifter with every skill at V and its drones launched:
+
+```text
+[Rifter, Example]
+Damage Control I
+200mm Steel Plates I
+
+1MN Afterburner I
+
+200mm AutoCannon I, Republic Fleet EMP S
+200mm AutoCannon I, Republic Fleet EMP S
+
+Hobgoblin I x2
+```
+
+calculates to this (cut down to a few attributes, and rounded):
+
+```jsonc
+{
+  "ship": {
+    "attributes": {
+      "37": { "base": 365.0, "value": 1048.36 },  // maxVelocity, in m/s
+      "267": { "base": 0.4, "value": 0.36 },      // armorEmDamageResonance: 64% resistance
+      "-1": { "base": 1.39, "value": 4.98 },      // alignTime, in seconds
+      "-12": { "base": 0.0, "value": 97.89 },     // damagePerSecondWithoutReload, of the whole fit
+      "-43": { "base": 0.0, "value": 3623.46 }    // ehp
+    }
+  },
+  "items": [
+    { "attributes": { /* Damage Control I */ } },
+    { "attributes": { /* 200mm Steel Plates I */ } },
+    { "attributes": { /* 1MN Afterburner I */ } },
+    {
+      "attributes": {
+        "50": { "base": 9.0, "value": 6.75 },     // cpu it uses
+        "51": { "base": 3750.0, "value": 1687.5 }, // speed: rate of fire, in milliseconds
+        "-12": { "base": 0.0, "value": 33.94 },   // damagePerSecondWithoutReload, of this gun
+        "-21": { "base": 0.0, "value": 57.28 }    // damageVolley, of this gun
+      },
+      "charge": {
+        "attributes": {
+          "114": { "base": 10.35, "value": 10.35 } // emDamage, per shot before the damage modifier of the gun
+        }
+      }
+    }
+    // ... the other gun and the drones
+  ]
+}
+```
+
+So the EHP of the fit is `ship.attributes[-43].value`, and the DPS of the first gun, the fourth item, `items[3].attributes[-12].value`.
+Look up the IDs you need on [sde.eveship.fit](https://sde.eveship.fit/) and keep them as constants in your code; how that looks in each language is under [Usage](#usage).
 
 ## Input and output
 
 `calculate` takes a fit and options, and returns a calculation.
-All identifiers are those from the SDE.
+All identifiers are those from the SDE; [sde.eveship.fit](https://sde.eveship.fit/) lists every attribute.
+What a calculation looks like, and what the attributes on each part of it are, is explained under [Reading a calculation](#reading-a-calculation).
 
 ### Fit
 
@@ -95,6 +182,7 @@ All identifiers are those from the SDE.
 Each result has:
 
 - `attributes`: per attribute ID, its `base` value before effects and its final `value`.
+  An attribute with a negative ID is one this engine adds; its `base` means nothing.
   With the `sources` option, also `sources`: every modifier on it, in the order they were applied. Each has:
   - `from`: where it comes from; `type` is `ship`, `mode`, `character`, `item` or `charge` (with the `index` into `items`), `projected` (with the `index` into `incoming.effects`), `skill` (with its `type_id`) or `buff` (with its `id`).
   - `effect_id`: the effect that holds the modifier; `null` for a buff, which has none.
@@ -109,14 +197,6 @@ Each result has:
 - `state`: the state the item reached, which can be lower than requested.
 - `max_state`: the highest state the item can reach.
 - `charge`: result for its charge, if it has one.
-
-## EVEShip.fit's specific attributes
-
-`Pass 4` create Dogma attributes that do not exist in-game, but are rather complicated to calculate.
-To make rendering a fit easier, these are calculated by this library, and presented as new Dogma attributes.
-
-Their identifier is always a negative value, to visually separate them.
-What additional attributes exist are defined in [EVEShipFit/sde-patched](https://github.com/EVEShipFit/sde-patched) repository.
 
 ## Validation
 
@@ -242,6 +322,27 @@ let imported = import_fit(&sde, &names, text, Character::default())?;
 let calculation = calculate(&sde, &imported.fit, &Options::default());
 ```
 
+Every result has its attributes by ID; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
+For example, the EHP and DPS of the fit, and the DPS of each weapon:
+
+```rust
+// Attribute IDs, as listed on https://sde.eveship.fit/.
+const EHP: i32 = -43; // ehp
+const DPS: i32 = -12; // damagePerSecondWithoutReload
+
+let ehp = calculation.ship.attributes[&EHP].value;
+// A fit without weapons or drones has no DPS at all.
+let dps = calculation.ship.attributes.get(&DPS).map_or(0.0, |attribute| attribute.value);
+println!("{ehp:.0} EHP, {dps:.1} DPS");
+
+// The results of the items are in the order of the items of the fit.
+for (item, result) in imported.fit.items.iter().zip(&calculation.items) {
+    if let Some(dps) = result.attributes.get(&DPS) {
+        println!("type {}: {:.1} DPS", item.type_id, dps.value);
+    }
+}
+```
+
 ### Javascript (WebAssembly)
 
 The WebAssembly variant is published on npm as
@@ -321,6 +422,16 @@ uv run --project ../esf-format/tools esf-test -- target/release/esf-cli --esf
 ```
 
 The regression suite reads the same paths; set `ESF_SDE` and `ESF_NAMES` to point it elsewhere.
+
+## How it works
+
+The engine calculates a fit in four passes:
+
+- [pass 1](./crates/esf-dogma-engine/src/calculate/pass_1.rs): collect all the Dogma attributes of the hull and modules.
+- [pass 2](./crates/esf-dogma-engine/src/calculate/pass_2.rs): collect all the Dogma effects of the hull and modules.
+- [pass 3](./crates/esf-dogma-engine/src/calculate/pass_3.rs): apply all the Dogma effects to the hull/modules, calculating the actual Dogma attribute values.
+- [pass 4](./crates/esf-dogma-engine/src/calculate/pass_4.rs): add the attributes EVE works out in its user interface rather than in Dogma, like EHP and DPS, as attributes with a negative ID.
+  Which of those exist is defined in [EVEShipFit/sde-patched](https://github.com/EVEShipFit/sde-patched).
 
 ## Regression
 

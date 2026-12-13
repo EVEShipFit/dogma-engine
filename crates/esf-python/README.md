@@ -46,6 +46,27 @@ esf = dogma.save_esf(fit)
 link = "esf1:" + dogma.save_esf_link(fit)
 ```
 
+Every result has its attributes by ID; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
+For example, the EHP and DPS of the fit, and the DPS of each weapon:
+
+```python
+# Attribute IDs, as listed on https://sde.eveship.fit/.
+EHP = -43  # ehp
+DPS = -12  # damagePerSecondWithoutReload
+
+ehp = calculation["ship"]["attributes"][EHP]["value"]
+# A fit without weapons or drones has no DPS at all.
+dps = calculation["ship"]["attributes"].get(DPS, {"value": 0.0})["value"]
+print(f"{ehp:.0f} EHP, {dps:.1f} DPS")
+
+# The results of the items are in the order of the items of the fit.
+for item, result in zip(fit["items"], calculation["items"]):
+    if DPS in result["attributes"]:
+        print(f"type {item['type_id']}: {result['attributes'][DPS]['value']:.1f} DPS")
+```
+
+The main repository explains [what Dogma is](https://github.com/EVEShipFit/dogma-engine#what-dogma-is), [which attributes are on the ship, an item, its charge or the character](https://github.com/EVEShipFit/dogma-engine#reading-a-calculation), and [what every field of a fit and a calculation means](https://github.com/EVEShipFit/dogma-engine#input-and-output).
+
 `load_sde_from_file` may only be called once per process.
 
 An EFT import matches the English names in `sde.dat`.
@@ -58,7 +79,6 @@ dogma.load_names_from_file(names_path())
 ```
 
 Fits and calculations are plain dicts, typed with `TypedDict` in `esf_dogma_engine.types`.
-What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 
 Bad input, like a fit that does not read or names a type the SDE does not know, raises a `DogmaError` (a `ValueError`).
 Its subclasses tell what is wrong, and carry what it is about:

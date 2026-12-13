@@ -43,6 +43,29 @@ var esf = DogmaEngine.SaveEsf(fit);
 var esfLink = "esf1:" + DogmaEngine.SaveEsfLink(fit);
 ```
 
+Every result has its attributes by ID; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
+For example, the EHP and DPS of the fit, and the DPS of each weapon:
+
+```csharp
+// Attribute IDs, as listed on https://sde.eveship.fit/.
+const int Ehp = -43; // ehp
+const int Dps = -12; // damagePerSecondWithoutReload
+
+var ehp = calculation.Ship.Attributes[Ehp].Value;
+// A fit without weapons or drones has no DPS at all.
+var dps = calculation.Ship.Attributes.TryGetValue(Dps, out var shipDps) ? shipDps.Value : 0.0;
+Console.WriteLine($"{ehp:F0} EHP, {dps:F1} DPS");
+
+// The results of the items are in the order of the items of the fit.
+foreach (var (item, result) in fit.Items.Zip(calculation.Items))
+{
+    if (result.Attributes.TryGetValue(Dps, out var itemDps))
+        Console.WriteLine($"type {item.TypeId}: {itemDps.Value:F1} DPS");
+}
+```
+
+The main repository explains [what Dogma is](https://github.com/EVEShipFit/dogma-engine#what-dogma-is), [which attributes are on the ship, an item, its charge or the character](https://github.com/EVEShipFit/dogma-engine#reading-a-calculation), and [what every field of a fit and a calculation means](https://github.com/EVEShipFit/dogma-engine#input-and-output).
+
 `LoadSde` may only be called once per process.
 
 An EFT import matches the English names in `sde.dat`.
@@ -75,7 +98,6 @@ Every call is thread-safe, so a thread pool calculates fits in parallel.
 
 The types are records, but as in any C# record, a list or dictionary in one compares by reference, not by its contents.
 
-What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 
 ### Advanced
 
