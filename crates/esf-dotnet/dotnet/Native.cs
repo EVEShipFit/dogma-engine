@@ -30,6 +30,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] private static partial Result esf_load_esf_link(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_save_esf(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_save_esf_link(byte* data, nuint length);
+    [LibraryImport(Library)] private static partial Result esf_import_fit(byte* text, nuint textLength, byte* character, nuint characterLength);
     [LibraryImport(Library)] private static partial Result esf_load_link(byte* version, nuint versionLength, byte* payload, nuint payloadLength);
     [LibraryImport(Library)] private static partial Result esf_calculate(byte* fit, nuint fitLength, byte* options, nuint optionsLength);
     [LibraryImport(Library)] private static partial Result esf_beacon(int typeId);
@@ -95,6 +96,7 @@ internal static unsafe partial class Native
         }
     }
 
+    public static string ImportFit(string text, string character) => Call(&esf_import_fit, text, character);
     public static string LoadEft(string eft) => Call(&esf_load_eft, eft);
     public static string SaveEft(string fit) => Call(&esf_save_eft, fit);
     public static string LoadEsiFitting(string fitting) => Call(&esf_load_esi_fitting, fitting);

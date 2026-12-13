@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use esf_data::{InfoNameSde, Names, Sde};
-use esf_dogma_engine::{Fit, Options};
+use esf_dogma_engine::{Character, Fit, Options};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
 use esf_format::esi::EsiKillmail;
@@ -277,6 +277,29 @@ text_function!(esf_save_esf_link, |fit| {
     let binary = esf::save_esf_binary(sde, &[esf_fit]).map_err(argument)?;
     Ok(EsfResult::text(esf::encode_base64url(&binary)))
 });
+
+/// Import a fit from text in any format, flown by `character`, given as JSON.
+///
+/// # Safety
+///
+/// Each of `text` and `character` must point to its length of readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn esf_import_fit(
+    text: *const u8,
+    text_length: usize,
+    character: *const u8,
+    character_length: usize,
+) -> EsfResult {
+    let input = unsafe { self::text(text, text_length) };
+    let character = unsafe { self::text(character, character_length) };
+    guard(|| {
+        let character: Character = from_json(character?)?;
+        to_json(
+            &esf_format::import_fit(sde()?, &info_name_sde()?, input?, character)
+                .map_err(argument)?,
+        )
+    })
+}
 
 /// Load a fit from an EVEShip.fit link, given its version and payload.
 ///

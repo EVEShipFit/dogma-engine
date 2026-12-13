@@ -26,47 +26,24 @@ from eveshipfit_sde import sde_path
 
 build_number = dogma.load_sde_from_file(sde_path())
 
-fit = {
-    "ship": {"type_id": 587},
-    "items": [
-        {
-            "type_id": 2873,
-            "slot": {"type": "high", "index": 0},
-            "state": "active",
-            "charge": {"type_id": 185},
-        }
-    ],
-    "character": {"skills": {3300: 5}},
-}
+# A fit as a user pastes it: EFT, DNA, esf/1 (as text or as an `esf1:` link), an ESI fitting or an ESI killmail.
+# It gets the module states an in-game import gives, which depend on the skills of the character.
+imported = dogma.import_fit(text, {"skills": {3300: 5}})
+fit = imported["fit"]  # And imported["format"] tells which format it was.
 
 calculation = dogma.calculate(fit)
 # Or if you want to know the source of the effects:
 with_sources = dogma.calculate(fit, {"sources": True})
 # Or if you have a beacon in space (like wormhole effects):
 with_beacon = dogma.calculate({**fit, "incoming": dogma.beacon(beacon_type_id)})
-# Or if you have an EFT, the text format EVE copies a fit to the clipboard in:
-imported = dogma.calculate(dogma.load_eft("[Rifter, My Rifter]\n200mm AutoCannon I"))
-# And to write a fit back out as EFT:
-eft = dogma.save_eft(fit)
-# Or if you have a fitting a character saved in game, as ESI returns it (and the other way around):
-from_esi = dogma.load_esi_fitting(fitting)
-to_esi = dogma.save_esi_fitting(fit)
-# Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
-from_dna = dogma.load_dna(dna)
-# EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
-settled = dogma.post_load({**from_esi, "character": {"skills": skills}})
-# Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
-from_killmail = dogma.load_esi_killmail(killmail)
-# Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
-from_link = dogma.load_link(version, payload)
-# Or if you have an esf/1 document, as text or as a link (and the other way around):
-from_esf = dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I\n")
-from_esf_link = dogma.load_esf_link(link)
-esf = dogma.save_esf(fit)
-link = dogma.save_esf_link(fit)
-
 # What EVE would not let you fly, in `violations` of the calculation:
 validated = dogma.calculate(fit, {"validate": True})
+
+# To write a fit back out, as EFT, an ESI fitting, esf/1 text or an esf/1 link:
+eft = dogma.save_eft(fit)
+to_esi = dogma.save_esi_fitting(fit)
+esf = dogma.save_esf(fit)
+link = "esf1:" + dogma.save_esf_link(fit)
 ```
 
 `load_sde_from_file` may only be called once per process.
@@ -84,6 +61,43 @@ Fits and calculations are plain dicts, typed with `TypedDict` in `esf_dogma_engi
 What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 
 Every function but `load_sde` and `load_names` releases the GIL while it works, so a thread pool calculates fits in parallel.
+
+### Advanced
+
+`import_fit` works out the format itself. When you know which format you have, or have an ESI fitting or killmail already parsed as a dict, each format has a function of its own.
+These leave the states as the format stores them (none, but for esf/1); `post_load` sets the ones an in-game import gives.
+
+```python
+# A fit built by hand:
+fit = {
+    "ship": {"type_id": 587},
+    "items": [
+        {
+            "type_id": 2873,
+            "slot": {"type": "high", "index": 0},
+            "state": "active",
+            "charge": {"type_id": 185},
+        }
+    ],
+    "character": {"skills": {3300: 5}},
+}
+# EFT, the text format EVE copies a fit to the clipboard in:
+from_eft = dogma.load_eft("[Rifter, My Rifter]\n200mm AutoCannon I")
+# A fitting a character saved in game, as ESI returns it:
+from_esi = dogma.load_esi_fitting(fitting)
+# DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
+from_dna = dogma.load_dna(dna)
+# A killmail, as ESI returns it, for the fit of the ship that died:
+from_killmail = dogma.load_esi_killmail(killmail)
+# esf/1, as text or as a link (without its `esf1:` prefix):
+from_esf = dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I\n")
+from_esf_link = dogma.load_esf_link(link)
+# An older EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
+from_link = dogma.load_link(version, payload)
+
+# Set the states an in-game import gives (set the skills first):
+settled = dogma.post_load({**from_esi, "character": {"skills": skills}})
+```
 
 ## More
 

@@ -175,6 +175,27 @@ data class Fit(
     val incoming: Projection = Projection(),
 )
 
+/** The formats [DogmaEngine.importFit] recognises. */
+@Serializable
+enum class FitFormat {
+    /** EFT, the text format EVE copies a fit to the clipboard in. */
+    @SerialName("eft") EFT,
+    /** DNA, the fits EVE links to in chat, with or without its `fitting:` prefix. */
+    @SerialName("dna") DNA,
+    /** esf/1 text, starting with `%esf/`. */
+    @SerialName("esf") ESF,
+    /** An esf/1 link: `esf1:` followed by binary esf/1 in base64url. */
+    @SerialName("esf_link") ESF_LINK,
+    /** An ESI fitting, as JSON. */
+    @SerialName("esi_fitting") ESI_FITTING,
+    /** An ESI killmail, as JSON. */
+    @SerialName("esi_killmail") ESI_KILLMAIL,
+}
+
+/** A fit [DogmaEngine.importFit] read, and the format it was in. */
+@Serializable
+data class ImportedFit(val fit: Fit, val format: FitFormat)
+
 /** What `calculate` reports on top of the values. */
 @Serializable
 data class Options(val sources: Boolean = false, val validate: Boolean = false)

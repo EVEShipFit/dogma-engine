@@ -197,6 +197,41 @@ for load, path in ((dogma.load_sde, {str(SDE)!r}), (dogma.load_names, {str(NAMES
     subprocess.run([sys.executable, "-c", script], check=True)
 
 
+@pytest.mark.parametrize(
+    ("text", "format"),
+    [
+        ("[Rifter, My Rifter]\n200mm AutoCannon I, EMP S\n", "eft"),
+        (f"fitting:{RIFTER}:{AUTOCANNON_200MM};1::", "dna"),
+        ("%esf/1\nRifter\n200mm AutoCannon I :EMP S\n", "esf"),
+        (f'{{"name": "Gun", "ship_type_id": {RIFTER}, "items": []}}', "esi_fitting"),
+        (f'{{"killmail_id": 1, "victim": {{"ship_type_id": {RIFTER}}}}}', "esi_killmail"),
+    ],
+)
+def test_imports_any_format(text: str, format: dogma.FitFormat) -> None:
+    imported = dogma.import_fit(text)
+
+    assert imported["format"] == format
+    assert imported["fit"]["ship"]["type_id"] == RIFTER
+
+
+def test_imports_an_esf_link() -> None:
+    link = dogma.save_esf_link(dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I :EMP S\n"))
+
+    assert dogma.import_fit(f"esf1:{link}")["format"] == "esf_link"
+
+
+def test_importing_sets_the_character_and_states() -> None:
+    imported = dogma.import_fit("[Rifter, Cloak]\n\n\nPrototype Cloaking Device I\n", {"skills": {GUNNERY: 3}})
+
+    assert imported["fit"]["character"]["skills"] == {GUNNERY: 3}
+    assert imported["fit"]["items"][0]["state"] == "online"
+
+
+def test_importing_an_unknown_format_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="known format"):
+        dogma.import_fit("not a fit")
+
+
 def test_loads_an_eft() -> None:
     fit = dogma.load_eft("[Rifter, My Rifter]\n200mm AutoCannon I, EMP S\n")
 

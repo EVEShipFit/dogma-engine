@@ -1,5 +1,9 @@
 //! Imports and exports EVE Online ship fits as an [`esf_dogma_engine::Fit`].
 //!
+//! [`import_fit()`] imports a fit as a user pastes it, in any format it
+//! recognises (see [`import::FitFormat`]), and sets the states EVE gives an
+//! imported fit. To read or write one format only:
+//!
 //! - esf/1, EVEShip.fit's own format, as text and as binary; see
 //!   [`esf::load_esf`], [`esf::save_esf`] and [`esf::save_esf_binary`].
 //! - EFT, the text format EVE copies fits to; see [`eft::load_eft`] and
@@ -20,13 +24,16 @@
 //!
 //! ```no_run
 //! use esf_data::{InfoNameSde, Sde};
-//! use esf_format::eft::{load_eft, save_eft};
+//! use esf_dogma_engine::Character;
+//! use esf_format::eft::save_eft;
+//! use esf_format::import_fit;
 //!
 //! let sde = Sde::new(std::fs::read("sde.dat").unwrap()).unwrap();
-//! let info = InfoNameSde::new(&sde, None).unwrap();
+//! let names = InfoNameSde::new(&sde, None).unwrap();
 //!
-//! let fit = load_eft(&info, "[Rifter, My Rifter]\n200mm AutoCannon I").unwrap();
-//! let eft = save_eft(&sde, &fit).unwrap();
+//! let text = "[Rifter, My Rifter]\n200mm AutoCannon I";
+//! let imported = import_fit(&sde, &names, text, Character::default()).unwrap();
+//! let eft = save_eft(&sde, &imported.fit).unwrap();
 //! ```
 
 #![warn(missing_docs)]
@@ -36,6 +43,7 @@ pub mod dna;
 pub mod eft;
 pub mod esf;
 pub mod esi;
+pub mod import;
 pub mod link;
 
 mod flags;
@@ -43,4 +51,5 @@ mod hull;
 mod listed;
 mod post_load;
 
+pub use import::import_fit;
 pub use post_load::post_load;

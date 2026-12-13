@@ -38,6 +38,7 @@ internal object Native {
 
     @JvmStatic external fun loadSde(bytes: ByteArray): Int
     @JvmStatic external fun loadNames(bytes: ByteArray): Int
+    @JvmStatic external fun importFit(text: String, character: String): String
     @JvmStatic external fun loadEft(eft: String): String
     @JvmStatic external fun saveEft(fit: String): String
     @JvmStatic external fun loadEsiFitting(fitting: String): String

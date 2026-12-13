@@ -1,4 +1,13 @@
-from .types import Calculation, EsiFitting, EsiKillmail, Fit, Options, Projection
+from .types import (
+    Calculation,
+    Character,
+    EsiFitting,
+    EsiKillmail,
+    Fit,
+    ImportedFit,
+    Options,
+    Projection,
+)
 
 def load_sde(bytes: bytes) -> int:
     """Load `sde.dat`. Returns the SDE build number.
@@ -21,6 +30,24 @@ def load_names(bytes: bytes) -> int:
         RuntimeError: the SDE is not loaded, or the names already were.
         ValueError: the bytes are not a names file, or are of another build
             than the SDE.
+    """
+
+def import_fit(text: str, character: Character | None = None) -> ImportedFit:
+    """Import a fit from text in any format `FitFormat` lists, as a user
+    pastes it, flown by `character`.
+
+    Returns the fit and the format it was in. A format that does not store
+    module states, all but esf/1, gets the ones an in-game import gives; how
+    many drones are launched depends on the skills of `character`.
+
+    When you know which format you have, each one has a `load_*` function of
+    its own; follow it with `post_load` for the states.
+
+    Raises:
+        RuntimeError: the SDE is not loaded.
+        ValueError: the text is in none of the formats, or is not a fit this
+            can read in the format it is in; the message starts with that
+            format.
     """
 
 def load_eft(eft: str) -> Fit:

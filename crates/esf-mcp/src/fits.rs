@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use esf_dogma_engine::{
-    Calculation, DamageProfile, Fit, Options, Rule, Security, Slot, Target, Violation, beacon,
-    calculate,
+    Calculation, Character, DamageProfile, Fit, Options, Rule, Security, Slot, Target, Violation,
+    beacon, calculate,
 };
-use esf_format::{dna, eft, esf, esi, post_load};
+use esf_format::{esf, import, import_fit};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -50,77 +50,7 @@ pub enum SecurityInput {
     Wormhole,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Format {
-    Esf,
-    Eft,
-    Dna,
-    EsiFitting,
-    Killmail,
-}
-
-pub fn detect(text: &str) -> Format {
-    let text = text.trim();
-    if text.starts_with('[') {
-        return Format::Eft;
-    }
-    if text.starts_with('{') {
-        let json: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
-        return match json.get("victim").is_some() {
-            true => Format::Killmail,
-            false => Format::EsiFitting,
-        };
-    }
-    let dna = text.strip_prefix("fitting:").unwrap_or(text);
-    let ship = dna.split(':').next().unwrap_or_default();
-    if !text.contains('\n') && dna.contains(':') && ship.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Format::Dna;
-    }
-    Format::Esf
-}
-
 impl Game {
-    /// A fit without skills or environment, as written.
-    pub(crate) fn parse_fit(&self, text: &str) -> Result<(Fit, Format), String> {
-        let format = detect(text);
-        let fit = match format {
-            Format::Eft => eft::load_eft(&self.info_name(), text).map_err(|error| {
-                format!("EFT: {error}{}", self.unknown_type_hint(&error.to_string()))
-            })?,
-            Format::Dna => {
-                dna::load_dna(&self.sde, text.trim()).map_err(|error| format!("DNA: {error}"))?
-            }
-            Format::EsiFitting => {
-                let fitting: esi::EsiFitting =
-                    serde_json::from_str(text).map_err(|error| format!("ESI fitting: {error}"))?;
-                esi::load_esi_fitting(&self.sde, &fitting)
-            }
-            Format::Killmail => {
-                let killmail: esi::EsiKillmail =
-                    serde_json::from_str(text).map_err(|error| format!("killmail: {error}"))?;
-                esi::load_esi_killmail(&self.sde, &killmail)
-            }
-            Format::Esf => {
-                let header = text.trim_start().starts_with("%esf/");
-                let text = match header {
-                    true => text.to_string(),
-                    false => format!("%esf/1\n{text}"),
-                };
-                let fits = esf::load_esf(&self.sde, text.as_bytes()).map_err(|error| {
-                    let error = error.to_string();
-                    let error = match header {
-                        true => error,
-                        false => without_header(&error),
-                    };
-                    format!("esf/1: {error}{}", self.unknown_type_hint(&error))
-                })?;
-                let main = esf::main_fit(&fits).ok_or("esf/1: the document holds no fit")?;
-                esf::to_fit(&self.sde, main).map_err(|error| format!("esf/1: {error}"))?
-            }
-        };
-        Ok((fit, format))
-    }
-
     /// Close names for the type an "unknown type" error names.
     fn unknown_type_hint(&self, error: &str) -> String {
         match error.split_once("unknown type ") {
@@ -134,20 +64,34 @@ impl Game {
 
     /// A fit ready to calculate: skills and environment applied.
     pub(crate) fn load_fit(&self, text: &str, settings: &Settings) -> Result<Fit, String> {
-        let (mut fit, format) = self.parse_fit(text)?;
-        self.apply(&mut fit, settings)?;
-        if format != Format::Esf {
-            post_load(&self.sde, &mut fit);
+        let character = self.character(settings)?;
+        let imported = match import_fit(&self.sde, &self.info_name(), text, character.clone()) {
+            /* esf/1 is often written without its header; add it, but count
+             * lines as written. Importing skips the blank lines in front. */
+            Err(import::Error::UnknownFormat) => {
+                let blank = text.len() - text.trim_start().len();
+                let blank = text[..blank].matches('\n').count();
+                let text = format!("%esf/1\n{}", text.trim());
+                import_fit(&self.sde, &self.info_name(), &text, character)
+                    .map_err(|error| renumber(&error.to_string(), blank as i64 - 1))
+            }
+            imported => imported.map_err(|error| error.to_string()),
         }
+        .map_err(|error| format!("{error}{}", self.unknown_type_hint(&error)))?;
+
+        let mut fit = imported.fit;
+        self.apply(&mut fit, settings)?;
         Ok(fit)
     }
 
-    fn apply(&self, fit: &mut Fit, settings: &Settings) -> Result<(), String> {
+    /// The character the settings describe.
+    fn character(&self, settings: &Settings) -> Result<Character, String> {
         let level = settings.skill_level.unwrap_or(5);
         if level > 5 {
             return Err(format!("skill_level should be 0 to 5, not {level}"));
         }
-        let skills = &mut fit.character.skills;
+        let mut character = Character::default();
+        let skills = &mut character.skills;
         for skill_id in &self.skills {
             skills.insert(*skill_id, level);
         }
@@ -161,7 +105,11 @@ impl Game {
                 .ok_or_else(|| format!("no skill is named \"{name}\""))?;
             skills.insert(skill_id, *level);
         }
+        Ok(character)
+    }
 
+    /// Apply the environment of the settings.
+    fn apply(&self, fit: &mut Fit, settings: &Settings) -> Result<(), String> {
         if let Some(profile) = settings.damage_profile {
             let parts = [
                 profile.em,
@@ -314,14 +262,15 @@ impl Game {
     }
 }
 
-/// An error about a line, numbered as if the `%esf/1` line was not added.
-fn without_header(error: &str) -> String {
+/// An error about a line, with `shift` added to the line it names, as long as
+/// that stays a line.
+fn renumber(error: &str, shift: i64) -> String {
     let Some((before, after)) = error.split_once("line ") else {
         return error.to_string();
     };
     let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-    match after[..digits].parse::<u64>() {
-        Ok(line) if line > 1 => format!("{before}line {}{}", line - 1, &after[digits..]),
+    match after[..digits].parse::<i64>().map(|line| line + shift) {
+        Ok(line) if line >= 1 => format!("{before}line {line}{}", &after[digits..]),
         _ => error.to_string(),
     }
 }
@@ -356,33 +305,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detects_formats() {
-        assert_eq!(detect("%esf/1\nRifter\n"), Format::Esf);
-        assert_eq!(detect("Rifter\n200mm AutoCannon II\n"), Format::Esf);
-        assert_eq!(detect("  [Rifter, Test]\n"), Format::Eft);
-        assert_eq!(detect("587:2873;3::"), Format::Dna);
-        assert_eq!(detect("fitting:587:2873;3::"), Format::Dna);
-        assert_eq!(detect("587:2873;3::\n"), Format::Dna);
-        assert_eq!(
-            detect(r#"{"ship_type_id": 587, "description": "\"victim\"", "items": []}"#),
-            Format::EsiFitting
-        );
-        assert_eq!(
-            detect(r#"{"ship_type_id": 587, "items": []}"#),
-            Format::EsiFitting
-        );
-        assert_eq!(
-            detect(r#"{"killmail_id": 1, "victim": {}}"#),
-            Format::Killmail
-        );
-    }
-
-    #[test]
     fn renumbers_lines() {
         assert_eq!(
-            without_header("line 2: unknown type \"Riftr\""),
-            "line 1: unknown type \"Riftr\""
+            renumber("esf/1: line 2: unknown type \"Riftr\"", -1),
+            "esf/1: line 1: unknown type \"Riftr\""
         );
-        assert_eq!(without_header("no fit"), "no fit");
+        assert_eq!(renumber("line 2: no ship", 1), "line 3: no ship");
+        assert_eq!(renumber("line 1: no ship", -1), "line 1: no ship");
+        assert_eq!(renumber("no fit", -1), "no fit");
     }
 }

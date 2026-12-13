@@ -47,6 +47,21 @@ public static class DogmaEngine
     /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
     public static int LoadNames(string path) => LoadNames(File.ReadAllBytes(path));
 
+    /// <summary>
+    /// Import a fit from text in any format <see cref="FitFormat"/> lists, as a user pastes it, flown by
+    /// <paramref name="character"/>. A format that does not store module states, all but esf/1, gets the ones an in-game
+    /// import gives; how many drones are launched depends on the skills of the character.
+    /// </summary>
+    /// <remarks>
+    /// When you know which format you have, each one has a <c>Load</c> method of its own; follow it with
+    /// <see cref="PostLoad"/> for the states.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The text is in none of the formats, or is not a fit this can read in the
+    /// format it is in; the message starts with that format.</exception>
+    public static ImportedFit ImportFit(string text, Character? character = null) =>
+        Decode<ImportedFit>(Native.ImportFit(text, Encode(character ?? new Character())));
+
     /// <summary>Load a fit from EFT, the text format EVE copies a fit to the clipboard in.</summary>
     /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
     /// <exception cref="ArgumentException">The text is not an EFT this can read: it is empty, its first line is not

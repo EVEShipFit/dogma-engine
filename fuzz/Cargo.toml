@@ -62,6 +62,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "import"
+path = "fuzz_targets/import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "killmail"
 path = "fuzz_targets/killmail.rs"
 test = false

@@ -750,6 +750,14 @@ Stasis Webifier II
     }
 
     #[test]
+    fn counts_lines_as_written() {
+        let error = SERVER
+            .do_calculate(&fit("\n\nRifter\nRiftr Module\n"))
+            .unwrap_err();
+        assert!(error.starts_with("esf/1: line 4:"), "{error}");
+    }
+
+    #[test]
     fn rejects_unknown_options() {
         let params: FitParams =
             serde_json::from_value(json!({"fit": RIFTER, "skill_level": 4, "skill_levels": 4}))

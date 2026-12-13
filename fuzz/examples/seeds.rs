@@ -43,7 +43,7 @@ fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let corpus = root.join("corpus");
     for target in [
-        "dna", "eft", "esf", "esi", "fit", "fit_json", "killmail", "link",
+        "dna", "eft", "esf", "esi", "fit", "fit_json", "import", "killmail", "link",
     ] {
         fs::create_dir_all(corpus.join(target)).unwrap();
     }
@@ -69,10 +69,13 @@ fn main() {
             count += 1;
 
             write("esf", &name, text.as_bytes());
+            write("import", &format!("{name}-esf"), text.as_bytes());
             if let Ok(binary) = esf::save_esf_binary(info, &fits) {
                 write("esf", &format!("{name}-binary"), &binary);
                 let link = format!("link:{}", esf::encode_base64url(&binary));
                 write("esf", &format!("{name}-link"), link.as_bytes());
+                let link = format!("esf1:{}", esf::encode_base64url(&binary));
+                write("import", &format!("{name}-esf-link"), link.as_bytes());
             }
 
             let Some(fit) = esf::main_fit(&fits).and_then(|fit| esf::to_fit(info, fit).ok()) else {
@@ -84,14 +87,14 @@ fn main() {
                 serde_json::to_string(&fit).unwrap().as_bytes(),
             );
             write("dna", &name, dna(&fit).as_bytes());
+            write("import", &format!("{name}-dna"), dna(&fit).as_bytes());
             let fitting = esi::save_esi_fitting(info, &fit);
-            write(
-                "esi",
-                &name,
-                serde_json::to_string(&fitting).unwrap().as_bytes(),
-            );
+            let fitting = serde_json::to_string(&fitting).unwrap();
+            write("esi", &name, fitting.as_bytes());
+            write("import", &format!("{name}-esi"), fitting.as_bytes());
             if let Ok(text) = eft::save_eft(info, &fit) {
                 write("eft", &name, text.as_bytes());
+                write("import", &format!("{name}-eft"), text.as_bytes());
                 write("link", &name, format!("eft:{text}").as_bytes());
             }
         }
