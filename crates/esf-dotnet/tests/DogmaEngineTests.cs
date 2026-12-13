@@ -340,6 +340,22 @@ public class DogmaEngineTests
     }
 
     [Fact]
+    public void AnEsfBinaryRoundTrips()
+    {
+        var fit = DogmaEngine.LoadEsf("%esf/1\nRifter\n200mm AutoCannon I :EMP S\n");
+        var data = DogmaEngine.SaveEsfBinary(fit);
+
+        Assert.Equal(DogmaEngine.SaveEsf(fit), DogmaEngine.SaveEsf(DogmaEngine.LoadEsfBinary(data)));
+        Assert.Equal(DogmaEngine.SaveEsfLink(fit), Convert.ToBase64String(data).TrimEnd('=').Replace('+', '-').Replace('/', '_'));
+    }
+
+    [Fact]
+    public void BadEsfBinaryThrows()
+    {
+        Assert.Throws<MalformedFitException>(() => DogmaEngine.LoadEsfBinary(new byte[] { 0xff, 0x00 }));
+    }
+
+    [Fact]
     public void ABadEsfThrows()
     {
         var error = Assert.Throws<UnknownTypeException>(() => DogmaEngine.LoadEsf("%esf/1\nNot A Ship\n"));

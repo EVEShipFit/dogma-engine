@@ -362,6 +362,17 @@ pub fn load_esf_link(link: &str) -> Result<Ts<Fit>, JsValue> {
     load_esf_fit(&esf::decode_base64url(link).map_err(esf_error(sde()?))?)
 }
 
+/// Load a fit from an esf/1 document, in its binary form.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {DogmaError} The data is not valid esf/1, no fit in it stands on its
+///   own, or that fit is not of a ship, structure, container or deployable, or
+///   has a mutaplasmid that does not apply to its item.
+#[wasm_bindgen]
+pub fn load_esf_binary(data: &[u8]) -> Result<Ts<Fit>, JsValue> {
+    load_esf_fit(data)
+}
+
 /// Write a fit as an esf/1 document, as text.
 ///
 /// @throws {Error} The SDE is not loaded.
@@ -387,6 +398,20 @@ pub fn save_esf_link(fit: Ts<Fit>) -> Result<String, JsValue> {
     let (sde, esf_fit) = save_esf_fit(fit)?;
     let binary = esf::save_esf_binary(sde, &[esf_fit]).map_err(esf_error(sde))?;
     Ok(esf::encode_base64url(&binary))
+}
+
+/// Write a fit as an esf/1 document, in its binary form: the most compact way
+/// to store a fit.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {DogmaError} The fit names a type the SDE does not know.
+/// @throws {Error} The fit does not match the `Fit` type, or a number in it is
+///   outside what the engine takes, like a negative quantity or a slot index
+///   above 255 (65535 for a booster).
+#[wasm_bindgen]
+pub fn save_esf_binary(fit: Ts<Fit>) -> Result<Vec<u8>, JsValue> {
+    let (sde, esf_fit) = save_esf_fit(fit)?;
+    esf::save_esf_binary(sde, &[esf_fit]).map_err(esf_error(sde))
 }
 
 /// Calculate every attribute of the ship, its items and the character.

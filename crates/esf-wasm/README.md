@@ -35,6 +35,7 @@ import wasmInit, {
   save_esi_fitting,
   save_esf,
   save_esf_link,
+  save_esf_binary,
 } from "@eveshipfit/dogma-engine";
 
 await wasmInit();
@@ -55,11 +56,12 @@ const withBeacon = calculate({ ...fit, incoming: beacon(beaconTypeId) });
 /* What EVE would not let you fly, in `violations` of the calculation: */
 const validated = calculate(fit, { validate: true });
 
-/* To write a fit back out, as EFT, an ESI fitting, esf/1 text or an esf/1 link: */
+/* To write a fit back out, as EFT, an ESI fitting, esf/1 text, an esf/1 link or binary esf/1 (a Uint8Array, the most compact way to store a fit): */
 const eft = save_eft(fit);
 const toEsi = save_esi_fitting(fit);
 const esf = save_esf(fit);
 const link = "esf1:" + save_esf_link(fit);
+const binary = save_esf_binary(fit);
 ```
 
 Every result has its attributes by ID, in a `Map`; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
@@ -119,6 +121,7 @@ import {
   load_esi_killmail,
   load_esf,
   load_esf_link,
+  load_esf_binary,
   load_link,
   post_load,
 } from "@eveshipfit/dogma-engine";
@@ -137,9 +140,10 @@ const fromEsi = load_esi_fitting(fitting);
 const fromDna = load_dna(dna);
 /* A killmail, as ESI returns it, for the fit of the ship that died: */
 const fromKillmail = load_esi_killmail(killmail);
-/* esf/1, as text or as a link (without its `esf1:` prefix): */
+/* esf/1, as text, as a link (without its `esf1:` prefix) or in its binary form: */
 const fromEsf = load_esf("%esf/1\nRifter\n200mm AutoCannon I\n");
 const fromEsfLink = load_esf_link(link);
+const fromEsfBinary = load_esf_binary(binary);
 /* An older EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd: */
 const fromLink = load_link(version, payload);
 

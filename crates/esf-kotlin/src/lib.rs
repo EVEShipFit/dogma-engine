@@ -152,6 +152,19 @@ fn string<'local>(
         .resolve::<Throw>()
 }
 
+/// Run `body` and hand its bytes back to the JVM, or throw what it failed with.
+fn byte_array<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    body: impl FnOnce(&mut Env<'local>) -> Result<Vec<u8>, Error>,
+) -> JByteArray<'local> {
+    unowned_env
+        .with_env(|env| -> Result<JByteArray<'local>, Error> {
+            let value = body(env)?;
+            Ok(env.byte_array_from_slice(&value)?)
+        })
+        .resolve::<Throw>()
+}
+
 fn int(mut unowned_env: EnvUnowned, body: impl FnOnce(&mut Env) -> Result<jint, Error>) -> jint {
     unowned_env.with_env(body).resolve::<Throw>()
 }
@@ -369,6 +382,18 @@ pub fn load_esf_link<'local>(
 }
 
 #[jni_mangle("fit.eveship.dogma.Native")]
+pub fn load_esf_binary<'local>(
+    unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    data: JByteArray<'local>,
+) -> JString<'local> {
+    string(unowned_env, |env| {
+        let data = env.convert_byte_array(&data)?;
+        to_json(&load_esf_fit(&data)?)
+    })
+}
+
+#[jni_mangle("fit.eveship.dogma.Native")]
 pub fn save_esf<'local>(
     unowned_env: EnvUnowned<'local>,
     _class: JClass<'local>,
@@ -393,6 +418,19 @@ pub fn save_esf_link<'local>(
         let binary =
             esf::save_esf_binary(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?;
         Ok(esf::encode_base64url(&binary))
+    })
+}
+
+#[jni_mangle("fit.eveship.dogma.Native")]
+pub fn save_esf_binary<'local>(
+    unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    fit: JString<'local>,
+) -> JByteArray<'local> {
+    byte_array(unowned_env, |env| {
+        let sde = sde()?;
+        let esf_fit = to_esf_fit(sde, env, &fit)?;
+        Ok(esf::save_esf_binary(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?)
     })
 }
 

@@ -76,6 +76,16 @@ impl EsfResult {
         Self::new(Status::Ok, 0, Some(text))
     }
 
+    fn bytes(bytes: Vec<u8>) -> Self {
+        let bytes = Box::into_raw(bytes.into_boxed_slice());
+        Self {
+            status: Status::Ok as i32,
+            value: 0,
+            text: bytes.cast::<u8>(),
+            length: bytes.len(),
+        }
+    }
+
     fn number(value: i32) -> Self {
         Self::new(Status::Ok, value, None)
     }
@@ -278,6 +288,17 @@ text_function!(esf_load_esf_link, |link| {
     to_json(&load_esf_fit(&data)?)
 });
 
+/// Load a fit from esf/1 in its binary form; the result is the fit as JSON.
+///
+/// # Safety
+///
+/// `data` must point to `length` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn esf_load_esf_binary(data: *const u8, length: usize) -> EsfResult {
+    let data = unsafe { bytes(data, length) };
+    guard(|| to_json(&load_esf_fit(data)?))
+}
+
 text_function!(esf_save_esf, |fit| {
     let sde = sde()?;
     let esf_fit = to_esf_fit(sde, fit)?;
@@ -291,6 +312,15 @@ text_function!(esf_save_esf_link, |fit| {
     let esf_fit = to_esf_fit(sde, fit)?;
     let binary = esf::save_esf_binary(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?;
     Ok(EsfResult::text(esf::encode_base64url(&binary)))
+});
+
+/* Writes a fit, given as JSON, as esf/1 in its binary form; `text` holds the bytes. */
+text_function!(esf_save_esf_binary, |fit| {
+    let sde = sde()?;
+    let esf_fit = to_esf_fit(sde, fit)?;
+    Ok(EsfResult::bytes(
+        esf::save_esf_binary(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?,
+    ))
 });
 
 /// Import a fit from text in any format, flown by `character`, given as JSON.

@@ -260,7 +260,7 @@ It reads:
 Every format also has functions of its own, to read only that format and to save a fit back to most of them:
 
 - EFT: load and save.
-- esf/1: load and save, as text and as a link.
+- esf/1: load and save, as text, as a link, and in its binary form (the most compact way to store a fit).
 - ESI fitting: load and save.
 - ESI killmail: load only.
 - DNA: load only.

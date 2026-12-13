@@ -2,6 +2,7 @@ use std::sync::OnceLock;
 
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 use pythonize::{depythonize, pythonize};
 
 use esf_binding::Failure;
@@ -264,6 +265,18 @@ fn load_esf_link(py: Python<'_>, link: String) -> PyResult<Bound<'_, PyAny>> {
     Ok(pythonize(py, &fit)?)
 }
 
+/// Load a fit from an esf/1 document, in its binary form.
+#[pyfunction]
+fn load_esf_binary(py: Python<'_>, data: Vec<u8>) -> PyResult<Bound<'_, PyAny>> {
+    let sde = sde()?;
+
+    let fit = py
+        .detach(|| load_esf_fit(sde, &data))
+        .map_err(|failure| raise(py, failure))?;
+
+    Ok(pythonize(py, &fit)?)
+}
+
 /// Write a fit as an esf/1 document, as text.
 #[pyfunction]
 fn save_esf(py: Python<'_>, fit: &Bound<'_, PyAny>) -> PyResult<String> {
@@ -291,6 +304,23 @@ fn save_esf_link(py: Python<'_>, fit: &Bound<'_, PyAny>) -> PyResult<String> {
         Ok(esf::encode_base64url(&binary))
     })
     .map_err(|error| raise(py, Failure::esf(sde, error)))
+}
+
+/// Write a fit as an esf/1 document, in its binary form.
+#[pyfunction]
+fn save_esf_binary<'py>(py: Python<'py>, fit: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyBytes>> {
+    let sde = sde()?;
+
+    let fit: Fit = depythonize(fit).map_err(|error| PyValueError::new_err(error.to_string()))?;
+
+    let binary = py
+        .detach(|| {
+            let esf_fit = esf::from_fit(sde, &fit)?;
+            esf::save_esf_binary(sde, &[esf_fit])
+        })
+        .map_err(|error| raise(py, Failure::esf(sde, error)))?;
+
+    Ok(PyBytes::new(py, &binary))
 }
 
 /// Calculate every attribute of the ship, its items and the character.
@@ -343,8 +373,10 @@ fn _esf_dogma_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(load_link, module)?)?;
     module.add_function(wrap_pyfunction!(load_esf, module)?)?;
     module.add_function(wrap_pyfunction!(load_esf_link, module)?)?;
+    module.add_function(wrap_pyfunction!(load_esf_binary, module)?)?;
     module.add_function(wrap_pyfunction!(save_esf, module)?)?;
     module.add_function(wrap_pyfunction!(save_esf_link, module)?)?;
+    module.add_function(wrap_pyfunction!(save_esf_binary, module)?)?;
     module.add_function(wrap_pyfunction!(calculate, module)?)?;
     module.add_function(wrap_pyfunction!(beacon, module)?)?;
     Ok(())
