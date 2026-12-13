@@ -18,8 +18,21 @@ use catalog::SdeCatalog;
 pub enum Error {
     /// The document or fit breaks a rule of esf/1.
     Esf(::esf::Error),
-    /// The fit does not map onto the dogma engine.
-    Fit(String),
+    /// The fit is not of a ship, structure, container or deployable, so the
+    /// dogma engine has nothing to calculate.
+    NotAHull,
+    /// An id does not fit the other side: above `i32::MAX` going into the
+    /// dogma engine, or negative coming out of it.
+    IdOutOfRange(i64),
+    /// A rack has more than 256 slots.
+    TooManySlots(Location),
+    /// The mutaplasmid cannot mutate the item.
+    NotMutable {
+        /// The type id of the item.
+        type_id: i32,
+        /// The type id of the mutaplasmid.
+        mutaplasmid: i32,
+    },
 }
 
 impl From<::esf::Error> for Error {
@@ -32,7 +45,16 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Esf(error) => error.fmt(f),
-            Error::Fit(message) => f.write_str(message),
+            Error::NotAHull => write!(
+                f,
+                "only a fit of a ship, structure, container or deployable can be calculated"
+            ),
+            Error::IdOutOfRange(id) => write!(f, "ID {id} is out of range"),
+            Error::TooManySlots(rack) => write!(f, "too many {rack} slots"),
+            Error::NotMutable {
+                type_id,
+                mutaplasmid,
+            } => write!(f, "mutaplasmid {mutaplasmid} does not apply to {type_id}"),
         }
     }
 }
