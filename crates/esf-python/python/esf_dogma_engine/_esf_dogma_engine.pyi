@@ -185,6 +185,21 @@ def load_esf_link(link: str) -> Fit:
             item.
     """
 
+def load_esf_binary(data: bytes) -> Fit:
+    """Load a fit from an esf/1 document, in its binary form.
+
+    Raises:
+        RuntimeError: the SDE is not loaded.
+        MalformedFitError: the data is not valid esf/1.
+        UnknownTypeError: the data names a type the SDE does not know.
+        FitRuleError: the fit breaks a rule of esf/1, or no fit in the data
+            stands on its own.
+        NotAHullError: the fit is not of a ship, structure, container or
+            deployable.
+        NotMutableError: the fit has a mutaplasmid that does not apply to its
+            item.
+    """
+
 def save_esf(fit: Fit) -> str:
     """Write a fit as an esf/1 document, as text, in canonical form.
 
@@ -196,6 +211,16 @@ def save_esf(fit: Fit) -> str:
 
 def save_esf_link(fit: Fit) -> str:
     """Write a fit as an esf/1 link: the binary form, in base64url.
+
+    Raises:
+        RuntimeError: the SDE is not loaded.
+        ValueError: the fit does not describe what it should.
+        UnknownTypeError: the fit names a type the SDE does not know.
+    """
+
+def save_esf_binary(fit: Fit) -> bytes:
+    """Write a fit as an esf/1 document, in its binary form: the most compact
+    way to store a fit.
 
     Raises:
         RuntimeError: the SDE is not loaded.

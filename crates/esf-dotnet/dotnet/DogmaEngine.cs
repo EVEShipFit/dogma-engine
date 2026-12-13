@@ -133,6 +133,14 @@ public static class DogmaEngine
     /// of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to its item.</exception>
     public static Fit LoadEsfLink(string link) => Decode<Fit>(Native.LoadEsfLink(link));
 
+    /// <summary>Load a fit from an esf/1 document, in its binary form.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="MalformedFitException">The data is not valid esf/1.</exception>
+    /// <exception cref="UnknownTypeException">The data names a type the SDE does not know.</exception>
+    /// <exception cref="InvalidFitException">No fit in it stands on its own, or that fit breaks a rule of esf/1, is not
+    /// of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to its item.</exception>
+    public static Fit LoadEsfBinary(ReadOnlySpan<byte> data) => Decode<Fit>(Native.LoadEsfBinary(data));
+
     /// <summary>Write a fit as an esf/1 document, as text.</summary>
     /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
     /// <exception cref="UnknownTypeException">The fit names a type the SDE does not know.</exception>
@@ -146,6 +154,13 @@ public static class DogmaEngine
     /// <exception cref="ArgumentException">A number in the fit is outside what the engine takes, like a negative
     /// quantity or a slot index above 255 (65535 for a booster).</exception>
     public static string SaveEsfLink(Fit fit) => Native.SaveEsfLink(Encode(fit));
+
+    /// <summary>Write a fit as an esf/1 document, in its binary form: the most compact way to store a fit.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="UnknownTypeException">The fit names a type the SDE does not know.</exception>
+    /// <exception cref="ArgumentException">A number in the fit is outside what the engine takes, like a negative
+    /// quantity or a slot index above 255 (65535 for a booster).</exception>
+    public static byte[] SaveEsfBinary(Fit fit) => Native.SaveEsfBinary(Encode(fit));
 
     /// <summary>Calculate every attribute of the ship, its items and the character.</summary>
     /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>

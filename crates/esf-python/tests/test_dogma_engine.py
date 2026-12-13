@@ -1,3 +1,4 @@
+import base64
 import os
 import pickle
 import subprocess
@@ -392,6 +393,21 @@ def test_an_esf_link_round_trips() -> None:
     link = dogma.save_esf_link(fit)
 
     assert dogma.save_esf(dogma.load_esf_link(link)) == dogma.save_esf(fit)
+
+
+
+def test_an_esf_binary_round_trips() -> None:
+    fit = dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I :EMP S\n")
+    data = dogma.save_esf_binary(fit)
+
+    assert isinstance(data, bytes)
+    assert dogma.save_esf(dogma.load_esf_binary(data)) == dogma.save_esf(fit)
+    assert base64.urlsafe_b64encode(data).rstrip(b"=").decode() == dogma.save_esf_link(fit)
+
+
+def test_bad_esf_binary_raises() -> None:
+    with pytest.raises(dogma.MalformedFitError):
+        dogma.load_esf_binary(b"\xff\x00")
 
 
 def test_a_bad_esf_raises() -> None:

@@ -1,6 +1,7 @@
 package fit.eveship.dogma
 
 import java.nio.file.Path
+import java.util.Base64
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -246,6 +247,7 @@ class DogmaEngineTest {
         assertNull(DogmaEngine.loadLinkOrNull("v9", ""))
         assertNull(DogmaEngine.loadEsfOrNull("%esf/1\nNot A Ship\n"))
         assertNull(DogmaEngine.loadEsfLinkOrNull("!"))
+        assertNull(DogmaEngine.loadEsfBinaryOrNull(byteArrayOf(0xff.toByte(), 0)))
     }
 
     @Test
@@ -361,6 +363,15 @@ class DogmaEngineTest {
         val link = DogmaEngine.saveEsfLink(fit)
 
         assertEquals(DogmaEngine.saveEsf(fit), DogmaEngine.saveEsf(DogmaEngine.loadEsfLink(link)))
+    }
+
+    @Test
+    fun anEsfBinaryRoundTrips() {
+        val fit = DogmaEngine.loadEsf("%esf/1\nRifter\n200mm AutoCannon I :EMP S\n")
+        val data = DogmaEngine.saveEsfBinary(fit)
+
+        assertEquals(DogmaEngine.saveEsf(fit), DogmaEngine.saveEsf(DogmaEngine.loadEsfBinary(data)))
+        assertEquals(DogmaEngine.saveEsfLink(fit), Base64.getUrlEncoder().withoutPadding().encodeToString(data))
     }
 
     @Test

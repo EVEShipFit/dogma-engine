@@ -27,7 +27,7 @@ the states EVE gives an imported fit, which depend on the skills::
     imported = dogma.import_fit(text, {"skills": {3300: 5}})
     fit, format = imported["fit"], imported["format"]
 
-`save_eft`, `save_esi_fitting`, `save_esf` and `save_esf_link` write a fit
+`save_eft`, `save_esi_fitting`, `save_esf`, `save_esf_link` and `save_esf_binary` write a fit
 back out, in English::
 
     eft = dogma.save_eft(fit)
@@ -47,11 +47,13 @@ base64; unpack it, and hand over both::
 
     fit = dogma.load_link(version, gzip.decompress(base64.urlsafe_b64decode(payload)).decode())
 
-An esf/1 document, EVEShip.fit's own format, goes both ways as text, and as a
-link: its binary form in base64url::
+An esf/1 document, EVEShip.fit's own format, goes both ways as text, as a
+link (its binary form in base64url), and in its binary form, the most compact
+way to store a fit::
 
     fit = dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I\n")
     link = dogma.save_esf_link(fit)
+    data = dogma.save_esf_binary(fit)
 
 Bad input, like a fit that does not read or names a type the SDE does not
 know, raises a `DogmaError`; its subclasses tell what is wrong::
@@ -80,6 +82,7 @@ from ._esf_dogma_engine import (
     load_dna,
     load_eft,
     load_esf,
+    load_esf_binary,
     load_esf_link,
     load_esi_fitting,
     load_esi_killmail,
@@ -89,6 +92,7 @@ from ._esf_dogma_engine import (
     post_load,
     save_eft,
     save_esf,
+    save_esf_binary,
     save_esf_link,
     save_esi_fitting,
 )
@@ -150,6 +154,7 @@ __all__ = [
     "load_dna",
     "load_eft",
     "load_esf",
+    "load_esf_binary",
     "load_esf_link",
     "load_esi_fitting",
     "load_esi_killmail",
@@ -161,6 +166,7 @@ __all__ = [
     "post_load",
     "save_eft",
     "save_esf",
+    "save_esf_binary",
     "save_esf_link",
     "save_esi_fitting",
 ]

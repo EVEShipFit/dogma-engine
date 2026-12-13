@@ -36,11 +36,12 @@ var withBeacon = DogmaEngine.Calculate(fit with { Incoming = DogmaEngine.Beacon(
 // What EVE would not let you fly, in `Violations` of the calculation:
 var validated = DogmaEngine.Calculate(fit, new Options(Validate: true));
 
-// To write a fit back out, as EFT, an ESI fitting, esf/1 text or an esf/1 link:
+// To write a fit back out, as EFT, an ESI fitting, esf/1 text, an esf/1 link or binary esf/1 (a byte[], the most compact way to store a fit):
 var eft = DogmaEngine.SaveEft(fit);
 var toEsi = DogmaEngine.SaveEsiFitting(fit);
 var esf = DogmaEngine.SaveEsf(fit);
 var esfLink = "esf1:" + DogmaEngine.SaveEsfLink(fit);
+var esfBinary = DogmaEngine.SaveEsfBinary(fit);
 ```
 
 Every result has its attributes by ID; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
@@ -120,9 +121,10 @@ var fromEsi = DogmaEngine.LoadEsiFitting(fitting);
 var fromDna = DogmaEngine.LoadDna(dna);
 // A killmail, as ESI returns it, for the fit of the ship that died:
 var fromKillmail = DogmaEngine.LoadEsiKillmail(killmail);
-// esf/1, as text or as a link (without its `esf1:` prefix):
+// esf/1, as text, as a link (without its `esf1:` prefix) or in its binary form:
 var fromEsf = DogmaEngine.LoadEsf("%esf/1\nRifter\n200mm AutoCannon I\n");
 var fromEsfLink = DogmaEngine.LoadEsfLink(link);
+var fromEsfBinary = DogmaEngine.LoadEsfBinary(esfBinary);
 // An older EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
 var fromLink = DogmaEngine.LoadLink(version, payload);
 

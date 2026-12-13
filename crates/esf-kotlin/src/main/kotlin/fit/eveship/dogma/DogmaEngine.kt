@@ -231,6 +231,25 @@ object DogmaEngine {
     fun loadEsfLinkOrNull(link: String): Fit? = orNull { loadEsfLink(link) }
 
     /**
+     * Load a fit from an esf/1 document, in its binary form.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws DogmaException if the data is not valid esf/1 ([DogmaException.MalformedFit], or
+     *   [DogmaException.UnknownType] for a type the SDE does not know), no fit in it stands on its own
+     *   ([DogmaException.FitRule]), or that fit is not of a ship, structure, container or deployable
+     *   ([DogmaException.NotAHull]), or has a mutaplasmid that does not apply to its item
+     *   ([DogmaException.NotMutable]).
+     */
+    fun loadEsfBinary(data: ByteArray): Fit = json.decodeFromString(Native.loadEsfBinary(data))
+
+    /**
+     * Like [loadEsfBinary], but null when the data is not a fit this can read.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun loadEsfBinaryOrNull(data: ByteArray): Fit? = orNull { loadEsfBinary(data) }
+
+    /**
      * Write a fit as an esf/1 document, as text.
      *
      * @throws IllegalStateException if the SDE is not loaded.
@@ -249,6 +268,16 @@ object DogmaEngine {
      *   quantity or a slot index above 255 (65535 for a booster).
      */
     fun saveEsfLink(fit: Fit): String = Native.saveEsfLink(json.encodeToString(fit))
+
+    /**
+     * Write a fit as an esf/1 document, in its binary form: the most compact way to store a fit.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws DogmaException.UnknownType if the fit names a type the SDE does not know.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
+     */
+    fun saveEsfBinary(fit: Fit): ByteArray = Native.saveEsfBinary(json.encodeToString(fit))
 
     /**
      * Calculate every attribute of the ship, its items and the character.

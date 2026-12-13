@@ -30,6 +30,8 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] private static partial Result esf_load_esf_link(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_save_esf(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_save_esf_link(byte* data, nuint length);
+    [LibraryImport(Library)] private static partial Result esf_load_esf_binary(byte* data, nuint length);
+    [LibraryImport(Library)] private static partial Result esf_save_esf_binary(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_import_fit(byte* text, nuint textLength, byte* character, nuint characterLength);
     [LibraryImport(Library)] private static partial Result esf_load_link(byte* version, nuint versionLength, byte* payload, nuint payloadLength);
     [LibraryImport(Library)] private static partial Result esf_calculate(byte* fit, nuint fitLength, byte* options, nuint optionsLength);
@@ -60,6 +62,23 @@ internal static unsafe partial class Native
     }
 
     private static string Text(Result result) => Take(result)!;
+
+    private static byte[] Bytes(Result result)
+    {
+        if (result.Status != 0)
+        {
+            /* Throws what went wrong. */
+            Take(result);
+        }
+        if (result.Text == null)
+        {
+            return [];
+        }
+
+        var bytes = new ReadOnlySpan<byte>(result.Text, checked((int)result.Length)).ToArray();
+        esf_free(result.Text, result.Length);
+        return bytes;
+    }
 
     private static string Call(delegate*<byte*, nuint, Result> function, string input)
     {
@@ -94,6 +113,23 @@ internal static unsafe partial class Native
         fixed (byte* data = bytes)
         {
             return Number(esf_load_names(data, (nuint)bytes.Length));
+        }
+    }
+
+    public static string LoadEsfBinary(ReadOnlySpan<byte> bytes)
+    {
+        fixed (byte* data = bytes)
+        {
+            return Text(esf_load_esf_binary(data, (nuint)bytes.Length));
+        }
+    }
+
+    public static byte[] SaveEsfBinary(string fit)
+    {
+        var bytes = Encoding.UTF8.GetBytes(fit);
+        fixed (byte* data = bytes)
+        {
+            return Bytes(esf_save_esf_binary(data, (nuint)bytes.Length));
         }
     }
 

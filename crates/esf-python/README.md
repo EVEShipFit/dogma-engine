@@ -39,11 +39,12 @@ with_beacon = dogma.calculate({**fit, "incoming": dogma.beacon(beacon_type_id)})
 # What EVE would not let you fly, in `violations` of the calculation:
 validated = dogma.calculate(fit, {"validate": True})
 
-# To write a fit back out, as EFT, an ESI fitting, esf/1 text or an esf/1 link:
+# To write a fit back out, as EFT, an ESI fitting, esf/1 text, an esf/1 link or binary esf/1 (bytes, the most compact way to store a fit):
 eft = dogma.save_eft(fit)
 to_esi = dogma.save_esi_fitting(fit)
 esf = dogma.save_esf(fit)
 link = "esf1:" + dogma.save_esf_link(fit)
+binary = dogma.save_esf_binary(fit)
 ```
 
 Every result has its attributes by ID; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
@@ -124,9 +125,10 @@ from_esi = dogma.load_esi_fitting(fitting)
 from_dna = dogma.load_dna(dna)
 # A killmail, as ESI returns it, for the fit of the ship that died:
 from_killmail = dogma.load_esi_killmail(killmail)
-# esf/1, as text or as a link (without its `esf1:` prefix):
+# esf/1, as text, as a link (without its `esf1:` prefix) or in its binary form:
 from_esf = dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I\n")
 from_esf_link = dogma.load_esf_link(link)
+from_esf_binary = dogma.load_esf_binary(binary)
 # An older EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
 from_link = dogma.load_link(version, payload)
 

@@ -52,8 +52,10 @@ internal object Native {
     @JvmStatic external fun loadLink(version: String, payload: String): String
     @JvmStatic external fun loadEsf(text: String): String
     @JvmStatic external fun loadEsfLink(link: String): String
+    @JvmStatic external fun loadEsfBinary(data: ByteArray): String
     @JvmStatic external fun saveEsf(fit: String): String
     @JvmStatic external fun saveEsfLink(fit: String): String
+    @JvmStatic external fun saveEsfBinary(fit: String): ByteArray
     @JvmStatic external fun calculate(fit: String, options: String): String
     @JvmStatic external fun beacon(typeId: Int): String
 }
