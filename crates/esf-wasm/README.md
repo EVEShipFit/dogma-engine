@@ -62,6 +62,28 @@ const esf = save_esf(fit);
 const link = "esf1:" + save_esf_link(fit);
 ```
 
+Every result has its attributes by ID, in a `Map`; [sde.eveship.fit](https://sde.eveship.fit/) lists the ID, name, unit and meaning of each.
+For example, the EHP and DPS of the fit, and the DPS of each weapon:
+
+```js
+/* Attribute IDs, as listed on https://sde.eveship.fit/. */
+const EHP = -43; /* ehp */
+const DPS = -12; /* damagePerSecondWithoutReload */
+
+const ehp = calculation.ship.attributes.get(EHP).value;
+/* A fit without weapons or drones has no DPS at all. */
+const dps = calculation.ship.attributes.get(DPS)?.value ?? 0;
+console.log(`${ehp.toFixed(0)} EHP, ${dps.toFixed(1)} DPS`);
+
+/* The results of the items are in the order of the items of the fit. */
+fit.items.forEach((item, index) => {
+  const itemDps = calculation.items[index].attributes.get(DPS);
+  if (itemDps !== undefined) console.log(`type ${item.type_id}: ${itemDps.value.toFixed(1)} DPS`);
+});
+```
+
+The main repository explains [what Dogma is](https://github.com/EVEShipFit/dogma-engine#what-dogma-is), [which attributes are on the ship, an item, its charge or the character](https://github.com/EVEShipFit/dogma-engine#reading-a-calculation), and [what every field of a fit and a calculation means](https://github.com/EVEShipFit/dogma-engine#input-and-output).
+
 `load_sde` may only be called once.
 
 An EFT import matches the English names in `sde.dat`.
@@ -83,7 +105,6 @@ try {
 A call made the wrong way, like one before `load_sde`, throws a plain `Error`.
 
 Fits and calculations are plain objects, described by the included TypeScript types.
-What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 
 ### Advanced
 
