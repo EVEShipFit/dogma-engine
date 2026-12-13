@@ -67,6 +67,21 @@ const link = "esf1:" + save_esf_link(fit);
 An EFT import matches the English names in `sde.dat`.
 To also match the other languages EVE supports, hand `names.dat` (also in `@eveshipfit/sde`) to `load_names` the same way, after `load_sde`.
 
+Bad input, like a fit that does not read or names a type the SDE does not know, throws an `Error` named `DogmaError`.
+Its `code` tells what is wrong, and the fields next to it what it is about; the `DogmaError` type lists them all:
+
+```js
+try {
+  const imported = import_fit(text);
+} catch (error) {
+  if (error.name !== "DogmaError") throw error;
+  if (error.code === "UNKNOWN_TYPE") console.log(`unknown item: ${error.type_name}`);
+  else console.log(`not a fit: ${error.message}`);
+}
+```
+
+A call made the wrong way, like one before `load_sde`, throws a plain `Error`.
+
 Fits and calculations are plain objects, described by the included TypeScript types.
 What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 

@@ -1,0 +1,19 @@
+[package]
+name = "esf-binding"
+# Only shared by the bindings, which are published elsewhere.
+publish = false
+description = "What the bindings of the dogma engine throw, whichever Rust error it came from"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+esf.workspace = true
+esf-data.workspace = true
+esf-format.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

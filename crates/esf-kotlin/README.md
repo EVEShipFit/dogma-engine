@@ -55,7 +55,22 @@ To also match the other languages EVE supports, load `names.dat` as well:
 DogmaEngine.loadNames(Path.of("names.dat"))
 ```
 
-A bad input throws `IllegalArgumentException`; calling before `loadSde` throws `IllegalStateException`.
+Bad input, like a fit that does not read or names a type the SDE does not know, throws a `DogmaException` (an `IllegalArgumentException`).
+It is sealed; its subclasses tell what is wrong, and carry what it is about:
+
+```kotlin
+try {
+    val imported = DogmaEngine.importFit(text)
+} catch (e: DogmaException) {
+    when (e) {
+        is DogmaException.UnknownType -> println("unknown item: ${e.name}")
+        is DogmaException.MalformedFit -> println("not a fit, at line ${e.line}: ${e.message}")
+        else -> println("cannot use this fit: ${e.message}")
+    }
+}
+```
+
+A call made the wrong way still throws a plain `IllegalArgumentException` (a number the engine does not take) or `IllegalStateException` (calling before `loadSde`).
 Every call is thread-safe, so a thread pool calculates fits in parallel.
 
 What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).

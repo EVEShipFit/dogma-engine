@@ -52,7 +52,25 @@ To also match the other languages EVE supports, load `names.dat` as well:
 DogmaEngine.LoadNames("names.dat");
 ```
 
-A bad input throws `ArgumentException`; calling before `LoadSde` throws `InvalidOperationException`.
+Bad input, like a fit that does not read or names a type the SDE does not know, throws a `DogmaException` (an `ArgumentException`):
+`MalformedFitException` (with `Line`) when it is not a fit in its format, `UnknownTypeException` (with `Name` or `TypeId`) for a type the SDE does not know, `InvalidFitException` when the fit reads but cannot be used, and `SdeException` for a bad `sde.dat` or `names.dat`.
+
+```csharp
+try
+{
+    var imported = DogmaEngine.ImportFit(text);
+}
+catch (UnknownTypeException e)
+{
+    Console.WriteLine($"unknown item: {e.Name}");
+}
+catch (DogmaException e)
+{
+    Console.WriteLine($"not a fit: {e.Message}");
+}
+```
+
+A call made the wrong way still throws a plain `ArgumentException` (a number the engine does not take) or `InvalidOperationException` (calling before `LoadSde`).
 Every call is thread-safe, so a thread pool calculates fits in parallel.
 
 The types are records, but as in any C# record, a list or dictionary in one compares by reference, not by its contents.

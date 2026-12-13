@@ -26,6 +26,7 @@ flatbuffers = "25.2.10"
 flate2 = "1.1"
 insta = { version = "1.48.0", features = ["glob"] }
 jni = "0.22"
+js-sys = "0.3"
 pyo3 = { version = "0.29", features = ["abi3-py310"] }
 pythonize = "0.29"
 rmcp = { version = "3.9", default-features = false, features = ["server", "macros", "schemars", "transport-io"] }

@@ -16,8 +16,12 @@ crate-type = ["cdylib"]
 
 [dependencies]
 console_error_panic_hook.workspace = true
+esf-binding = { path = "../esf-binding" }
 esf-data.workspace = true
 esf-dogma-engine = { workspace = true, features = ["typescript"] }
 esf-format = { workspace = true, features = ["typescript"] }
+js-sys.workspace = true
+serde.workspace = true
+serde-wasm-bindgen.workspace = true
 tsify.workspace = true
 wasm-bindgen.workspace = true

@@ -16,8 +16,8 @@ def load_sde(bytes: bytes) -> int:
 
     Raises:
         RuntimeError: the SDE was already loaded.
-        ValueError: the bytes are not an SDE, or one older than this engine
-            reads.
+        DataError: the bytes are not an SDE.
+        SdeTooOldError: the SDE is older than this engine reads.
     """
 
 def load_names(bytes: bytes) -> int:
@@ -28,8 +28,8 @@ def load_names(bytes: bytes) -> int:
 
     Raises:
         RuntimeError: the SDE is not loaded, or the names already were.
-        ValueError: the bytes are not a names file, or are of another build
-            than the SDE.
+        DataError: the bytes are not a names file.
+        BuildMismatchError: the names are of another build than the SDE.
     """
 
 def import_fit(text: str, character: Character | None = None) -> ImportedFit:
@@ -45,9 +45,10 @@ def import_fit(text: str, character: Character | None = None) -> ImportedFit:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the text is in none of the formats, or is not a fit this
-            can read in the format it is in; the message starts with that
-            format.
+        ValueError: the character does not describe what it should.
+        DogmaError: the text is in none of the formats (`MalformedFitError`),
+            or is not a fit this can read in the format it is in; the message
+            starts with that format.
     """
 
 def load_eft(eft: str) -> Fit:
@@ -57,10 +58,12 @@ def load_eft(eft: str) -> Fit:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the text is not an EFT this can read: it is empty, its
-            first line is not `[<ship>, <name>]`, a name matches no type, a
-            module fits no slot, or a mutation is malformed or does not apply
-            to its item.
+        MalformedFitError: the text is empty, or its first line is not
+            `[<ship>, <name>]`.
+        UnknownTypeError: a name matches no type.
+        NoSlotError: a module fits no slot.
+        MutationError: a mutation is malformed, or does not apply to its item
+            (`NotMutableError`).
     """
 
 def save_eft(fit: Fit) -> str:
@@ -68,8 +71,8 @@ def save_eft(fit: Fit) -> str:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the fit does not describe what it should, or names a type
-            the SDE does not know.
+        ValueError: the fit does not describe what it should.
+        UnknownTypeError: the fit names a type the SDE does not know.
     """
 
 def load_esi_fitting(fitting: EsiFitting) -> Fit:
@@ -129,9 +132,11 @@ def load_dna(dna: str) -> Fit:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the DNA has no ship, its ship is not a ship, structure,
-            container or deployable, a type or quantity is not a number, or a
-            type is unknown.
+        MalformedFitError: the DNA has no ship, or a type or quantity is not a
+            number.
+        NotAHullError: its ship is not a ship, structure, container or
+            deployable.
+        UnknownTypeError: a type is unknown.
     """
 
 def load_link(version: str, payload: str) -> Fit:
@@ -142,8 +147,9 @@ def load_link(version: str, payload: str) -> Fit:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the version is not one ever written, or is `killmail`
-            (which holds no fit), or the payload is not a fit of that version.
+        UnknownLinkVersionError: the version is not one ever written.
+        KillmailLinkError: the version is `killmail`, which holds no fit.
+        DogmaError: the payload is not a fit of that version.
     """
 
 def load_esf(text: str) -> Fit:
@@ -154,9 +160,14 @@ def load_esf(text: str) -> Fit:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the document is not valid esf/1, no fit in it stands on
-            its own, or that fit is not of a ship, structure, container or
-            deployable, or has a mutaplasmid that does not apply to its item.
+        MalformedFitError: the document is not valid esf/1.
+        UnknownTypeError: the document names a type the SDE does not know.
+        FitRuleError: the fit breaks a rule of esf/1, or no fit in the
+            document stands on its own.
+        NotAHullError: the fit is not of a ship, structure, container or
+            deployable.
+        NotMutableError: the fit has a mutaplasmid that does not apply to its
+            item.
     """
 
 def load_esf_link(link: str) -> Fit:
@@ -164,10 +175,14 @@ def load_esf_link(link: str) -> Fit:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the link is not base64url or not valid esf/1, no fit in it
-            stands on its own, or that fit is not of a ship, structure,
-            container or deployable, or has a mutaplasmid that does not apply
-            to its item.
+        MalformedFitError: the link is not base64url, or not valid esf/1.
+        UnknownTypeError: the link names a type the SDE does not know.
+        FitRuleError: the fit breaks a rule of esf/1, or no fit in the link
+            stands on its own.
+        NotAHullError: the fit is not of a ship, structure, container or
+            deployable.
+        NotMutableError: the fit has a mutaplasmid that does not apply to its
+            item.
     """
 
 def save_esf(fit: Fit) -> str:
@@ -175,8 +190,8 @@ def save_esf(fit: Fit) -> str:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the fit does not describe what it should, or names a type
-            the SDE does not know.
+        ValueError: the fit does not describe what it should.
+        UnknownTypeError: the fit names a type the SDE does not know.
     """
 
 def save_esf_link(fit: Fit) -> str:
@@ -184,8 +199,8 @@ def save_esf_link(fit: Fit) -> str:
 
     Raises:
         RuntimeError: the SDE is not loaded.
-        ValueError: the fit does not describe what it should, or names a type
-            the SDE does not know.
+        ValueError: the fit does not describe what it should.
+        UnknownTypeError: the fit names a type the SDE does not know.
     """
 
 def calculate(fit: Fit, options: Options | None = None) -> Calculation:
