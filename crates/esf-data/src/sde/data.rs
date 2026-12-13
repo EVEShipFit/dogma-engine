@@ -99,6 +99,11 @@ pub struct Sde {
 
 impl Sde {
     /// Check the bytes are a valid SDE, and index the attributes and effects.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidSde`] if the bytes are not an SDE, and
+    /// [`Error::SdeTooOld`] if it is older than [`MIN_SDE_VERSION`].
     pub fn new(bytes: Vec<u8>) -> Result<Sde, Error> {
         let sde = eve::root_as_sde(&bytes).map_err(Error::InvalidSde)?;
         if sde.major_version() < MIN_SDE_VERSION {

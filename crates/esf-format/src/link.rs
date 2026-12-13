@@ -51,6 +51,13 @@ impl std::error::Error for Error {}
 ///   `drone,<type>,<active>,<passive>` or `cargo,<type>,<quantity>`.
 /// - `eft` is an EFT, with a type id instead of a name for a type the site
 ///   that wrote it did not know.
+///
+/// # Errors
+///
+/// [`Error::UnknownVersion`] if no link was ever written with this version,
+/// [`Error::Killmail`] for a `killmail` link, which holds no fit, and
+/// [`Error::InvalidNumber`] or [`Error::Eft`] if the payload is not a fit of
+/// that version.
 pub fn load_link(info: &impl InfoName, version: &str, payload: &str) -> Result<Fit, Error> {
     match version {
         "v1" | "v2" => load_v1_or_v2(info, payload),

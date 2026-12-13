@@ -56,6 +56,12 @@ fn number<T: std::str::FromStr>(field: &str) -> Result<T, Error> {
 /// and fighters go in their bay, and anything else in the cargo, charges and
 /// implants too. A container holds everything in its cargo. A DNA without its closing `::` was cut short, and its last
 /// item is left out.
+///
+/// # Errors
+///
+/// When the DNA has no ship, its ship is not a ship, structure, container or
+/// deployable, a type or quantity is not a number, or a type is unknown.
+/// [`Error`] tells which.
 pub fn load_dna(info: &impl Info, dna: &str) -> Result<Fit, Error> {
     let dna = dna.trim();
     let dna = dna.strip_prefix("fitting:").unwrap_or(dna);

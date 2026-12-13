@@ -45,16 +45,30 @@ pub fn is_text(data: &[u8]) -> bool {
 }
 
 /// Load the fits of an esf/1 document, text or binary, in canonical form.
+///
+/// # Errors
+///
+/// [`Error::Esf`] if the document is not valid esf/1.
 pub fn load_esf(info: &impl InfoEsf, data: &[u8]) -> Result<Vec<EsfFit>, Error> {
     Ok(::esf::load(data, &SdeCatalog::new(info))?)
 }
 
 /// Write fits as canonical esf/1 text.
+///
+/// # Errors
+///
+/// [`Error::Esf`] if a fit breaks a rule of esf/1, like naming a type `info`
+/// does not know.
 pub fn save_esf(info: &impl InfoEsf, fits: &[EsfFit]) -> Result<String, Error> {
     Ok(::esf::save(fits, &SdeCatalog::new(info))?)
 }
 
 /// Write fits as binary esf/1.
+///
+/// # Errors
+///
+/// [`Error::Esf`] if a fit breaks a rule of esf/1, like naming a type `info`
+/// does not know.
 pub fn save_esf_binary(info: &impl InfoEsf, fits: &[EsfFit]) -> Result<Vec<u8>, Error> {
     Ok(::esf::save_binary(fits, &SdeCatalog::new(info))?)
 }
@@ -65,6 +79,10 @@ pub fn encode_base64url(data: &[u8]) -> String {
 }
 
 /// Bytes from base64url, with or without padding.
+///
+/// # Errors
+///
+/// [`Error::Esf`] if the text is not base64url.
 pub fn decode_base64url(text: &str) -> Result<Vec<u8>, Error> {
     Ok(::esf::from_base64url(text)?)
 }

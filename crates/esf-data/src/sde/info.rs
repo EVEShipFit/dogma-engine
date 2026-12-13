@@ -206,6 +206,10 @@ impl InfoName for InfoNameSde<'_> {
 impl<'a> InfoNameSde<'a> {
     /// The type ids in `names.dat` only mean anything against the SDE it was
     /// built from, so refuse a pair that does not match.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::BuildMismatch`] if `names` is of another build than `sde`.
     pub fn new(sde: &'a Sde, names: Option<&'a Names>) -> Result<InfoNameSde<'a>, Error> {
         if let Some(names) = names
             && sde.build_number() != names.build_number()

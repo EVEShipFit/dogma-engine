@@ -1,5 +1,6 @@
 package fit.eveship.dogma
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -20,65 +21,167 @@ object DogmaEngine {
         encodeDefaults = true
     }
 
-    /** Load `sde.dat`; returns its build number. Only once per process. */
+    /**
+     * Load `sde.dat`; returns its build number. Only once per process.
+     *
+     * @throws IllegalStateException if the SDE is already loaded.
+     * @throws IllegalArgumentException if the bytes are not an SDE, or one older than this engine reads.
+     */
     fun loadSde(bytes: ByteArray): Int = Native.loadSde(bytes)
 
-    /** Load `sde.dat` from disk; returns its build number. Only once per process. */
+    /**
+     * Load `sde.dat` from disk; returns its build number. Only once per process.
+     *
+     * @throws IllegalStateException if the SDE is already loaded.
+     * @throws IllegalArgumentException if the bytes are not an SDE, or one older than this engine reads.
+     * @throws IOException if the file cannot be read.
+     */
     fun loadSde(path: Path): Int = loadSde(Files.readAllBytes(path))
 
-    /** Load `names.dat`, so imports also match names in other languages than English. Only once per process. */
+    /**
+     * Load `names.dat`, so imports also match names in other languages than English. Only once per process.
+     *
+     * @throws IllegalStateException if the SDE is not loaded, or the names already are.
+     * @throws IllegalArgumentException if the bytes are not a names file, or are of another build than the SDE.
+     */
     fun loadNames(bytes: ByteArray): Int = Native.loadNames(bytes)
 
-    /** Load `names.dat` from disk; returns its build number. Only once per process. */
+    /**
+     * Load `names.dat` from disk; returns its build number. Only once per process.
+     *
+     * @throws IllegalStateException if the SDE is not loaded, or the names already are.
+     * @throws IllegalArgumentException if the bytes are not a names file, or are of another build than the SDE.
+     * @throws IOException if the file cannot be read.
+     */
     fun loadNames(path: Path): Int = loadNames(Files.readAllBytes(path))
 
-    /** Load a fit from EFT, the text format EVE copies a fit to the clipboard in. */
+    /**
+     * Load a fit from EFT, the text format EVE copies a fit to the clipboard in.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the text is not an EFT this can read: it is empty, its first line is not
+     *   `[<ship>, <name>]`, a name matches no type, a module fits no slot, or a mutation is malformed or does not apply
+     *   to its item.
+     */
     fun loadEft(eft: String): Fit = json.decodeFromString(Native.loadEft(eft))
 
-    /** Write a fit as EFT, in English. */
+    /**
+     * Write a fit as EFT, in English.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the fit names a type the SDE does not know, or a number in it is outside what
+     *   the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).
+     */
     fun saveEft(fit: Fit): String = Native.saveEft(json.encodeToString(fit))
 
-    /** Load a fit from an ESI fitting, the fits a character saves in game. */
+    /**
+     * Load a fit from an ESI fitting, the fits a character saves in game.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if a quantity is negative.
+     */
     fun loadEsiFitting(fitting: EsiFitting): Fit =
         json.decodeFromString(Native.loadEsiFitting(json.encodeToString(fitting)))
 
-    /** Write a fit as an ESI fitting. */
+    /**
+     * Write a fit as an ESI fitting.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
+     */
     fun saveEsiFitting(fit: Fit): EsiFitting =
         json.decodeFromString(Native.saveEsiFitting(json.encodeToString(fit)))
 
     /**
      * Set the module, drone and fighter states the fit would get when imported in-game, as EFT, ESI and DNA don't store them.
      * Set the skills in [Fit.character] first.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
      */
     fun postLoad(fit: Fit): Fit = json.decodeFromString(Native.postLoad(json.encodeToString(fit)))
 
-    /** Load the fit of the ship that died from a killmail, as ESI returns it. */
+    /**
+     * Load the fit of the ship that died from a killmail, as ESI returns it.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if a quantity is negative.
+     */
     fun loadKillmail(killmail: EsiKillmail): Fit =
         json.decodeFromString(Native.loadKillmail(json.encodeToString(killmail)))
 
-    /** Load a fit from DNA, the fits EVE links to in chat. */
+    /**
+     * Load a fit from DNA, the fits EVE links to in chat.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the DNA has no ship, its ship is not a ship, structure, container or
+     *   deployable, a type or quantity is not a number, or a type is unknown.
+     */
     fun loadDna(dna: String): Fit = json.decodeFromString(Native.loadDna(dna))
 
-    /** Load a fit from an EVEShip.fit link, given its version and its payload once unbase64'd and gunzipped. */
+    /**
+     * Load a fit from an EVEShip.fit link, given its version and its payload once unbase64'd and gunzipped.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the version is not one ever written, or is `killmail` (which holds no fit),
+     *   or the payload is not a fit of that version.
+     */
     fun loadLink(version: String, payload: String): Fit =
         json.decodeFromString(Native.loadLink(version, payload))
 
-    /** Load a fit from an esf/1 document, as text. */
+    /**
+     * Load a fit from an esf/1 document, as text.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the document is not valid esf/1, no fit in it stands on its own, or that fit
+     *   is not of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to its item.
+     */
     fun loadEsf(text: String): Fit = json.decodeFromString(Native.loadEsf(text))
 
-    /** Load a fit from an esf/1 link: the binary form, in base64url. */
+    /**
+     * Load a fit from an esf/1 link: the binary form, in base64url.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the link is not base64url or not valid esf/1, no fit in it stands on its own,
+     *   or that fit is not of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to
+     *   its item.
+     */
     fun loadEsfLink(link: String): Fit = json.decodeFromString(Native.loadEsfLink(link))
 
-    /** Write a fit as an esf/1 document, as text. */
+    /**
+     * Write a fit as an esf/1 document, as text.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the fit names a type the SDE does not know, or a number in it is outside what
+     *   the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).
+     */
     fun saveEsf(fit: Fit): String = Native.saveEsf(json.encodeToString(fit))
 
-    /** Write a fit as an esf/1 link: the binary form, in base64url. */
+    /**
+     * Write a fit as an esf/1 link: the binary form, in base64url.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the fit names a type the SDE does not know, or a number in it is outside what
+     *   the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).
+     */
     fun saveEsfLink(fit: Fit): String = Native.saveEsfLink(json.encodeToString(fit))
 
-    /** Calculate every attribute of the ship, its items and the character. */
+    /**
+     * Calculate every attribute of the ship, its items and the character.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
+     */
     fun calculate(fit: Fit, options: Options = Options()): Calculation =
         json.decodeFromString(Native.calculate(json.encodeToString(fit), json.encodeToString(options)))
 
-    /** What a beacon in space hands to every fit in there with it; put it in [Fit.incoming]. */
+    /**
+     * What a beacon in space hands to every fit in there with it; put it in [Fit.incoming].
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
     fun beacon(typeId: Int): Projection = json.decodeFromString(Native.beacon(typeId))
 }

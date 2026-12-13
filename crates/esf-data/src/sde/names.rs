@@ -11,6 +11,10 @@ pub struct Names {
 
 impl Names {
     /// Check the bytes are a valid names file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidNames`] if the bytes are not a names file.
     pub fn new(bytes: Vec<u8>) -> Result<Names, Error> {
         eve::root_as_names(&bytes).map_err(Error::InvalidNames)?;
         Ok(Names { bytes })
