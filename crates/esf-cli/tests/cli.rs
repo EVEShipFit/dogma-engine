@@ -305,8 +305,13 @@ fn reactive_armor_follows_the_damage_profile() {
     };
 
     let as_shown = kinetic(&["--damage-profile", "0,0,1,0"]);
-    let shifted = kinetic(&["--damage-profile", "0,0,1,0", "--reactive-armor"]);
-    let away = kinetic(&["--damage-profile", "0,0,1,0", "--reactive-armor", "1,0,0,0"]);
+    let shifted = kinetic(&["--damage-profile", "0,0,1,0", "--reactive-hardener"]);
+    let away = kinetic(&[
+        "--damage-profile",
+        "0,0,1,0",
+        "--reactive-hardener",
+        "1,0,0,0",
+    ]);
 
     assert!(shifted < as_shown, "{shifted} vs {as_shown}");
     assert!(away > as_shown, "{away} vs {as_shown}");
@@ -397,7 +402,7 @@ fn rejects_bad_arguments() {
             "expected a number of 0 or more, not \"-2\"",
         ),
         (
-            &["--reactive-armor", "a,0,0,0"],
+            &["--reactive-hardener", "a,0,0,0"],
             "expected a number of 0 or more, not \"a\"",
         ),
     ];

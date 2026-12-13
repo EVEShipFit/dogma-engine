@@ -130,7 +130,7 @@ def test_reactive_armor_takes_a_profile_of_its_own() -> None:
 
     inert = dogma.calculate(fit(items=[hardener]))
     adapting = dogma.calculate(
-        fit(items=[hardener], environment={"reactive_armor": {"profile": {"kinetic": 1.0}}})
+        fit(items=[hardener], environment={"reactive_hardener": {"profile": {"kinetic": 1.0}}})
     )
 
     assert (

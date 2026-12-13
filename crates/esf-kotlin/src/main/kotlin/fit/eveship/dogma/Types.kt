@@ -97,40 +97,40 @@ data class DamageProfile(
     val thermal: Double = 0.0,
 )
 
-/** What a Reactive Armor Hardener shifts its resistances towards. */
-@Serializable(with = ReactiveArmorSerializer::class)
-sealed interface ReactiveArmor {
-    data object DoNotAdapt : ReactiveArmor
-    data object DamageProfile : ReactiveArmor
-    data class Profile(val profile: fit.eveship.dogma.DamageProfile) : ReactiveArmor
+/** What a Reactive Armor or Shield Hardener shifts its resistances towards. */
+@Serializable(with = ReactiveHardenerSerializer::class)
+sealed interface ReactiveHardener {
+    data object DoNotAdapt : ReactiveHardener
+    data object DamageProfile : ReactiveHardener
+    data class Profile(val profile: fit.eveship.dogma.DamageProfile) : ReactiveHardener
 }
 
-internal object ReactiveArmorSerializer : KSerializer<ReactiveArmor> {
+internal object ReactiveHardenerSerializer : KSerializer<ReactiveHardener> {
     override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
 
-    override fun serialize(encoder: Encoder, value: ReactiveArmor) {
+    override fun serialize(encoder: Encoder, value: ReactiveHardener) {
         val json = (encoder as JsonEncoder).json
         encoder.encodeJsonElement(
             when (value) {
-                ReactiveArmor.DoNotAdapt -> JsonPrimitive("do_not_adapt")
-                ReactiveArmor.DamageProfile -> JsonPrimitive("damage_profile")
-                is ReactiveArmor.Profile -> buildJsonObject {
+                ReactiveHardener.DoNotAdapt -> JsonPrimitive("do_not_adapt")
+                ReactiveHardener.DamageProfile -> JsonPrimitive("damage_profile")
+                is ReactiveHardener.Profile -> buildJsonObject {
                     put("profile", json.encodeToJsonElement(DamageProfile.serializer(), value.profile))
                 }
             },
         )
     }
 
-    override fun deserialize(decoder: Decoder): ReactiveArmor {
+    override fun deserialize(decoder: Decoder): ReactiveHardener {
         val json = (decoder as JsonDecoder).json
         return when (val element = decoder.decodeJsonElement()) {
-            is JsonObject -> ReactiveArmor.Profile(
+            is JsonObject -> ReactiveHardener.Profile(
                 json.decodeFromJsonElement(DamageProfile.serializer(), element.getValue("profile")),
             )
             else -> when (val name = element.jsonPrimitive.content) {
-                "do_not_adapt" -> ReactiveArmor.DoNotAdapt
-                "damage_profile" -> ReactiveArmor.DamageProfile
-                else -> throw IllegalArgumentException("unknown reactive armor: $name")
+                "do_not_adapt" -> ReactiveHardener.DoNotAdapt
+                "damage_profile" -> ReactiveHardener.DamageProfile
+                else -> throw IllegalArgumentException("unknown reactive hardener: $name")
             }
         }
     }
@@ -141,7 +141,7 @@ internal object ReactiveArmorSerializer : KSerializer<ReactiveArmor> {
 data class Environment(
     val damageProfile: DamageProfile = DamageProfile(0.25, 0.25, 0.25, 0.25),
     val security: Security = Security.HIGH_SEC,
-    val reactiveArmor: ReactiveArmor = ReactiveArmor.DoNotAdapt,
+    val reactiveHardener: ReactiveHardener = ReactiveHardener.DoNotAdapt,
 )
 
 /** A buff, as `dbuffCollections` in the SDE numbers them. */

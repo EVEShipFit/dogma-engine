@@ -3,17 +3,37 @@ use esf_data::Info;
 use super::super::Objects;
 use super::super::item::Item;
 
-/* The Reactive Armor Hardener shifts its own resistances over time. The
- * effect from the SDE carries nothing but the four resonances. Working out
- * where they settle is done here. */
-const EFFECT_ADAPTIVE_ARMOR_HARDENER_ID: i32 = 4928;
+/* The Reactive Armor and Shield Hardeners shift their own resistances over
+ * time. Their effects from the SDE carry nothing but the four resonances.
+ * Working out where they settle is done here. Both work the same, each on
+ * its own layer, so they settle independently of each other. */
 
-const RESONANCES: [&str; 4] = [
-    "armorEmDamageResonance",
-    "armorExplosiveDamageResonance",
-    "armorKineticDamageResonance",
-    "armorThermalDamageResonance",
-];
+/// A kind of reactive hardener: the effect that marks it, and the resonances
+/// it shifts.
+pub struct Kind {
+    effect_id: i32,
+    resonances: [&'static str; 4],
+}
+
+pub const ARMOR: Kind = Kind {
+    effect_id: 4928, // adaptiveArmorHardener
+    resonances: [
+        "armorEmDamageResonance",
+        "armorExplosiveDamageResonance",
+        "armorKineticDamageResonance",
+        "armorThermalDamageResonance",
+    ],
+};
+
+pub const SHIELD: Kind = Kind {
+    effect_id: 13096, // adaptiveShieldHardener
+    resonances: [
+        "shieldEmDamageResonance",
+        "shieldExplosiveDamageResonance",
+        "shieldKineticDamageResonance",
+        "shieldThermalDamageResonance",
+    ],
+};
 
 /* Some combination don't settle, and can run for ever. Put on a cap
  * to prevent this from happening. */
@@ -24,34 +44,36 @@ const MAX_CYCLES: usize = 500;
 const SAME_STATE: f64 = 1e-9;
 
 struct Ids {
+    effect_id: i32,
     resonance: [i32; 4],
     shift_amount: i32,
 }
 
 impl Ids {
-    fn new(info: &impl Info) -> Option<Ids> {
+    fn new(info: &impl Info, kind: &Kind) -> Option<Ids> {
         let mut resonance = [0; 4];
 
-        for (index, name) in RESONANCES.iter().enumerate() {
+        for (index, name) in kind.resonances.iter().enumerate() {
             resonance[index] = info.attribute_name_to_id(name)?;
         }
 
         Some(Ids {
+            effect_id: kind.effect_id,
             resonance,
             shift_amount: info.attribute_name_to_id("resistanceShiftAmount")?,
         })
     }
 }
 
-/// Settle the Reactive Armor Hardener on the resistances it ends up holding,
-/// and write them to the module.
-pub fn simulate(info: &impl Info, objects: &Objects) {
+/// Settle the reactive hardener of this kind on the resistances it ends up
+/// holding, and write them to the module.
+pub fn simulate(info: &impl Info, objects: &Objects, kind: &Kind) {
     /* Without damage to shift against it stays where it starts, which is what
      * EVE shows: a plain hardener. */
-    let Some(profile) = objects.reactive_armor else {
+    let Some(profile) = objects.reactive_hardener else {
         return;
     };
-    let Some(ids) = Ids::new(info) else {
+    let Some(ids) = Ids::new(info, kind) else {
         return;
     };
 
@@ -115,12 +137,12 @@ fn is_hardener(info: &impl Info, item: &Item, ids: &Ids) -> bool {
             .get_dogma_effects(item.type_id)
             .into_iter()
             .flatten()
-            .any(|effect| effect.effect_id() == EFFECT_ADAPTIVE_ARMOR_HARDENER_ID)
+            .any(|effect| effect.effect_id() == ids.effect_id)
 }
 
-/* What the ship's armor resonances come to while the module holds these. The
- * module is only one of the modifiers on them, and a penalised one at that,
- * so the whole sum is worked out again per cycle. */
+/* What the ship's resonances of this layer come to while the module holds
+ * these. The module is only one of the modifiers on them, and a penalised one
+ * at that, so the whole sum is worked out again per cycle. */
 fn ship_resonances(
     info: &impl Info,
     objects: &Objects,

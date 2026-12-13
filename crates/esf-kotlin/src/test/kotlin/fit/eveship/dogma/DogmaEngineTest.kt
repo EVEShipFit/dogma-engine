@@ -113,7 +113,7 @@ class DogmaEngineTest {
         val adapting = DogmaEngine.calculate(
             fit(
                 items = listOf(hardener),
-                environment = Environment(reactiveArmor = ReactiveArmor.Profile(DamageProfile(kinetic = 1.0))),
+                environment = Environment(reactiveHardener = ReactiveHardener.Profile(DamageProfile(kinetic = 1.0))),
             ),
         )
 

@@ -9,7 +9,7 @@ use esf_data::eve::EffectCategory;
 use esf_data::{Info, InfoEsf};
 use esf_dogma_engine::{
     Character, Charge, DamageProfile, Environment, Fit, FitItem, Mutation, ProjectedBuff,
-    ProjectedEffect, Projection, ReactiveArmor, Security, Ship, Slot, Spool, State, beacon,
+    ProjectedEffect, Projection, ReactiveHardener, Security, Ship, Slot, Spool, State, beacon,
 };
 
 use crate::{SDE, info};
@@ -430,10 +430,10 @@ pub fn fit(u: &mut Unstructured) -> Result<Fit> {
             Security::NullSec,
             Security::Wormhole,
         ])?,
-        reactive_armor: match u.int_in_range(0..=2)? {
-            0 => ReactiveArmor::DoNotAdapt,
-            1 => ReactiveArmor::DamageProfile,
-            _ => ReactiveArmor::Profile(damage_profile(u)?),
+        reactive_hardener: match u.int_in_range(0..=2)? {
+            0 => ReactiveHardener::DoNotAdapt,
+            1 => ReactiveHardener::DamageProfile,
+            _ => ReactiveHardener::Profile(damage_profile(u)?),
         },
     };
     let incoming = incoming(u)?;

@@ -77,46 +77,46 @@ public sealed record Character
 /// <summary>Incoming damage, relative to each other.</summary>
 public sealed record DamageProfile(double Em = 0, double Explosive = 0, double Kinetic = 0, double Thermal = 0);
 
-/// <summary>What a Reactive Armor Hardener shifts its resistances towards.</summary>
-[JsonConverter(typeof(ReactiveArmorConverter))]
-public abstract record ReactiveArmor
+/// <summary>What a Reactive Armor or Shield Hardener shifts its resistances towards.</summary>
+[JsonConverter(typeof(ReactiveHardenerConverter))]
+public abstract record ReactiveHardener
 {
-    private ReactiveArmor() { }
+    private ReactiveHardener() { }
 
-    public sealed record DoNotAdapt : ReactiveArmor;
-    public sealed record DamageProfile : ReactiveArmor;
-    public sealed record Profile(Dogma.DamageProfile Damage) : ReactiveArmor;
+    public sealed record DoNotAdapt : ReactiveHardener;
+    public sealed record DamageProfile : ReactiveHardener;
+    public sealed record Profile(Dogma.DamageProfile Damage) : ReactiveHardener;
 }
 
-internal sealed class ReactiveArmorConverter : JsonConverter<ReactiveArmor>
+internal sealed class ReactiveHardenerConverter : JsonConverter<ReactiveHardener>
 {
-    public override ReactiveArmor Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override ReactiveHardener Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.StartObject)
         {
             var profile = JsonSerializer.Deserialize<Dictionary<string, DamageProfile>>(ref reader, options)!;
-            return new ReactiveArmor.Profile(profile["profile"]);
+            return new ReactiveHardener.Profile(profile["profile"]);
         }
 
         return reader.GetString() switch
         {
-            "do_not_adapt" => new ReactiveArmor.DoNotAdapt(),
-            "damage_profile" => new ReactiveArmor.DamageProfile(),
-            var name => throw new JsonException($"unknown reactive armor: {name}"),
+            "do_not_adapt" => new ReactiveHardener.DoNotAdapt(),
+            "damage_profile" => new ReactiveHardener.DamageProfile(),
+            var name => throw new JsonException($"unknown reactive hardener: {name}"),
         };
     }
 
-    public override void Write(Utf8JsonWriter writer, ReactiveArmor value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, ReactiveHardener value, JsonSerializerOptions options)
     {
         switch (value)
         {
-            case ReactiveArmor.DoNotAdapt:
+            case ReactiveHardener.DoNotAdapt:
                 writer.WriteStringValue("do_not_adapt");
                 break;
-            case ReactiveArmor.DamageProfile:
+            case ReactiveHardener.DamageProfile:
                 writer.WriteStringValue("damage_profile");
                 break;
-            case ReactiveArmor.Profile profile:
+            case ReactiveHardener.Profile profile:
                 writer.WriteStartObject();
                 writer.WritePropertyName("profile");
                 JsonSerializer.Serialize(writer, profile.Damage, options);
@@ -131,7 +131,7 @@ public sealed record FitEnvironment
 {
     public DamageProfile DamageProfile { get; init; } = new(0.25, 0.25, 0.25, 0.25);
     public Security Security { get; init; } = Security.HighSec;
-    public ReactiveArmor ReactiveArmor { get; init; } = new ReactiveArmor.DoNotAdapt();
+    public ReactiveHardener ReactiveHardener { get; init; } = new ReactiveHardener.DoNotAdapt();
 }
 
 /// <summary>A buff, as <c>dbuffCollections</c> in the SDE numbers them.</summary>

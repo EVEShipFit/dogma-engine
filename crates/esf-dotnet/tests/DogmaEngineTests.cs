@@ -107,7 +107,7 @@ public class DogmaEngineTests
         var inert = DogmaEngine.Calculate(RifterFit(items: [hardener]));
         var adapting = DogmaEngine.Calculate(RifterFit(
             items: [hardener],
-            environment: new FitEnvironment { ReactiveArmor = new ReactiveArmor.Profile(new DamageProfile(Kinetic: 1.0)) }));
+            environment: new FitEnvironment { ReactiveHardener = new ReactiveHardener.Profile(new DamageProfile(Kinetic: 1.0)) }));
 
         Assert.True(ShipAttribute(adapting, ArmorKineticResonance) < ShipAttribute(inert, ArmorKineticResonance));
     }

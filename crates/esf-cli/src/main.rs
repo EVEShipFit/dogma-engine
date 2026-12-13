@@ -6,7 +6,7 @@ use clap::{Parser, ValueEnum};
 
 use esf_data::{InfoName, InfoNameSde, Names, Sde};
 use esf_dogma_engine::{
-    Calculation, DamageProfile, Fit, ItemResult, Options, ReactiveArmor, Rule, Security, Slot,
+    Calculation, DamageProfile, Fit, ItemResult, Options, ReactiveHardener, Rule, Security, Slot,
     SourceRef, State, Target, Violation,
 };
 use esf_format::{eft, esf};
@@ -82,16 +82,16 @@ struct Args {
     )]
     damage_profile: Option<DamageProfile>,
 
-    /// What a Reactive Armor Hardener shifts towards; absent leaves it as EVE shows it.
+    /// What a Reactive Armor or Shield Hardener shifts towards; absent leaves it as EVE shows it.
     #[clap(
         long,
         value_name = "EM,EXPLOSIVE,KINETIC,THERMAL",
         num_args = 0..=1,
         default_missing_value = "",
-        value_parser = parse_reactive_armor,
+        value_parser = parse_reactive_hardener,
         help_heading = "Environment"
     )]
-    reactive_armor: Option<ReactiveArmor>,
+    reactive_hardener: Option<ReactiveHardener>,
 
     /// Write the fit back out as EFT instead of calculating it.
     #[clap(long, help_heading = "Output")]
@@ -184,11 +184,11 @@ fn parse_damage_profile(value: &str) -> Result<DamageProfile, String> {
 }
 
 /* Without a profile of its own the hardener shifts towards the incoming damage. */
-fn parse_reactive_armor(value: &str) -> Result<ReactiveArmor, String> {
+fn parse_reactive_hardener(value: &str) -> Result<ReactiveHardener, String> {
     if value.is_empty() {
-        return Ok(ReactiveArmor::DamageProfile);
+        return Ok(ReactiveHardener::DamageProfile);
     }
-    Ok(ReactiveArmor::Profile(parse_damage_profile(value)?))
+    Ok(ReactiveHardener::Profile(parse_damage_profile(value)?))
 }
 
 fn fail(message: String) -> ! {
@@ -654,8 +654,8 @@ pub fn main() {
     if let Some(damage_profile) = args.damage_profile {
         fit.environment.damage_profile = damage_profile;
     }
-    if let Some(reactive_armor) = args.reactive_armor {
-        fit.environment.reactive_armor = reactive_armor;
+    if let Some(reactive_hardener) = args.reactive_hardener {
+        fit.environment.reactive_hardener = reactive_hardener;
     }
     let mut beacons = Vec::new();
     for name in &args.beacons {

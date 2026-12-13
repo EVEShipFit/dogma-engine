@@ -43,7 +43,7 @@ pub(crate) struct Objects {
     pub projected: Vec<Projected>,
     pub buffs: Vec<ProjectedBuff>,
     pub sources: bool,
-    pub reactive_armor: Option<[f64; 4]>,
+    pub reactive_hardener: Option<[f64; 4]>,
 }
 
 impl Objects {
@@ -81,7 +81,7 @@ impl Objects {
             projected: Vec::new(),
             buffs: Vec::new(),
             sources: false,
-            reactive_armor: None,
+            reactive_hardener: None,
         }
     }
 }
