@@ -6,7 +6,7 @@ use esf_dogma_engine::{
     Calculation, DamageProfile, Fit, Options, Rule, Security, Slot, Target, Violation, beacon,
     calculate,
 };
-use esf_format::{dna, eft, esf, esi, killmail, post_load};
+use esf_format::{dna, eft, esf, esi, post_load};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -96,9 +96,9 @@ impl Game {
                 esi::load_esi_fitting(&self.sde, &fitting)
             }
             Format::Killmail => {
-                let killmail: killmail::EsiKillmail =
+                let killmail: esi::EsiKillmail =
                     serde_json::from_str(text).map_err(|error| format!("killmail: {error}"))?;
-                killmail::load_killmail(&self.sde, &killmail)
+                esi::load_esi_killmail(&self.sde, &killmail)
             }
             Format::Esf => {
                 let header = text.trim_start().starts_with("%esf/");

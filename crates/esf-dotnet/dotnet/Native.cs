@@ -24,7 +24,7 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] private static partial Result esf_load_esi_fitting(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_save_esi_fitting(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_post_load(byte* data, nuint length);
-    [LibraryImport(Library)] private static partial Result esf_load_killmail(byte* data, nuint length);
+    [LibraryImport(Library)] private static partial Result esf_load_esi_killmail(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_load_dna(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_load_esf(byte* data, nuint length);
     [LibraryImport(Library)] private static partial Result esf_load_esf_link(byte* data, nuint length);
@@ -100,7 +100,7 @@ internal static unsafe partial class Native
     public static string LoadEsiFitting(string fitting) => Call(&esf_load_esi_fitting, fitting);
     public static string SaveEsiFitting(string fit) => Call(&esf_save_esi_fitting, fit);
     public static string PostLoad(string fit) => Call(&esf_post_load, fit);
-    public static string LoadKillmail(string killmail) => Call(&esf_load_killmail, killmail);
+    public static string LoadEsiKillmail(string killmail) => Call(&esf_load_esi_killmail, killmail);
     public static string LoadDna(string dna) => Call(&esf_load_dna, dna);
     public static string LoadEsf(string text) => Call(&esf_load_esf, text);
     public static string LoadEsfLink(string link) => Call(&esf_load_esf_link, link);

@@ -7,7 +7,7 @@
 //! - ESI fittings, the fits a character saves in game; see
 //!   [`esi::load_esi_fitting`] and [`esi::save_esi_fitting`].
 //! - ESI killmails, the ship that died as it was fitted; see
-//!   [`killmail::load_killmail`].
+//!   [`esi::load_esi_killmail`].
 //! - EVEShip.fit links, of the versions before `v4`; see [`link::load_link`].
 //! - DNA, the fits EVE links to in chat; see [`dna::load_dna`].
 //!
@@ -36,7 +36,6 @@ pub mod dna;
 pub mod eft;
 pub mod esf;
 pub mod esi;
-pub mod killmail;
 pub mod link;
 
 mod flags;

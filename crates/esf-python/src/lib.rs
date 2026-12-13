@@ -8,7 +8,7 @@ use esf_data::{Error, InfoNameSde, Names, Sde};
 use esf_dogma_engine::{Fit, Options};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
-use esf_format::killmail::EsiKillmail;
+use esf_format::esi::EsiKillmail;
 
 /// The SDE is handed over once and then read straight out of Rust memory, so
 /// no lookup crosses back into Python.
@@ -144,7 +144,7 @@ fn post_load<'py>(py: Python<'py>, fit: &Bound<'py, PyAny>) -> PyResult<Bound<'p
 
 /// Load the fit of the ship that died from a killmail, as ESI returns it.
 #[pyfunction]
-fn load_killmail<'py>(
+fn load_esi_killmail<'py>(
     py: Python<'py>,
     killmail: &Bound<'py, PyAny>,
 ) -> PyResult<Bound<'py, PyAny>> {
@@ -153,7 +153,7 @@ fn load_killmail<'py>(
     let killmail: EsiKillmail =
         depythonize(killmail).map_err(|error| PyValueError::new_err(error.to_string()))?;
 
-    let fit = py.detach(|| esf_format::killmail::load_killmail(sde, &killmail));
+    let fit = py.detach(|| esf_format::esi::load_esi_killmail(sde, &killmail));
 
     Ok(pythonize(py, &fit)?)
 }
@@ -294,7 +294,7 @@ fn _esf_dogma_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(load_esi_fitting, module)?)?;
     module.add_function(wrap_pyfunction!(save_esi_fitting, module)?)?;
     module.add_function(wrap_pyfunction!(post_load, module)?)?;
-    module.add_function(wrap_pyfunction!(load_killmail, module)?)?;
+    module.add_function(wrap_pyfunction!(load_esi_killmail, module)?)?;
     module.add_function(wrap_pyfunction!(load_dna, module)?)?;
     module.add_function(wrap_pyfunction!(load_link, module)?)?;
     module.add_function(wrap_pyfunction!(load_esf, module)?)?;

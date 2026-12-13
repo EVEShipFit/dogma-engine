@@ -44,7 +44,7 @@ the ones EVE gives an imported fit::
 
 And a killmail, as ESI returns it, gives the fit of the ship that died::
 
-    fit = dogma.load_killmail(killmail)
+    fit = dogma.load_esi_killmail(killmail)
 
 An EVEShip.fit link is `<version>:<payload>`, with the payload gzipped and in
 base64; unpack it, and hand over both::
@@ -75,7 +75,7 @@ from ._esf_dogma_engine import (
     load_esf,
     load_esf_link,
     load_esi_fitting,
-    load_killmail,
+    load_esi_killmail,
     load_link,
     load_names,
     load_sde,
@@ -110,7 +110,7 @@ __all__ = [
     "load_esf",
     "load_esf_link",
     "load_esi_fitting",
-    "load_killmail",
+    "load_esi_killmail",
     "load_link",
     "load_names",
     "load_names_from_file",

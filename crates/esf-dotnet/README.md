@@ -46,7 +46,7 @@ var fromDna = DogmaEngine.LoadDna(dna);
 // EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
 var settled = DogmaEngine.PostLoad(fromEsi with { Character = new Character { Skills = skills } });
 // Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
-var fromKillmail = DogmaEngine.LoadKillmail(killmail);
+var fromKillmail = DogmaEngine.LoadEsiKillmail(killmail);
 // Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
 var fromLink = DogmaEngine.LoadLink(version, payload);
 // Or if you have an esf/1 document, as text or as a link (and the other way around):

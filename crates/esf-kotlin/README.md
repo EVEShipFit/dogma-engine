@@ -50,7 +50,7 @@ val fromDna = DogmaEngine.loadDna(dna)
 // EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
 val settled = DogmaEngine.postLoad(fromEsi.copy(character = Character(skills = skills)))
 // Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
-val fromKillmail = DogmaEngine.loadKillmail(killmail)
+val fromKillmail = DogmaEngine.loadEsiKillmail(killmail)
 // Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
 val fromLink = DogmaEngine.loadLink(version, payload)
 // Or if you have an esf/1 document, as text or as a link (and the other way around):

@@ -83,7 +83,7 @@ public static class DogmaEngine
     /// <summary>Load the fit of the ship that died from a killmail, as ESI returns it.</summary>
     /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
     /// <exception cref="ArgumentException">A quantity is negative.</exception>
-    public static Fit LoadKillmail(EsiKillmail killmail) => Decode<Fit>(Native.LoadKillmail(Encode(killmail)));
+    public static Fit LoadEsiKillmail(EsiKillmail killmail) => Decode<Fit>(Native.LoadEsiKillmail(Encode(killmail)));
 
     /// <summary>Load a fit from DNA, the fits EVE links to in chat.</summary>
     /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>

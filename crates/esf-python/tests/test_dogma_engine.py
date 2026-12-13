@@ -272,7 +272,7 @@ def test_a_killmail_gives_the_fit_of_the_ship_that_died() -> None:
         },
     }
 
-    fit = dogma.load_killmail(killmail)
+    fit = dogma.load_esi_killmail(killmail)
     assert fit["name"] == "Killmail 1"
     assert fit["items"][0]["slot"] == {"type": "high", "index": 0}
     assert fit["items"][0]["charge"] == {"type_id": EMP_S}

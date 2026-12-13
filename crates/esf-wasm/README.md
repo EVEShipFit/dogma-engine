@@ -34,7 +34,7 @@ import wasmInit, {
   save_esi_fitting,
   load_dna,
   post_load,
-  load_killmail,
+  load_esi_killmail,
   load_link,
   calculate,
   beacon,
@@ -67,7 +67,7 @@ const fromDna = load_dna(dna);
 /* EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first): */
 const settled = post_load({ ...fromEsi, character: { skills } });
 /* Or if you have a killmail, as ESI returns it, for the fit of the ship that died: */
-const fromKillmail = load_killmail(killmail);
+const fromKillmail = load_esi_killmail(killmail);
 /* Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd: */
 const fromLink = load_link(version, payload);
 
