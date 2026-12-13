@@ -30,7 +30,7 @@ __all__ = [
     "ProjectedBuff",
     "ProjectedEffect",
     "Projection",
-    "ReactiveArmor",
+    "ReactiveHardener",
     "Resource",
     "Rule",
     "Security",
@@ -150,13 +150,13 @@ class DamageProfile(TypedDict, total=False):
     thermal: float
 
 
-class ReactiveArmorProfile(TypedDict):
+class ReactiveHardenerProfile(TypedDict):
     """Shift towards damage of its own, which the rest of the fit ignores."""
 
     profile: DamageProfile
 
 
-ReactiveArmor = Literal["do_not_adapt", "damage_profile"] | ReactiveArmorProfile
+ReactiveHardener = Literal["do_not_adapt", "damage_profile"] | ReactiveHardenerProfile
 
 
 class Environment(TypedDict, total=False):
@@ -164,7 +164,7 @@ class Environment(TypedDict, total=False):
 
     damage_profile: DamageProfile
     security: Security
-    reactive_armor: ReactiveArmor
+    reactive_hardener: ReactiveHardener
 
 
 class ProjectedBuff(TypedDict):

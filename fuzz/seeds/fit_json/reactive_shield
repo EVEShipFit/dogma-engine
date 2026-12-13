@@ -1,0 +1,1 @@
+{"ship":{"type_id":621},"items":[{"type_id":98817,"slot":{"type":"medium","index":0},"state":"active"},{"type_id":4403,"slot":{"type":"low","index":0},"state":"active"}],"environment":{"damage_profile":{"kinetic":3,"thermal":1},"reactive_hardener":"damage_profile"}}

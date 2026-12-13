@@ -176,6 +176,6 @@ expression: json
       "thermal": 0.25
     },
     "security": "high_sec",
-    "reactive_armor": "do_not_adapt"
+    "reactive_hardener": "do_not_adapt"
   }
 }

@@ -238,19 +238,19 @@ pub struct Environment {
     /// The security of the solar system.
     #[serde(default)]
     pub security: Security,
-    /// What a Reactive Armor Hardener shifts its resistances towards.
+    /// What a Reactive Armor or Shield Hardener shifts its resistances towards.
     #[serde(default)]
-    pub reactive_armor: ReactiveArmor,
+    pub reactive_hardener: ReactiveHardener,
 }
 
-/// What a Reactive Armor Hardener shifts its resistances towards.
+/// What a Reactive Armor or Shield Hardener shifts its resistances towards.
 ///
 /// EVE shows it as a plain 15/15/15/15 hardener, as the client has no damage
 /// to shift it against. `DoNotAdapt` reports the same, and is the default.
 #[cfg_attr(feature = "typescript", derive(Tsify))]
 #[derive(Serialize, Deserialize, Debug, Copy, Clone, Default, PartialEq)]
 #[serde(rename_all = "snake_case")]
-pub enum ReactiveArmor {
+pub enum ReactiveHardener {
     /// Leave the resistances where they start, the way EVE shows them.
     #[default]
     DoNotAdapt,
@@ -405,7 +405,10 @@ mod tests {
         assert_eq!(fit.character.security_status, 0.0);
         assert_eq!(fit.environment.security, Security::HighSec);
         assert_eq!(fit.environment.damage_profile, DamageProfile::default());
-        assert_eq!(fit.environment.reactive_armor, ReactiveArmor::DoNotAdapt);
+        assert_eq!(
+            fit.environment.reactive_hardener,
+            ReactiveHardener::DoNotAdapt
+        );
         assert!(fit.incoming.is_empty());
     }
 
@@ -433,22 +436,22 @@ mod tests {
     }
 
     #[test]
-    fn reads_reactive_armor() {
+    fn reads_reactive_hardener() {
         let read = |environment| {
             let fit: Fit = serde_json::from_str(&format!(
                 r#"{{"ship": {{"type_id": 587}}, "items": [], "environment": {environment}}}"#
             ))
             .unwrap();
-            fit.environment.reactive_armor
+            fit.environment.reactive_hardener
         };
 
         assert_eq!(
-            read(r#"{"reactive_armor": "damage_profile"}"#),
-            ReactiveArmor::DamageProfile
+            read(r#"{"reactive_hardener": "damage_profile"}"#),
+            ReactiveHardener::DamageProfile
         );
         assert_eq!(
-            read(r#"{"reactive_armor": {"profile": {"kinetic": 3, "thermal": 1}}}"#),
-            ReactiveArmor::Profile(DamageProfile {
+            read(r#"{"reactive_hardener": {"profile": {"kinetic": 3, "thermal": 1}}}"#),
+            ReactiveHardener::Profile(DamageProfile {
                 em: 0.0,
                 explosive: 0.0,
                 kinetic: 3.0,

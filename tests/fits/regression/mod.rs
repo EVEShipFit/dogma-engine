@@ -24,6 +24,7 @@ mod owner_bonus_not_on_modules;
 mod projection;
 mod quantity_with_x_in_name;
 mod reactive_armor_hardener;
+mod reactive_shield_hardener;
 mod rig_offline;
 mod security_status;
 mod ship_in_drone_bay;

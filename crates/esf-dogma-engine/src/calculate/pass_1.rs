@@ -6,7 +6,7 @@ use super::attribute_ids::{
 };
 use super::item::{Attribute, Item};
 use super::{Info, Objects, Projected, is_mode, is_skill};
-use crate::fit::{DamageProfile, Fit, Mutation, ReactiveArmor, Security, Spool};
+use crate::fit::{DamageProfile, Fit, Mutation, ReactiveHardener, Security, Spool};
 use crate::projection::ProjectedBuff;
 
 pub struct PassOne {}
@@ -130,10 +130,10 @@ impl PassOne {
         objects
             .ship
             .set_damage_profile(info, fit.environment.damage_profile);
-        objects.reactive_armor = match fit.environment.reactive_armor {
-            ReactiveArmor::DoNotAdapt => None,
-            ReactiveArmor::DamageProfile => Some(normalized(fit.environment.damage_profile)),
-            ReactiveArmor::Profile(profile) => Some(normalized(profile)),
+        objects.reactive_hardener = match fit.environment.reactive_hardener {
+            ReactiveHardener::DoNotAdapt => None,
+            ReactiveHardener::DamageProfile => Some(normalized(fit.environment.damage_profile)),
+            ReactiveHardener::Profile(profile) => Some(normalized(profile)),
         };
         if let Some(mode) = objects.mode.as_mut() {
             mode.set_attributes(info);
