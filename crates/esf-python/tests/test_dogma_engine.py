@@ -204,7 +204,7 @@ for load, path in ((dogma.load_sde, {str(SDE)!r}), (dogma.load_names, {str(NAMES
         (f"fitting:{RIFTER}:{AUTOCANNON_200MM};1::", "dna"),
         ("%esf/1\nRifter\n200mm AutoCannon I :EMP S\n", "esf"),
         (f'{{"name": "Gun", "ship_type_id": {RIFTER}, "items": []}}', "esi_fitting"),
-        (f'{{"killmail_id": 1, "victim": {{"ship_type_id": {RIFTER}}}}}', "killmail"),
+        (f'{{"killmail_id": 1, "victim": {{"ship_type_id": {RIFTER}}}}}', "esi_killmail"),
     ],
 )
 def test_imports_any_format(text: str, format: dogma.FitFormat) -> None:

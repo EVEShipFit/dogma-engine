@@ -90,8 +90,10 @@ pub fn load_names(bytes: Vec<u8>) -> Result<i32, JsError> {
 ///
 /// A format that does not store module states, all but esf/1, gets the ones an
 /// in-game import gives; how many drones are launched depends on the skills of
-/// `character`. `character` may be left out; it then has no skills. To read
-/// one format only, use its `load_*` function.
+/// `character`. `character` may be left out; it then has no skills.
+///
+/// When you know which format you have, each one has a `load_*` function of
+/// its own; follow it with `post_load` for the states.
 ///
 /// @throws {Error} The SDE is not loaded.
 /// @throws {Error} The character does not match the `Character` type.

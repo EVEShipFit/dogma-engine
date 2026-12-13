@@ -50,9 +50,12 @@ public static class DogmaEngine
     /// <summary>
     /// Import a fit from text in any format <see cref="FitFormat"/> lists, as a user pastes it, flown by
     /// <paramref name="character"/>. A format that does not store module states, all but esf/1, gets the ones an in-game
-    /// import gives; how many drones are launched depends on the skills of the character. To read one format only, use
-    /// its <c>Load</c> method.
+    /// import gives; how many drones are launched depends on the skills of the character.
     /// </summary>
+    /// <remarks>
+    /// When you know which format you have, each one has a <c>Load</c> method of its own; follow it with
+    /// <see cref="PostLoad"/> for the states.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
     /// <exception cref="ArgumentException">The text is in none of the formats, or is not a fit this can read in the
     /// format it is in; the message starts with that format.</exception>

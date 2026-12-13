@@ -21,7 +21,7 @@ Load `sde.dat` once, then calculate as many fits as you like::
     dogma.load_sde_from_file(sde_path())
 
 A fit a user pastes, in whatever format, imports into a fit `calculate`
-reads: EFT, DNA, esf/1, an esf/1 link, an ESI fitting or a killmail. It gets
+reads: EFT, DNA, esf/1, an esf/1 link, an ESI fitting or an ESI killmail. It gets
 the states EVE gives an imported fit, which depend on the skills::
 
     imported = dogma.import_fit(text, {"skills": {3300: 5}})
@@ -32,8 +32,8 @@ back out, in English::
 
     eft = dogma.save_eft(fit)
 
-To read one format only, or an ESI fitting or killmail already parsed from
-JSON, each format has its own function. These leave the states as the format
+When you know which format you have, or have an ESI fitting or killmail
+already parsed from JSON, each format has a function of its own. These leave the states as the format
 has them (none, but for esf/1); once `character` holds the skills,
 `post_load` sets the ones EVE gives an imported fit::
 

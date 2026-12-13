@@ -38,8 +38,10 @@ def import_fit(text: str, character: Character | None = None) -> ImportedFit:
 
     Returns the fit and the format it was in. A format that does not store
     module states, all but esf/1, gets the ones an in-game import gives; how
-    many drones are launched depends on the skills of `character`. To read one
-    format only, use its `load_*` function.
+    many drones are launched depends on the skills of `character`.
+
+    When you know which format you have, each one has a `load_*` function of
+    its own; follow it with `post_load` for the states.
 
     Raises:
         RuntimeError: the SDE is not loaded.

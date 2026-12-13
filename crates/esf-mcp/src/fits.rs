@@ -6,7 +6,7 @@ use esf_dogma_engine::{
     Calculation, Character, DamageProfile, Fit, Options, Rule, Security, Slot, Target, Violation,
     beacon, calculate,
 };
-use esf_format::{esf, import, post_load};
+use esf_format::{esf, import, import_fit};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -65,14 +65,14 @@ impl Game {
     /// A fit ready to calculate: skills and environment applied.
     pub(crate) fn load_fit(&self, text: &str, settings: &Settings) -> Result<Fit, String> {
         let character = self.character(settings)?;
-        let imported = match import::read_fit(&self.sde, &self.info_name(), text) {
+        let imported = match import_fit(&self.sde, &self.info_name(), text, character.clone()) {
             /* esf/1 is often written without its header; add it, but count
-             * lines as written. Reading skips the blank lines in front. */
+             * lines as written. Importing skips the blank lines in front. */
             Err(import::Error::UnknownFormat) => {
                 let blank = text.len() - text.trim_start().len();
                 let blank = text[..blank].matches('\n').count();
                 let text = format!("%esf/1\n{}", text.trim());
-                import::read_fit(&self.sde, &self.info_name(), &text)
+                import_fit(&self.sde, &self.info_name(), &text, character)
                     .map_err(|error| renumber(&error.to_string(), blank as i64 - 1))
             }
             imported => imported.map_err(|error| error.to_string()),
@@ -80,11 +80,7 @@ impl Game {
         .map_err(|error| format!("{error}{}", self.unknown_type_hint(&error)))?;
 
         let mut fit = imported.fit;
-        fit.character = character;
         self.apply(&mut fit, settings)?;
-        if !imported.format.has_states() {
-            post_load(&self.sde, &mut fit);
-        }
         Ok(fit)
     }
 

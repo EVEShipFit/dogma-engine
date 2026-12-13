@@ -31,15 +31,7 @@ pub enum FitFormat {
     /// An ESI fitting, as JSON.
     EsiFitting,
     /// An ESI killmail, as JSON.
-    Killmail,
-}
-
-impl FitFormat {
-    /// Whether the format stores the states of modules, drones and fighters;
-    /// only esf/1 does.
-    pub fn has_states(self) -> bool {
-        matches!(self, FitFormat::Esf | FitFormat::EsfLink)
-    }
+    EsiKillmail,
 }
 
 impl fmt::Display for FitFormat {
@@ -50,7 +42,7 @@ impl fmt::Display for FitFormat {
             FitFormat::Esf => "esf/1",
             FitFormat::EsfLink => "esf/1 link",
             FitFormat::EsiFitting => "ESI fitting",
-            FitFormat::Killmail => "killmail",
+            FitFormat::EsiKillmail => "ESI killmail",
         })
     }
 }
@@ -82,7 +74,7 @@ pub enum Error {
     /// The text is esf/1 text or an esf/1 link, but no fit in it stands on its
     /// own.
     NoFit(FitFormat),
-    /// The text is JSON, but not an ESI fitting or killmail.
+    /// The text is JSON, but not an ESI fitting or ESI killmail.
     Esi(FitFormat, String),
 }
 
@@ -90,7 +82,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::UnknownFormat => f.write_str(
-                "not a fit in a known format; expected EFT, DNA, esf/1, an esf/1 link, an ESI fitting or a killmail",
+                "not a fit in a known format; expected EFT, DNA, esf/1, an esf/1 link, an ESI fitting or an ESI killmail",
             ),
             Error::Json(error) => write!(f, "JSON: {error}"),
             Error::Eft(error) => write!(f, "{}: {error}", FitFormat::Eft),
@@ -105,7 +97,8 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// The format of the text, going by how it starts. JSON is taken for an ESI
-/// fitting here; whether it is a killmail is only known once it is parsed.
+/// fitting here; whether it is an ESI killmail is only known once it is
+/// parsed.
 fn detect(text: &str) -> Result<FitFormat, Error> {
     if text.starts_with('[') {
         return Ok(FitFormat::Eft);
@@ -144,65 +137,21 @@ fn from_json<T: for<'de> Deserialize<'de>>(
     serde_json::from_value(json).map_err(|error| Error::Esi(format, error.to_string()))
 }
 
-/// Read a fit from text in any of the formats of [`FitFormat`], and tell
-/// which format it was, without setting it up: it has no skills, and the
-/// states are as the format stores them. [`import_fit()`] sets it up too.
-///
-/// Whitespace around the text is ignored, so a line number in an error counts
-/// from the first line that is not blank.
-///
-/// # Errors
-///
-/// [`Error::UnknownFormat`] if the text is in none of the formats; otherwise
-/// the error of the format it is in.
-pub fn read_fit(
-    info: &impl InfoEsf,
-    names: &impl InfoName,
-    text: &str,
-) -> Result<ImportedFit, Error> {
-    let text = text.trim();
-    let mut format = detect(text)?;
-
-    let fit = match format {
-        FitFormat::Eft => eft::load_eft(names, text).map_err(Error::Eft)?,
-        FitFormat::Dna => dna::load_dna(info, text).map_err(Error::Dna)?,
-        FitFormat::Esf => esf_fit(info, format, text.as_bytes())?,
-        FitFormat::EsfLink => {
-            let link = text.strip_prefix("esf1:").unwrap_or_default();
-            let data = esf::decode_base64url(link).map_err(|error| Error::Esf(format, error))?;
-            esf_fit(info, format, &data)?
-        }
-        FitFormat::EsiFitting | FitFormat::Killmail => {
-            let json: serde_json::Value =
-                serde_json::from_str(text).map_err(|error| Error::Json(error.to_string()))?;
-            if json.get("victim").is_some() {
-                format = FitFormat::Killmail;
-                esi::load_esi_killmail(info, &from_json::<EsiKillmail>(format, json)?)
-            } else {
-                esi::load_esi_fitting(info, &from_json::<EsiFitting>(format, json)?)
-            }
-        }
-    };
-    Ok(ImportedFit { fit, format })
-}
-
 /// Import a fit from text in any of the formats of [`FitFormat`], as a user
 /// pastes it, and tell which format it was.
 ///
 /// The fit is flown by `character`. A format that carries no states, all but
 /// esf/1, gets the ones EVE gives an imported fit, through [`post_load()`];
 /// that is why the character comes along, as how many drones are launched
-/// depends on the skills. The environment is the default one; to set up the
-/// fit for another, use [`read_fit()`], set the character and environment, and
-/// call [`post_load()`] when the format [has no states](FitFormat::has_states).
+/// depends on the skills.
 ///
 /// `info` reads type ids and esf/1; `names` reads the names of EFT, which can
-/// be in any language EVE supports.
+/// be in any language EVE supports. Whitespace around the text is ignored, so
+/// a line number in an error counts from the first line that is not blank.
 ///
-/// Whitespace around the text is ignored, so a line number in an error counts
-/// from the first line that is not blank. To read one format only, or a fitting
-/// or killmail already parsed from JSON, use the `load_*` function of that
-/// format, followed by [`post_load()`].
+/// When you know which format you have, or have an ESI fitting or killmail
+/// already parsed from JSON, each format has a `load_*` function of its own;
+/// follow it with [`post_load()`] for the states.
 ///
 /// # Errors
 ///
@@ -214,10 +163,33 @@ pub fn import_fit(
     text: &str,
     character: Character,
 ) -> Result<ImportedFit, Error> {
-    let mut imported = read_fit(info, names, text)?;
-    imported.fit.character = character;
-    if !imported.format.has_states() {
-        post_load(info, &mut imported.fit);
+    let text = text.trim();
+    let mut format = detect(text)?;
+
+    let mut fit = match format {
+        FitFormat::Eft => eft::load_eft(names, text).map_err(Error::Eft)?,
+        FitFormat::Dna => dna::load_dna(info, text).map_err(Error::Dna)?,
+        FitFormat::Esf => esf_fit(info, format, text.as_bytes())?,
+        FitFormat::EsfLink => {
+            let link = text.strip_prefix("esf1:").unwrap_or_default();
+            let data = esf::decode_base64url(link).map_err(|error| Error::Esf(format, error))?;
+            esf_fit(info, format, &data)?
+        }
+        FitFormat::EsiFitting | FitFormat::EsiKillmail => {
+            let json: serde_json::Value =
+                serde_json::from_str(text).map_err(|error| Error::Json(error.to_string()))?;
+            if json.get("victim").is_some() {
+                format = FitFormat::EsiKillmail;
+                esi::load_esi_killmail(info, &from_json::<EsiKillmail>(format, json)?)
+            } else {
+                esi::load_esi_fitting(info, &from_json::<EsiFitting>(format, json)?)
+            }
+        }
+    };
+
+    fit.character = character;
+    if !matches!(format, FitFormat::Esf | FitFormat::EsfLink) {
+        post_load(info, &mut fit);
     }
-    Ok(imported)
+    Ok(ImportedFit { fit, format })
 }

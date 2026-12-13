@@ -42,7 +42,7 @@ await wasmInit();
 const sde = await fetch("/sde.dat").then((response) => response.arrayBuffer());
 const buildNumber = load_sde(new Uint8Array(sde));
 
-/* A fit as a user pastes it: EFT, DNA, esf/1 (as text or as an `esf1:` link), an ESI fitting or a killmail.
+/* A fit as a user pastes it: EFT, DNA, esf/1 (as text or as an `esf1:` link), an ESI fitting or an ESI killmail.
  * It gets the module states an in-game import gives, which depend on the skills of the character. */
 const imported = import_fit(text, { skills: { 3300: 5 } });
 const fit = imported.fit; /* And imported.format tells which format it was. */
@@ -72,7 +72,7 @@ What every field means is explained under [Input and output](https://github.com/
 
 ### Advanced
 
-`import_fit` works out the format itself. When you already know it, or have a fitting or killmail from ESI as an object, every format has a function of its own.
+`import_fit` works out the format itself. When you know which format you have, or have an ESI fitting or killmail already parsed as an object, each format has a function of its own.
 These leave the states as the format stores them (none, but for esf/1); `post_load` sets the ones an in-game import gives.
 
 ```js

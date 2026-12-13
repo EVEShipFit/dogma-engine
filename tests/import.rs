@@ -4,7 +4,7 @@ use esf_dogma_engine::{Character, Fit, State};
 use esf_format::esf::{encode_base64url, from_fit, load_esf, main_fit, save_esf_binary, to_fit};
 use esf_format::esi::{EsiFitting, load_esi_fitting};
 use esf_format::esi::{EsiKillmail, load_esi_killmail};
-use esf_format::import::{Error, FitFormat, ImportedFit, import_fit, read_fit};
+use esf_format::import::{Error, FitFormat, ImportedFit, import_fit};
 use esf_format::{dna, post_load};
 
 use crate::harness::{Skills, all, info, info_name, input, load_eft, none};
@@ -89,11 +89,11 @@ fn imports_an_esi_fitting() {
 }
 
 #[test]
-fn imports_a_killmail() {
+fn imports_an_esi_killmail() {
     let text = input("killmail-117923593.json");
     let killmail: EsiKillmail = serde_json::from_str(&text).unwrap();
     let fit = load_esi_killmail(info(), &killmail);
-    assert_imports(&text, FitFormat::Killmail, settled(fit, all(5)));
+    assert_imports(&text, FitFormat::EsiKillmail, settled(fit, all(5)));
 }
 
 #[test]
@@ -113,19 +113,6 @@ fn launches_the_drones_the_character_can() {
     };
     assert_eq!(drones(all(5)), [(5, State::Active)]);
     assert_eq!(drones(none()), [(5, State::Offline)]);
-}
-
-#[test]
-fn reads_without_setting_up() {
-    let text = "[Rifter, Cloak]\n\n\nPrototype Cloaking Device I";
-    let read = read_fit(info(), &info_name(), text).unwrap();
-    assert_eq!(read.format, FitFormat::Eft);
-    assert!(!read.format.has_states());
-    assert_eq!(json(&read.fit), json(&load_eft(text).unwrap()));
-
-    let imported = import(text, all(5)).unwrap();
-    assert_eq!(imported.fit.items[0].state, State::Online);
-    assert_eq!(read.fit.items[0].state, State::Active);
 }
 
 #[test]
@@ -154,6 +141,6 @@ fn says_which_format_failed() {
     assert!(error("%esf/1\nRiftr\n").starts_with("esf/1: "));
     assert!(error("esf1:!").starts_with("esf/1 link: "));
     assert!(error("{\"name\": \"Mine\"}").starts_with("ESI fitting: "));
-    assert!(error("{\"victim\": {}}").starts_with("killmail: "));
+    assert!(error("{\"victim\": {}}").starts_with("ESI killmail: "));
     assert!(error("{").starts_with("JSON: "));
 }

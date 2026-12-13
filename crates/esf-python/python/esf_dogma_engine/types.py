@@ -261,7 +261,7 @@ class EsiKillmail(TypedDict):
     victim: EsiKillmailVictim
 
 
-FitFormat = Literal["eft", "dna", "esf", "esf_link", "esi_fitting", "killmail"]
+FitFormat = Literal["eft", "dna", "esf", "esf_link", "esi_fitting", "esi_killmail"]
 """The formats `import_fit` recognises: EFT, DNA (with or without its
 `fitting:` prefix), esf/1 text (starting with `%esf/`), an esf/1 link
 (`esf1:` followed by binary esf/1 in base64url), an ESI fitting or an ESI

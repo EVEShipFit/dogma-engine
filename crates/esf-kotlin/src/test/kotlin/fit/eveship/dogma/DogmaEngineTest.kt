@@ -165,7 +165,7 @@ class DogmaEngineTest {
             esf to FitFormat.ESF,
             "esf1:${DogmaEngine.saveEsfLink(DogmaEngine.loadEsf(esf))}" to FitFormat.ESF_LINK,
             """{"name": "Gun", "ship_type_id": $RIFTER, "items": []}""" to FitFormat.ESI_FITTING,
-            """{"killmail_id": 1, "victim": {"ship_type_id": $RIFTER}}""" to FitFormat.KILLMAIL,
+            """{"killmail_id": 1, "victim": {"ship_type_id": $RIFTER}}""" to FitFormat.ESI_KILLMAIL,
         )
 
         for ((text, format) in texts) {

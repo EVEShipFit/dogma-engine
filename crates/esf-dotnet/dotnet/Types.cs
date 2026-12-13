@@ -172,7 +172,7 @@ public enum FitFormat
     /// <summary>An ESI fitting, as JSON.</summary>
     EsiFitting,
     /// <summary>An ESI killmail, as JSON.</summary>
-    Killmail,
+    EsiKillmail,
 }
 
 /// <summary>A fit <see cref="DogmaEngine.ImportFit"/> read, and the format it was in.</summary>

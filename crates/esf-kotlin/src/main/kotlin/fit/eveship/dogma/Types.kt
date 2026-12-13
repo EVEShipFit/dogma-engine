@@ -189,7 +189,7 @@ enum class FitFormat {
     /** An ESI fitting, as JSON. */
     @SerialName("esi_fitting") ESI_FITTING,
     /** An ESI killmail, as JSON. */
-    @SerialName("killmail") KILLMAIL,
+    @SerialName("esi_killmail") ESI_KILLMAIL,
 }
 
 /** A fit [DogmaEngine.importFit] read, and the format it was in. */

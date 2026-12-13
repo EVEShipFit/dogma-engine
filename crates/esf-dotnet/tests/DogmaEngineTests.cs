@@ -163,7 +163,7 @@ public class DogmaEngineTests
             [esf] = FitFormat.Esf,
             [$"esf1:{DogmaEngine.SaveEsfLink(DogmaEngine.LoadEsf(esf))}"] = FitFormat.EsfLink,
             [$$"""{"name": "Gun", "ship_type_id": {{Rifter}}, "items": []}"""] = FitFormat.EsiFitting,
-            [$$$"""{"killmail_id": 1, "victim": {"ship_type_id": {{{Rifter}}}}}"""] = FitFormat.Killmail,
+            [$$$"""{"killmail_id": 1, "victim": {"ship_type_id": {{{Rifter}}}}}"""] = FitFormat.EsiKillmail,
         };
 
         foreach (var (text, format) in texts)
