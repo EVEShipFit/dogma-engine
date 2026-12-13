@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 const val RIFTER = 587
@@ -235,6 +236,24 @@ class DogmaEngineTest {
         val error = assertFailsWith<DogmaException.NoSlot> { DogmaEngine.loadEft("[Rifter, My Rifter]\nRifter\n") }
 
         assertEquals("Rifter", error.name)
+    }
+
+    @Test
+    fun aBadFitLoadsAsNull() {
+        assertNull(DogmaEngine.importFitOrNull("not a fit"))
+        assertNull(DogmaEngine.loadEftOrNull("not a fit"))
+        assertNull(DogmaEngine.loadDnaOrNull("not a fit"))
+        assertNull(DogmaEngine.loadLinkOrNull("v9", ""))
+        assertNull(DogmaEngine.loadEsfOrNull("%esf/1\nNot A Ship\n"))
+        assertNull(DogmaEngine.loadEsfLinkOrNull("!"))
+    }
+
+    @Test
+    fun aGoodFitLoadsAsWithoutOrNull() {
+        val eft = "[Rifter, My Rifter]\n200mm AutoCannon I\n"
+
+        assertEquals(DogmaEngine.loadEft(eft), DogmaEngine.loadEftOrNull(eft))
+        assertEquals(DogmaEngine.importFit(eft), DogmaEngine.importFitOrNull(eft))
     }
 
     @Test
