@@ -5,8 +5,8 @@
 use esf_data::InfoName;
 use esf_dogma_engine::{Slot, State};
 use esf_format::esf::{
-    EsfFit, Location, decode_base64url, encode_base64url, from_fit, load_esf, main_fit, save_esf,
-    save_esf_binary, to_fit,
+    Error, EsfFit, Location, decode_base64url, encode_base64url, from_fit, load_esf, main_fit,
+    save_esf, save_esf_binary, to_fit,
 };
 
 use crate::harness::{info, info_name};
@@ -167,7 +167,55 @@ Gyrostabilizer II !off
 #[test]
 fn cannot_calculate_a_fit_without_a_ship() {
     let fits = load("%esf/1\n- \"Contract\"\nDamage Control II\n");
-    assert!(to_fit(info(), &fits[0]).is_err());
+    assert_eq!(to_fit(info(), &fits[0]).unwrap_err(), Error::NotAHull);
+}
+
+#[test]
+fn cannot_calculate_an_id_the_engine_cannot_hold() {
+    let mut fits = load("%esf/1\nRifter\n");
+    fits[0].hull = Some(u32::MAX);
+    assert_eq!(
+        to_fit(info(), &fits[0]).unwrap_err(),
+        Error::IdOutOfRange(u32::MAX.into())
+    );
+}
+
+#[test]
+fn cannot_write_a_negative_id() {
+    let mut fit = to_fit(info(), &load("%esf/1\nRifter\n")[0]).unwrap();
+    fit.ship.type_id = -1;
+    assert_eq!(from_fit(info(), &fit).unwrap_err(), Error::IdOutOfRange(-1));
+}
+
+#[test]
+fn cannot_calculate_more_slots_than_a_rack_has() {
+    let fits = load("%esf/1\nRifter\n\n\n300x Damage Control II\n");
+    assert_eq!(
+        to_fit(info(), &fits[0]).unwrap_err(),
+        Error::TooManySlots(Location::Low)
+    );
+}
+
+#[test]
+fn cannot_calculate_a_mutaplasmid_that_does_not_apply() {
+    let mut fits = load(EVERYTHING);
+    let entry = fits[0]
+        .entries
+        .iter_mut()
+        .find(|entry| entry.mutaplasmid.is_some())
+        .unwrap();
+    entry.mutaplasmid = Some(587);
+    let error = to_fit(info(), &fits[0]).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            Error::NotMutable {
+                mutaplasmid: 587,
+                ..
+            }
+        ),
+        "{error}"
+    );
 }
 
 #[test]

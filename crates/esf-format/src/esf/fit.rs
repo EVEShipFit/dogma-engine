@@ -31,11 +31,11 @@ fn rack_of(kind: Kind) -> Option<Location> {
 }
 
 fn engine_id(id: u32) -> Result<i32, Error> {
-    i32::try_from(id).map_err(|_| Error::Fit(format!("ID {id} is out of range")))
+    i32::try_from(id).map_err(|_| Error::IdOutOfRange(id.into()))
 }
 
 fn esf_id(id: i32) -> Result<u32, Error> {
-    u32::try_from(id).map_err(|_| Error::Fit(format!("ID {id} is out of range")))
+    u32::try_from(id).map_err(|_| Error::IdOutOfRange(id.into()))
 }
 
 fn rack_slot(rack: Location, index: u8) -> Slot {
@@ -63,17 +63,13 @@ fn slot_rack(slot: Slot) -> Option<(Location, u8)> {
     }
 }
 
-fn too_many(rack: Location) -> Error {
-    Error::Fit(format!("too many {rack} slots"))
-}
-
 fn next_index(counters: &mut [u32; 7], rack: Location, count: u32) -> Result<u8, Error> {
     let at = match rack {
         Location::Tube => 6,
         _ => rack as usize - 1,
     };
     let counter = &mut counters[at];
-    let index = u8::try_from(*counter).map_err(|_| too_many(rack))?;
+    let index = u8::try_from(*counter).map_err(|_| Error::TooManySlots(rack))?;
     *counter += count;
     Ok(index)
 }
@@ -88,7 +84,7 @@ fn first_index(
         Some(slot) => slot
             .checked_sub(1)
             .and_then(|index| u8::try_from(index).ok())
-            .ok_or_else(|| too_many(rack)),
+            .ok_or(Error::TooManySlots(rack)),
         None => next_index(counters, rack, count),
     }
 }
@@ -112,19 +108,17 @@ pub fn main_fit(fits: &[EsfFit]) -> Option<&EsfFit> {
 ///
 /// # Errors
 ///
-/// [`Error::Fit`] if the fit is not of a ship, structure, container or
-/// deployable, an id does not fit an `i32`, a rack has more than 256 slots, or
-/// a mutaplasmid does not apply to its item.
+/// [`Error::NotAHull`] if the fit is not of a ship, structure, container or
+/// deployable, [`Error::IdOutOfRange`] if an id does not fit an `i32`,
+/// [`Error::TooManySlots`] if a rack has more than 256 slots, and
+/// [`Error::NotMutable`] if a mutaplasmid does not apply to its item.
 pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
     let lookup = Lookup { info };
     let hull = fit.hull.map(engine_id).transpose()?;
     let Some(hull) =
         hull.filter(|hull| matches!(lookup.classify(*hull), Kind::Hull | Kind::Container))
     else {
-        return Err(Error::Fit(
-            "only a fit of a ship, structure, container or deployable can be calculated"
-                .to_string(),
-        ));
+        return Err(Error::NotAHull);
     };
 
     /* What a container lists is what it holds, like a fit without a ship. */
@@ -168,11 +162,12 @@ pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
         };
         let mutaplasmid = entry.mutaplasmid.map(engine_id).transpose()?;
         if let Some(mutaplasmid) = mutaplasmid {
-            item.type_id = lookup.mutated(mutaplasmid, type_id).ok_or_else(|| {
-                Error::Fit(format!(
-                    "mutaplasmid {mutaplasmid} does not apply to {type_id}"
-                ))
-            })?;
+            item.type_id = lookup
+                .mutated(mutaplasmid, type_id)
+                .ok_or(Error::NotMutable {
+                    type_id,
+                    mutaplasmid,
+                })?;
         }
         if mutaplasmid.is_some() || !entry.overrides.is_empty() {
             let attributes = entry.overrides.iter().map(|&(attribute_id, value)| {
@@ -211,8 +206,8 @@ pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
                 let rack = rack.unwrap();
                 let first = first_index(&mut counters, rack, entry, count)?;
                 for index in 0..count {
-                    let index =
-                        u8::try_from(u32::from(first) + index).map_err(|_| too_many(rack))?;
+                    let index = u8::try_from(u32::from(first) + index)
+                        .map_err(|_| Error::TooManySlots(rack))?;
                     items.push(FitItem {
                         slot: rack_slot(rack, index),
                         quantity: 1,
@@ -310,8 +305,8 @@ fn entry(info: &impl InfoEsf, item: &FitItem) -> Result<Entry, Error> {
 ///
 /// # Errors
 ///
-/// [`Error::Fit`] if an id is negative, and [`Error::Esf`] if the fit names a
-/// type `info` does not know.
+/// [`Error::IdOutOfRange`] if an id is negative, and [`Error::Esf`] if the fit
+/// names a type `info` does not know.
 pub fn from_fit(info: &impl InfoEsf, fit: &Fit) -> Result<EsfFit, Error> {
     let mut racks: Vec<(Location, [Option<&FitItem>; 256])> = Vec::new();
     let mut entries = Vec::new();
