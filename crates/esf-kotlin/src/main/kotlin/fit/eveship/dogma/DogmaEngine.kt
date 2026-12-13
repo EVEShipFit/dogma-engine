@@ -14,6 +14,14 @@ import kotlinx.serialization.json.JsonNamingStrategy
  * Every call is thread-safe.
  */
 object DogmaEngine {
+    /** What [load] returns, or null when the input is bad. */
+    private inline fun <T> orNull(load: () -> T): T? =
+        try {
+            load()
+        } catch (_: DogmaException) {
+            null
+        }
+
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
         namingStrategy = JsonNamingStrategy.SnakeCase
@@ -76,6 +84,15 @@ object DogmaEngine {
         json.decodeFromString(Native.importFit(text, json.encodeToString(character)))
 
     /**
+     * Like [importFit], but null when the text is in none of the formats, or is not a fit this can read in the format it
+     * is in.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun importFitOrNull(text: String, character: Character = Character()): ImportedFit? =
+        orNull { importFit(text, character) }
+
+    /**
      * Load a fit from EFT, the text format EVE copies a fit to the clipboard in.
      *
      * @throws IllegalStateException if the SDE is not loaded.
@@ -85,6 +102,13 @@ object DogmaEngine {
      *   apply to its item ([DogmaException.NotMutable]).
      */
     fun loadEft(eft: String): Fit = json.decodeFromString(Native.loadEft(eft))
+
+    /**
+     * Like [loadEft], but null when the text is not an EFT this can read.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun loadEftOrNull(eft: String): Fit? = orNull { loadEft(eft) }
 
     /**
      * Write a fit as EFT, in English.
@@ -145,6 +169,13 @@ object DogmaEngine {
     fun loadDna(dna: String): Fit = json.decodeFromString(Native.loadDna(dna))
 
     /**
+     * Like [loadDna], but null when the DNA is not a fit this can read.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun loadDnaOrNull(dna: String): Fit? = orNull { loadDna(dna) }
+
+    /**
      * Load a fit from an EVEShip.fit link, given its version and its payload once unbase64'd and gunzipped.
      *
      * @throws IllegalStateException if the SDE is not loaded.
@@ -153,6 +184,13 @@ object DogmaEngine {
      */
     fun loadLink(version: String, payload: String): Fit =
         json.decodeFromString(Native.loadLink(version, payload))
+
+    /**
+     * Like [loadLink], but null when the link is not a fit this can read.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun loadLinkOrNull(version: String, payload: String): Fit? = orNull { loadLink(version, payload) }
 
     /**
      * Load a fit from an esf/1 document, as text.
@@ -167,6 +205,13 @@ object DogmaEngine {
     fun loadEsf(text: String): Fit = json.decodeFromString(Native.loadEsf(text))
 
     /**
+     * Like [loadEsf], but null when the document is not a fit this can read.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun loadEsfOrNull(text: String): Fit? = orNull { loadEsf(text) }
+
+    /**
      * Load a fit from an esf/1 link: the binary form, in base64url.
      *
      * @throws IllegalStateException if the SDE is not loaded.
@@ -177,6 +222,13 @@ object DogmaEngine {
      *   ([DogmaException.NotMutable]).
      */
     fun loadEsfLink(link: String): Fit = json.decodeFromString(Native.loadEsfLink(link))
+
+    /**
+     * Like [loadEsfLink], but null when the link is not a fit this can read.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     */
+    fun loadEsfLinkOrNull(link: String): Fit? = orNull { loadEsfLink(link) }
 
     /**
      * Write a fit as an esf/1 document, as text.

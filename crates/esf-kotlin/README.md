@@ -70,6 +70,15 @@ try {
 }
 ```
 
+When all you need to know is whether the input is a fit, every function that reads one has an `OrNull` variant, like `toIntOrNull` in the standard library.
+It returns null where the other throws a `DogmaException`:
+
+```kotlin
+val imported = DogmaEngine.importFitOrNull(text) ?: return showError("not a fit")
+```
+
+These are `importFitOrNull`, `loadEftOrNull`, `loadDnaOrNull`, `loadLinkOrNull`, `loadEsfOrNull` and `loadEsfLinkOrNull`.
+
 A call made the wrong way still throws a plain `IllegalArgumentException` (a number the engine does not take) or `IllegalStateException` (calling before `loadSde`).
 Every call is thread-safe, so a thread pool calculates fits in parallel.
 
