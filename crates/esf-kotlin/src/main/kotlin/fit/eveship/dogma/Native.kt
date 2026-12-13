@@ -43,7 +43,7 @@ internal object Native {
     @JvmStatic external fun loadEsiFitting(fitting: String): String
     @JvmStatic external fun saveEsiFitting(fit: String): String
     @JvmStatic external fun postLoad(fit: String): String
-    @JvmStatic external fun loadKillmail(killmail: String): String
+    @JvmStatic external fun loadEsiKillmail(killmail: String): String
     @JvmStatic external fun loadDna(dna: String): String
     @JvmStatic external fun loadLink(version: String, payload: String): String
     @JvmStatic external fun loadEsf(text: String): String

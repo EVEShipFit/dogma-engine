@@ -222,7 +222,7 @@ class DogmaEngineTest {
             ),
         )
 
-        val fit = DogmaEngine.loadKillmail(killmail)
+        val fit = DogmaEngine.loadEsiKillmail(killmail)
         assertEquals("Killmail 1", fit.name)
         assertEquals(Slot.High(0), fit.items[0].slot)
         assertEquals(Charge(EMP_S), fit.items[0].charge)

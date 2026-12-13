@@ -20,7 +20,7 @@ pub enum Error {
     /// No version of the link was ever written like this.
     UnknownVersion(String),
     /// A `killmail:` link, which holds no fit; fetch the killmail from ESI
-    /// and load it with [`crate::killmail::load_killmail`].
+    /// and load it with [`crate::esi::load_esi_killmail`].
     Killmail,
     /// A field that has to be a number is not.
     InvalidNumber(String),

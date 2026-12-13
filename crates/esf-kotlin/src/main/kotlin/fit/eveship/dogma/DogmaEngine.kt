@@ -109,8 +109,8 @@ object DogmaEngine {
      * @throws IllegalStateException if the SDE is not loaded.
      * @throws IllegalArgumentException if a quantity is negative.
      */
-    fun loadKillmail(killmail: EsiKillmail): Fit =
-        json.decodeFromString(Native.loadKillmail(json.encodeToString(killmail)))
+    fun loadEsiKillmail(killmail: EsiKillmail): Fit =
+        json.decodeFromString(Native.loadEsiKillmail(json.encodeToString(killmail)))
 
     /**
      * Load a fit from DNA, the fits EVE links to in chat.

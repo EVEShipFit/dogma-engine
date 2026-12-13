@@ -56,7 +56,7 @@ from_dna = dogma.load_dna(dna)
 # EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
 settled = dogma.post_load({**from_esi, "character": {"skills": skills}})
 # Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
-from_killmail = dogma.load_killmail(killmail)
+from_killmail = dogma.load_esi_killmail(killmail)
 # Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
 from_link = dogma.load_link(version, payload)
 # Or if you have an esf/1 document, as text or as a link (and the other way around):

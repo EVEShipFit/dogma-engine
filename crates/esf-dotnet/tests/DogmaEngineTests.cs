@@ -228,7 +228,7 @@ public class DogmaEngineTests
                 ],
             });
 
-        var fit = DogmaEngine.LoadKillmail(killmail);
+        var fit = DogmaEngine.LoadEsiKillmail(killmail);
         Assert.Equal("Killmail 1", fit.Name);
         Assert.Equal(new Slot.High(0), fit.Items[0].Slot);
         Assert.Equal(new Charge(EmpS), fit.Items[0].Charge);

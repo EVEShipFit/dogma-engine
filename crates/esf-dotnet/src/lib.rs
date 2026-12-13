@@ -8,7 +8,7 @@ use esf_data::{InfoNameSde, Names, Sde};
 use esf_dogma_engine::{Fit, Options};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
-use esf_format::killmail::EsiKillmail;
+use esf_format::esi::EsiKillmail;
 
 static SDE: OnceLock<Sde> = OnceLock::new();
 static NAMES: OnceLock<Names> = OnceLock::new();
@@ -231,9 +231,9 @@ text_function!(esf_post_load, |fit| {
     to_json(&fit)
 });
 
-text_function!(esf_load_killmail, |killmail| {
+text_function!(esf_load_esi_killmail, |killmail| {
     let killmail: EsiKillmail = from_json(killmail)?;
-    to_json(&esf_format::killmail::load_killmail(sde()?, &killmail))
+    to_json(&esf_format::esi::load_esi_killmail(sde()?, &killmail))
 });
 
 text_function!(esf_load_dna, |dna| {

@@ -7,7 +7,7 @@ use esf_data::{Error, InfoNameSde, Names, Sde};
 use esf_dogma_engine::{Calculation, Fit, Options, Projection};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
-use esf_format::killmail::EsiKillmail;
+use esf_format::esi::EsiKillmail;
 
 /// The SDE is handed over once and then read straight out of WASM memory, so
 /// no lookup crosses back into JavaScript.
@@ -168,12 +168,12 @@ pub fn post_load(fit: Ts<Fit>) -> Result<Ts<Fit>, JsError> {
 /// @throws {Error} The killmail does not match the `EsiKillmail` type, or a
 ///   quantity is negative.
 #[wasm_bindgen]
-pub fn load_killmail(killmail: Ts<EsiKillmail>) -> Result<Ts<Fit>, JsError> {
+pub fn load_esi_killmail(killmail: Ts<EsiKillmail>) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
 
     let killmail: EsiKillmail = killmail.to_rust()?;
 
-    let fit = esf_format::killmail::load_killmail(sde, &killmail);
+    let fit = esf_format::esi::load_esi_killmail(sde, &killmail);
     Ok(fit.into_ts()?)
 }
 

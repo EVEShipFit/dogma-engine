@@ -79,7 +79,7 @@ def post_load(fit: Fit) -> Fit:
         ValueError: the fit does not describe what it should.
     """
 
-def load_killmail(killmail: EsiKillmail) -> Fit:
+def load_esi_killmail(killmail: EsiKillmail) -> Fit:
     """Load the fit of the ship that died from a killmail, as ESI returns it.
 
     The fit has no skills, and is named after the killmail. A charge in the

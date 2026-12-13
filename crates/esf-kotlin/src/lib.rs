@@ -14,7 +14,7 @@ use esf_data::{InfoNameSde, Names, Sde};
 use esf_dogma_engine::{Fit, Options};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
-use esf_format::killmail::EsiKillmail;
+use esf_format::esi::EsiKillmail;
 
 static SDE: OnceLock<Sde> = OnceLock::new();
 static NAMES: OnceLock<Names> = OnceLock::new();
@@ -236,14 +236,14 @@ pub fn post_load<'local>(
 }
 
 #[jni_mangle("fit.eveship.dogma.Native")]
-pub fn load_killmail<'local>(
+pub fn load_esi_killmail<'local>(
     unowned_env: EnvUnowned<'local>,
     _class: JClass<'local>,
     killmail: JString<'local>,
 ) -> JString<'local> {
     string(unowned_env, |env| {
         let killmail: EsiKillmail = from_json(env, &killmail)?;
-        to_json(&esf_format::killmail::load_killmail(sde()?, &killmail))
+        to_json(&esf_format::esi::load_esi_killmail(sde()?, &killmail))
     })
 }
 
