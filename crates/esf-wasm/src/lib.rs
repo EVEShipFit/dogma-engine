@@ -28,6 +28,10 @@ fn set_panic_hook() {
 }
 
 /// Load `sde.dat`. Has to be called before `calculate`; calling it twice is an error.
+///
+/// @throws {Error} The SDE is already loaded.
+/// @throws {Error} The bytes are not an SDE, or one older than this engine
+///   reads.
 #[wasm_bindgen]
 pub fn load_sde(bytes: Vec<u8>) -> Result<i32, JsError> {
     if SDE.get().is_some() {
@@ -46,6 +50,10 @@ pub fn load_sde(bytes: Vec<u8>) -> Result<i32, JsError> {
 /// Load `names.dat`, so an EFT written in another language than English also
 /// imports. Optional; without it only English names match. Has to be called
 /// after `load_sde`, and calling it twice is an error.
+///
+/// @throws {Error} The SDE is not loaded, or the names already are.
+/// @throws {Error} The bytes are not a names file, or are of another build than
+///   the SDE.
 #[wasm_bindgen]
 pub fn load_names(bytes: Vec<u8>) -> Result<i32, JsError> {
     let sde = sde()?;
@@ -74,6 +82,11 @@ pub fn load_names(bytes: Vec<u8>) -> Result<i32, JsError> {
 }
 
 /// Load a fit from EFT, the text format EVE copies a fit to the clipboard in.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The text is not an EFT this can read: it is empty, its first
+///   line is not `[<ship>, <name>]`, a name matches no type, a module fits no
+///   slot, or a mutation is malformed or does not apply to its item.
 #[wasm_bindgen]
 pub fn load_eft(eft: &str) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
@@ -86,6 +99,11 @@ pub fn load_eft(eft: &str) -> Result<Ts<Fit>, JsError> {
 }
 
 /// Write a fit as EFT, the text format EVE copies a fit to the clipboard in.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fit names a type the SDE does not know, or it does not
+///   match the `Fit` type, or a number in it is outside what the engine takes,
+///   like a negative quantity or a slot index above 255 (65535 for a booster).
 #[wasm_bindgen]
 pub fn save_eft(fit: Ts<Fit>) -> Result<String, JsError> {
     let sde = sde()?;
@@ -96,6 +114,10 @@ pub fn save_eft(fit: Ts<Fit>) -> Result<String, JsError> {
 }
 
 /// Load a fit from an ESI fitting, the fits a character saves in game.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fitting does not match the `EsiFitting` type, or a
+///   quantity is negative.
 #[wasm_bindgen]
 pub fn load_esi_fitting(fitting: Ts<EsiFitting>) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
@@ -107,6 +129,11 @@ pub fn load_esi_fitting(fitting: Ts<EsiFitting>) -> Result<Ts<Fit>, JsError> {
 }
 
 /// Write a fit as an ESI fitting, the fits a character saves in game.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fit does not match the `Fit` type, or a number in it is
+///   outside what the engine takes, like a negative quantity or a slot index
+///   above 255 (65535 for a booster).
 #[wasm_bindgen]
 pub fn save_esi_fitting(fit: Ts<Fit>) -> Result<Ts<EsiFitting>, JsError> {
     let sde = sde()?;
@@ -120,6 +147,11 @@ pub fn save_esi_fitting(fit: Ts<Fit>) -> Result<Ts<EsiFitting>, JsError> {
 /// Set the module, drone and fighter states the fit would get when imported
 /// in-game, as EFT, ESI and DNA don't store them. Set the character's skills
 /// first.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fit does not match the `Fit` type, or a number in it is
+///   outside what the engine takes, like a negative quantity or a slot index
+///   above 255 (65535 for a booster).
 #[wasm_bindgen]
 pub fn post_load(fit: Ts<Fit>) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
@@ -131,6 +163,10 @@ pub fn post_load(fit: Ts<Fit>) -> Result<Ts<Fit>, JsError> {
 }
 
 /// Load the fit of the ship that died from a killmail, as ESI returns it.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The killmail does not match the `EsiKillmail` type, or a
+///   quantity is negative.
 #[wasm_bindgen]
 pub fn load_killmail(killmail: Ts<EsiKillmail>) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
@@ -142,6 +178,11 @@ pub fn load_killmail(killmail: Ts<EsiKillmail>) -> Result<Ts<Fit>, JsError> {
 }
 
 /// Load a fit from DNA, the fits EVE links to in chat.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The DNA has no ship, its ship is not a ship, structure,
+///   container or deployable, a type or quantity is not a number, or a type is
+///   unknown.
 #[wasm_bindgen]
 pub fn load_dna(dna: &str) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
@@ -153,6 +194,10 @@ pub fn load_dna(dna: &str) -> Result<Ts<Fit>, JsError> {
 
 /// Load a fit from an EVEShip.fit link, given its version and its payload
 /// once unbase64'd and gunzipped.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The version is not one ever written, or is `killmail` (which
+///   holds no fit), or the payload is not a fit of that version.
 #[wasm_bindgen]
 pub fn load_link(version: &str, payload: &str) -> Result<Ts<Fit>, JsError> {
     let sde = sde()?;
@@ -185,18 +230,33 @@ fn save_esf_fit(fit: Ts<Fit>) -> Result<(&'static Sde, esf::EsfFit), JsError> {
 }
 
 /// Load a fit from an esf/1 document, as text.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The document is not valid esf/1, no fit in it stands on its
+///   own, or that fit is not of a ship, structure, container or deployable, or
+///   has a mutaplasmid that does not apply to its item.
 #[wasm_bindgen]
 pub fn load_esf(text: &str) -> Result<Ts<Fit>, JsError> {
     load_esf_fit(text.as_bytes())
 }
 
 /// Load a fit from an esf/1 link: the binary form, in base64url.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The link is not base64url or not valid esf/1, no fit in it
+///   stands on its own, or that fit is not of a ship, structure, container or
+///   deployable, or has a mutaplasmid that does not apply to its item.
 #[wasm_bindgen]
 pub fn load_esf_link(link: &str) -> Result<Ts<Fit>, JsError> {
     load_esf_fit(&esf::decode_base64url(link).map_err(esf_error)?)
 }
 
 /// Write a fit as an esf/1 document, as text.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fit names a type the SDE does not know, or it does not
+///   match the `Fit` type, or a number in it is outside what the engine takes,
+///   like a negative quantity or a slot index above 255 (65535 for a booster).
 #[wasm_bindgen]
 pub fn save_esf(fit: Ts<Fit>) -> Result<String, JsError> {
     let (sde, esf_fit) = save_esf_fit(fit)?;
@@ -204,6 +264,11 @@ pub fn save_esf(fit: Ts<Fit>) -> Result<String, JsError> {
 }
 
 /// Write a fit as an esf/1 link: the binary form, in base64url.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fit names a type the SDE does not know, or it does not
+///   match the `Fit` type, or a number in it is outside what the engine takes,
+///   like a negative quantity or a slot index above 255 (65535 for a booster).
 #[wasm_bindgen]
 pub fn save_esf_link(fit: Ts<Fit>) -> Result<String, JsError> {
     let (sde, esf_fit) = save_esf_fit(fit)?;
@@ -211,7 +276,14 @@ pub fn save_esf_link(fit: Ts<Fit>) -> Result<String, JsError> {
     Ok(esf::encode_base64url(&binary))
 }
 
+/// Calculate every attribute of the ship, its items and the character.
 /// `options` may be left out; it then uses the defaults.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The fit does not match the `Fit` type, or a number in it is
+///   outside what the engine takes, like a negative quantity or a slot index
+///   above 255 (65535 for a booster); or the options do not match the `Options`
+///   type.
 #[wasm_bindgen]
 pub fn calculate(fit: Ts<Fit>, options: Option<Ts<Options>>) -> Result<Ts<Calculation>, JsError> {
     let sde = sde()?;
@@ -228,6 +300,8 @@ pub fn calculate(fit: Ts<Fit>, options: Option<Ts<Options>>) -> Result<Ts<Calcul
 
 /// What a beacon in space hands to every fit in there with it. Put the result
 /// in `incoming` of a fit to have it applied.
+///
+/// @throws {Error} The SDE is not loaded.
 #[wasm_bindgen]
 pub fn beacon(type_id: i32) -> Result<Ts<Projection>, JsError> {
     let sde = sde()?;

@@ -109,6 +109,12 @@ pub fn main_fit(fits: &[EsfFit]) -> Option<&EsfFit> {
 }
 
 /// Turn a fit into one the dogma engine calculates, without skills.
+///
+/// # Errors
+///
+/// [`Error::Fit`] if the fit is not of a ship, structure, container or
+/// deployable, an id does not fit an `i32`, a rack has more than 256 slots, or
+/// a mutaplasmid does not apply to its item.
 pub fn to_fit(info: &impl InfoEsf, fit: &EsfFit) -> Result<Fit, Error> {
     let lookup = Lookup { info };
     let hull = fit.hull.map(engine_id).transpose()?;
@@ -301,6 +307,11 @@ fn entry(info: &impl InfoEsf, item: &FitItem) -> Result<Entry, Error> {
 }
 
 /// Turn a fit the dogma engine calculates into an esf/1 fit.
+///
+/// # Errors
+///
+/// [`Error::Fit`] if an id is negative, and [`Error::Esf`] if the fit names a
+/// type `info` does not know.
 pub fn from_fit(info: &impl InfoEsf, fit: &Fit) -> Result<EsfFit, Error> {
     let mut racks: Vec<(Location, [Option<&FitItem>; 256])> = Vec::new();
     let mut entries = Vec::new();

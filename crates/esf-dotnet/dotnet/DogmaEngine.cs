@@ -22,60 +22,115 @@ public static class DogmaEngine
     private static T Decode<T>(string json) => JsonSerializer.Deserialize<T>(json, Json)!;
 
     /// <summary>Load <c>sde.dat</c>; returns its build number. Only once per process.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is already loaded.</exception>
+    /// <exception cref="ArgumentException">The bytes are not an SDE, or one older than this engine reads.</exception>
     public static int LoadSde(ReadOnlySpan<byte> bytes) => Native.LoadSde(bytes);
 
     /// <summary>Load <c>sde.dat</c> from disk; returns its build number. Only once per process.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is already loaded.</exception>
+    /// <exception cref="ArgumentException">The bytes are not an SDE, or one older than this engine reads.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
     public static int LoadSde(string path) => LoadSde(File.ReadAllBytes(path));
 
     /// <summary>Load <c>names.dat</c>, so imports also match names in other languages than English. Only once per process.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded, or the names already are.</exception>
+    /// <exception cref="ArgumentException">The bytes are not a names file, or are of another build than the
+    /// SDE.</exception>
     public static int LoadNames(ReadOnlySpan<byte> bytes) => Native.LoadNames(bytes);
 
     /// <summary>Load <c>names.dat</c> from disk; returns its build number. Only once per process.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded, or the names already are.</exception>
+    /// <exception cref="ArgumentException">The bytes are not a names file, or are of another build than the
+    /// SDE.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
     public static int LoadNames(string path) => LoadNames(File.ReadAllBytes(path));
 
     /// <summary>Load a fit from EFT, the text format EVE copies a fit to the clipboard in.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The text is not an EFT this can read: it is empty, its first line is not
+    /// <c>[&lt;ship&gt;, &lt;name&gt;]</c>, a name matches no type, a module fits no slot, or a mutation is malformed
+    /// or does not apply to its item.</exception>
     public static Fit LoadEft(string eft) => Decode<Fit>(Native.LoadEft(eft));
 
     /// <summary>Write a fit as EFT, in English.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The fit names a type the SDE does not know, or a number in it is outside
+    /// what the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).</exception>
     public static string SaveEft(Fit fit) => Native.SaveEft(Encode(fit));
 
     /// <summary>Load a fit from an ESI fitting, the fits a character saves in game.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">A quantity is negative.</exception>
     public static Fit LoadEsiFitting(EsiFitting fitting) => Decode<Fit>(Native.LoadEsiFitting(Encode(fitting)));
 
     /// <summary>Write a fit as an ESI fitting.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">A number in the fit is outside what the engine takes, like a negative
+    /// quantity or a slot index above 255 (65535 for a booster).</exception>
     public static EsiFitting SaveEsiFitting(Fit fit) => Decode<EsiFitting>(Native.SaveEsiFitting(Encode(fit)));
 
     /// <summary>
     /// Set the module, drone and fighter states the fit would get when imported in-game, as EFT, ESI and DNA don't store them.
     /// Set the skills in <see cref="Fit.Character"/> first.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">A number in the fit is outside what the engine takes, like a negative
+    /// quantity or a slot index above 255 (65535 for a booster).</exception>
     public static Fit PostLoad(Fit fit) => Decode<Fit>(Native.PostLoad(Encode(fit)));
 
     /// <summary>Load the fit of the ship that died from a killmail, as ESI returns it.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">A quantity is negative.</exception>
     public static Fit LoadKillmail(EsiKillmail killmail) => Decode<Fit>(Native.LoadKillmail(Encode(killmail)));
 
     /// <summary>Load a fit from DNA, the fits EVE links to in chat.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The DNA has no ship, its ship is not a ship, structure, container or
+    /// deployable, a type or quantity is not a number, or a type is unknown.</exception>
     public static Fit LoadDna(string dna) => Decode<Fit>(Native.LoadDna(dna));
 
     /// <summary>Load a fit from an EVEShip.fit link, given its version and its payload once unbase64'd and gunzipped.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The version is not one ever written, or is <c>killmail</c> (which holds no
+    /// fit), or the payload is not a fit of that version.</exception>
     public static Fit LoadLink(string version, string payload) => Decode<Fit>(Native.LoadLink(version, payload));
 
     /// <summary>Load a fit from an esf/1 document, as text.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The document is not valid esf/1, no fit in it stands on its own, or that fit
+    /// is not of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to its
+    /// item.</exception>
     public static Fit LoadEsf(string text) => Decode<Fit>(Native.LoadEsf(text));
 
     /// <summary>Load a fit from an esf/1 link: the binary form, in base64url.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The link is not base64url or not valid esf/1, no fit in it stands on its
+    /// own, or that fit is not of a ship, structure, container or deployable, or has a mutaplasmid that does not apply
+    /// to its item.</exception>
     public static Fit LoadEsfLink(string link) => Decode<Fit>(Native.LoadEsfLink(link));
 
     /// <summary>Write a fit as an esf/1 document, as text.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The fit names a type the SDE does not know, or a number in it is outside
+    /// what the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).</exception>
     public static string SaveEsf(Fit fit) => Native.SaveEsf(Encode(fit));
 
     /// <summary>Write a fit as an esf/1 link: the binary form, in base64url.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">The fit names a type the SDE does not know, or a number in it is outside
+    /// what the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).</exception>
     public static string SaveEsfLink(Fit fit) => Native.SaveEsfLink(Encode(fit));
 
     /// <summary>Calculate every attribute of the ship, its items and the character.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
+    /// <exception cref="ArgumentException">A number in the fit is outside what the engine takes, like a negative
+    /// quantity or a slot index above 255 (65535 for a booster).</exception>
     public static Calculation Calculate(Fit fit, Options? options = null) =>
         Decode<Calculation>(Native.Calculate(Encode(fit), Encode(options ?? new Options())));
 
     /// <summary>What a beacon in space hands to every fit in there with it; put it in <see cref="Fit.Incoming"/>.</summary>
+    /// <exception cref="InvalidOperationException">The SDE is not loaded.</exception>
     public static Projection Beacon(int typeId) => Decode<Projection>(Native.Beacon(typeId));
 }

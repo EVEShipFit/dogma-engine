@@ -363,6 +363,12 @@ fn stack_fit_item(
 /// `[<n>] <Base Type>`, then `<Mutaplasmid>`, then the rolled
 /// `<attribute> <value>, ...`. Every attribute the mutaplasmid rolls must be
 /// there; names that are not an attribute are skipped.
+///
+/// # Errors
+///
+/// When the text is not an EFT this can read: it is empty, its first line is
+/// not `[<ship>, <name>]`, a name matches no type, a module fits no slot, or a
+/// mutation is malformed or does not apply to its item. [`Error`] tells which.
 pub fn load_eft(info: &impl InfoName, eft: &str) -> Result<Fit, Error> {
     let eft_lines: Vec<&str> = eft.lines().collect();
 
@@ -704,6 +710,10 @@ fn stack_line(info: &impl Info, item: &FitItem) -> Result<String, Error> {
 }
 
 /// Write a fit as EFT text, holding only what EVE imports.
+///
+/// # Errors
+///
+/// [`Error::UnknownTypeId`] if the fit names a type `info` does not know.
 pub fn save_eft(info: &impl Info, fit: &Fit) -> Result<String, Error> {
     let mut sections: Vec<Vec<String>> = Vec::new();
 

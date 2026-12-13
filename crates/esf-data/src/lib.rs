@@ -5,6 +5,7 @@
 //! [`Sde`], and hand it to the engine.
 
 #![warn(missing_docs)]
+#![warn(clippy::missing_errors_doc)]
 
 mod error;
 mod fold;
