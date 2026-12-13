@@ -23,40 +23,24 @@ using EveShipFit.Dogma;
 
 var buildNumber = DogmaEngine.LoadSde("sde.dat");
 
-var fit = new Fit
-{
-    Ship = new Ship(587),
-    Items = [new FitItem(2873, new Slot.High(0), State.Active, Charge: new Charge(185))],
-    Character = new Character { Skills = new Dictionary<int, int> { [3300] = 5 } },
-};
+// A fit as a user pastes it: EFT, DNA, esf/1 (as text or as an `esf1:` link), an ESI fitting or a killmail.
+// It gets the module states an in-game import gives, which depend on the skills of the character.
+var imported = DogmaEngine.ImportFit(text, new Character { Skills = new Dictionary<int, int> { [3300] = 5 } });
+var fit = imported.Fit; // And imported.Format tells which format it was.
 
 var calculation = DogmaEngine.Calculate(fit);
 // Or if you want to know the source of the effects:
 var withSources = DogmaEngine.Calculate(fit, new Options(Sources: true));
 // Or if you have a beacon in space (like wormhole effects):
 var withBeacon = DogmaEngine.Calculate(fit with { Incoming = DogmaEngine.Beacon(beaconTypeId) });
-// Or if you have an EFT, the text format EVE copies a fit to the clipboard in (and the other way around):
-var imported = DogmaEngine.Calculate(DogmaEngine.LoadEft("[Rifter, My Rifter]\n200mm AutoCannon I"));
-var eft = DogmaEngine.SaveEft(fit);
-// Or if you have a fitting a character saved in game, as ESI returns it (and the other way around):
-var fromEsi = DogmaEngine.LoadEsiFitting(fitting);
-var toEsi = DogmaEngine.SaveEsiFitting(fit);
-// Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
-var fromDna = DogmaEngine.LoadDna(dna);
-// EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first):
-var settled = DogmaEngine.PostLoad(fromEsi with { Character = new Character { Skills = skills } });
-// Or if you have a killmail, as ESI returns it, for the fit of the ship that died:
-var fromKillmail = DogmaEngine.LoadEsiKillmail(killmail);
-// Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
-var fromLink = DogmaEngine.LoadLink(version, payload);
-// Or if you have an esf/1 document, as text or as a link (and the other way around):
-var fromEsf = DogmaEngine.LoadEsf("%esf/1\nRifter\n200mm AutoCannon I\n");
-var fromEsfLink = DogmaEngine.LoadEsfLink(link);
-var esf = DogmaEngine.SaveEsf(fit);
-var esfLink = DogmaEngine.SaveEsfLink(fit);
-
 // What EVE would not let you fly, in `Violations` of the calculation:
 var validated = DogmaEngine.Calculate(fit, new Options(Validate: true));
+
+// To write a fit back out, as EFT, an ESI fitting, esf/1 text or an esf/1 link:
+var eft = DogmaEngine.SaveEft(fit);
+var toEsi = DogmaEngine.SaveEsiFitting(fit);
+var esf = DogmaEngine.SaveEsf(fit);
+var esfLink = "esf1:" + DogmaEngine.SaveEsfLink(fit);
 ```
 
 `LoadSde` may only be called once per process.
@@ -74,6 +58,37 @@ Every call is thread-safe, so a thread pool calculates fits in parallel.
 The types are records, but as in any C# record, a list or dictionary in one compares by reference, not by its contents.
 
 What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
+
+### Advanced
+
+`ImportFit` works out the format itself. When you already know it, or have a fitting or killmail from ESI as an object, every format has a method of its own.
+These leave the states as the format stores them (none, but for esf/1); `PostLoad` sets the ones an in-game import gives.
+
+```csharp
+// A fit built by hand:
+var fit = new Fit
+{
+    Ship = new Ship(587),
+    Items = [new FitItem(2873, new Slot.High(0), State.Active, Charge: new Charge(185))],
+    Character = new Character { Skills = new Dictionary<int, int> { [3300] = 5 } },
+};
+// EFT, the text format EVE copies a fit to the clipboard in:
+var fromEft = DogmaEngine.LoadEft("[Rifter, My Rifter]\n200mm AutoCannon I");
+// A fitting a character saved in game, as ESI returns it:
+var fromEsi = DogmaEngine.LoadEsiFitting(fitting);
+// DNA, the fits EVE links to in chat, with or without its `fitting:` prefix:
+var fromDna = DogmaEngine.LoadDna(dna);
+// A killmail, as ESI returns it, for the fit of the ship that died:
+var fromKillmail = DogmaEngine.LoadEsiKillmail(killmail);
+// esf/1, as text or as a link (without its `esf1:` prefix):
+var fromEsf = DogmaEngine.LoadEsf("%esf/1\nRifter\n200mm AutoCannon I\n");
+var fromEsfLink = DogmaEngine.LoadEsfLink(link);
+// An older EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd:
+var fromLink = DogmaEngine.LoadLink(version, payload);
+
+// Set the states an in-game import gives (set the skills first):
+var settled = DogmaEngine.PostLoad(fromEsi with { Character = new Character { Skills = skills } });
+```
 
 ## Building
 

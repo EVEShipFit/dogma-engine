@@ -15,6 +15,7 @@ esf.workspace = true
 esf-data.workspace = true
 esf-dogma-engine.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 serde-wasm-bindgen = { workspace = true, optional = true }
 tsify = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }

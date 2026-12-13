@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use esf_data::{InfoNameSde, Names, Sde};
-use esf_dogma_engine::{Fit, Options};
+use esf_dogma_engine::{Character, Fit, Options};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
 use esf_format::esi::EsiKillmail;
@@ -171,6 +171,22 @@ pub fn load_names<'local>(
 
 fn info_name_sde() -> Result<InfoNameSde<'static>, Error> {
     InfoNameSde::new(sde()?, NAMES.get()).map_err(|error| Error::State(error.to_string()))
+}
+
+#[jni_mangle("fit.eveship.dogma.Native")]
+pub fn import_fit<'local>(
+    unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    text: JString<'local>,
+    character: JString<'local>,
+) -> JString<'local> {
+    string(unowned_env, |env| {
+        let text = text.try_to_string(env)?;
+        let character: Character = from_json(env, &character)?;
+        let imported = esf_format::import_fit(sde()?, &info_name_sde()?, &text, character)
+            .map_err(argument)?;
+        to_json(&imported)
+    })
 }
 
 #[jni_mangle("fit.eveship.dogma.Native")]

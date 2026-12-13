@@ -5,7 +5,7 @@ use pyo3::prelude::*;
 use pythonize::{depythonize, pythonize};
 
 use esf_data::{Error, InfoNameSde, Names, Sde};
-use esf_dogma_engine::{Fit, Options};
+use esf_dogma_engine::{Character, Fit, Options};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
 use esf_format::esi::EsiKillmail;
@@ -66,6 +66,35 @@ fn load_names(bytes: Vec<u8>) -> PyResult<i32> {
         .map_err(|_| PyRuntimeError::new_err("names are already loaded"))?;
 
     Ok(build_number)
+}
+
+/// Import a fit from text in any format, as a user pastes it, flown by
+/// `character`.
+#[pyfunction]
+#[pyo3(signature = (text, character = None))]
+fn import_fit<'py>(
+    py: Python<'py>,
+    text: String,
+    character: Option<&Bound<'py, PyAny>>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let sde = sde()?;
+    let names = NAMES.get();
+
+    let character: Character = match character {
+        Some(character) => {
+            depythonize(character).map_err(|error| PyValueError::new_err(error.to_string()))?
+        }
+        None => Character::default(),
+    };
+
+    let imported = py.detach(|| {
+        let info = InfoNameSde::new(sde, names)
+            .map_err(|error| PyRuntimeError::new_err(error.to_string()))?;
+        esf_format::import_fit(sde, &info, &text, character)
+            .map_err(|error| PyValueError::new_err(error.to_string()))
+    })?;
+
+    Ok(pythonize(py, &imported)?)
 }
 
 /// Load a fit from EFT, the text format EVE copies a fit to the clipboard in.
@@ -289,6 +318,7 @@ fn beacon(py: Python<'_>, type_id: i32) -> PyResult<Bound<'_, PyAny>> {
 fn _esf_dogma_engine(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(load_sde, module)?)?;
     module.add_function(wrap_pyfunction!(load_names, module)?)?;
+    module.add_function(wrap_pyfunction!(import_fit, module)?)?;
     module.add_function(wrap_pyfunction!(load_eft, module)?)?;
     module.add_function(wrap_pyfunction!(save_eft, module)?)?;
     module.add_function(wrap_pyfunction!(load_esi_fitting, module)?)?;

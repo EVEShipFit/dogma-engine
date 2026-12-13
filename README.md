@@ -167,13 +167,26 @@ Each violation has:
 The engine is published for Rust, Javascript, Python, Kotlin and .NET, and all five give the same results.
 In each, you load `sde.dat` once, and then calculate as many fits as you like.
 
-Fits can also be loaded from other formats, and saved back to most of them:
+A fit as a user pastes it is imported with `import_fit` (`importFit` in Kotlin, `ImportFit` in .NET).
+It works out the format, and gives the fit the module states an in-game import gives, which depend on the skills of the character.
+It reads:
 
-- EFT: load and save. Loading matches the English names in `sde.dat`; also load `names.dat` to match the other languages EVE supports.
+- EFT, the text format EVE copies a fit to the clipboard in. It matches the English names in `sde.dat`; also load `names.dat` to match the other languages EVE supports.
+- DNA, the fits EVE links to in chat, with or without its `fitting:` prefix.
+- esf/1, as text starting with `%esf/`, or as a link: `esf1:` followed by binary esf/1 in base64url.
+- ESI fitting, as JSON.
+- ESI killmail, as JSON.
+
+Every format also has functions of its own, to read only that format and to save a fit back to most of them:
+
+- EFT: load and save.
+- esf/1: load and save, as text and as a link.
 - ESI fitting: load and save.
 - ESI killmail: load only.
 - DNA: load only.
-- EVEShip.fit link: load only.
+- EVEShip.fit link of the versions before esf/1: load only.
+
+These leave the states as the format stores them (none, but for esf/1); `post_load` sets the ones an in-game import gives.
 
 How each package is built is explained under [Integration](#integration).
 
@@ -215,6 +228,18 @@ let with_beacon = calculate(&sde, &Fit { incoming: beacon(&sde, beacon_type_id),
 
 // What EVE would not let you fly, in `violations` of the calculation:
 let validated = calculate(&sde, &fit, &Options { validate: true, ..Default::default() });
+```
+
+A fit as a user pastes it is imported with `esf-format` (`cargo add esf-format`):
+
+```rust
+use esf_data::InfoNameSde;
+use esf_dogma_engine::Character;
+use esf_format::import_fit;
+
+let names = InfoNameSde::new(&sde, None)?;
+let imported = import_fit(&sde, &names, text, Character::default())?;
+let calculation = calculate(&sde, &imported.fit, &Options::default());
 ```
 
 ### Javascript (WebAssembly)
@@ -315,7 +340,7 @@ cargo insta review
 
 ## Fuzzing
 
-[fuzz](./fuzz) has a target per input format (`dna`, `eft`, `esf`, `esi`, `killmail`, `link`), `fit_json` for a `Fit` as JSON, and `fit` for the `Fit` struct itself.
+[fuzz](./fuzz) has a target per input format (`dna`, `eft`, `esf`, `esi`, `killmail`, `link`), `import` for all of them at once, `fit_json` for a `Fit` as JSON, and `fit` for the `Fit` struct itself.
 Each loads its input, calculates it, and writes it back out; a panic, or an input taking over 10 seconds, is a finding.
 So is a NaN or infinite value, except in `fit_json`: it takes any number, and a silly number gives NaN or infinity by right.
 Every run seeds the corpus with every fit of the regression tests.

@@ -4,10 +4,11 @@ use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
 use esf_data::{Error, InfoNameSde, Names, Sde};
-use esf_dogma_engine::{Calculation, Fit, Options, Projection};
+use esf_dogma_engine::{Calculation, Character, Fit, Options, Projection};
 use esf_format::esf;
 use esf_format::esi::EsiFitting;
 use esf_format::esi::EsiKillmail;
+use esf_format::import::ImportedFit;
 
 /// The SDE is handed over once and then read straight out of WASM memory, so
 /// no lookup crosses back into JavaScript.
@@ -79,6 +80,39 @@ pub fn load_names(bytes: Vec<u8>) -> Result<i32, JsError> {
         .map_err(|_| JsError::new("names are already loaded"))?;
 
     Ok(build_number)
+}
+
+/// Import a fit from text in any format, as a user pastes it, flown by
+/// `character`: EFT, DNA (with or without its `fitting:` prefix), esf/1 text
+/// (starting with `%esf/`), an esf/1 link (`esf1:` followed by binary esf/1 in
+/// base64url), an ESI fitting or an ESI killmail (both as JSON). Returns the
+/// fit and the format it was in.
+///
+/// A format that does not store module states, all but esf/1, gets the ones an
+/// in-game import gives; how many drones are launched depends on the skills of
+/// `character`. `character` may be left out; it then has no skills. To read
+/// one format only, use its `load_*` function.
+///
+/// @throws {Error} The SDE is not loaded.
+/// @throws {Error} The character does not match the `Character` type.
+/// @throws {Error} The text is in none of the formats, or is not a fit this can
+///   read in the format it is in; the message starts with that format.
+#[wasm_bindgen]
+pub fn import_fit(
+    text: &str,
+    character: Option<Ts<Character>>,
+) -> Result<Ts<ImportedFit>, JsError> {
+    let sde = sde()?;
+
+    let info = InfoNameSde::new(sde, NAMES.get())?;
+    let character: Character = match character {
+        Some(character) => character.to_rust()?,
+        None => Character::default(),
+    };
+
+    let imported = esf_format::import_fit(sde, &info, text, character)
+        .map_err(|error| JsError::new(&error.to_string()))?;
+    Ok(imported.into_ts()?)
 }
 
 /// Load a fit from EFT, the text format EVE copies a fit to the clipboard in.

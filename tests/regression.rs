@@ -18,6 +18,7 @@ mod eft;
 mod esf;
 mod esi;
 mod fits;
+mod import;
 mod killmail;
 mod link;
 mod lookup;

@@ -20,31 +20,27 @@ Load `sde.dat` once, then calculate as many fits as you like::
 
     dogma.load_sde_from_file(sde_path())
 
-An EFT-fit imports into a fit `calculate` reads::
+A fit a user pastes, in whatever format, imports into a fit `calculate`
+reads: EFT, DNA, esf/1, an esf/1 link, an ESI fitting or a killmail. It gets
+the states EVE gives an imported fit, which depend on the skills::
 
-    fit = dogma.load_eft("[Rifter, My Rifter]\n200mm AutoCannon I")
+    imported = dogma.import_fit(text, {"skills": {3300: 5}})
+    fit, format = imported["fit"], imported["format"]
 
-`save_eft` writes one back out, in English::
+`save_eft`, `save_esi_fitting`, `save_esf` and `save_esf_link` write a fit
+back out, in English::
 
     eft = dogma.save_eft(fit)
 
-An ESI fitting, as a character saves it in game, goes both ways too::
+To read one format only, or an ESI fitting or killmail already parsed from
+JSON, each format has its own function. These leave the states as the format
+has them (none, but for esf/1); once `character` holds the skills,
+`post_load` sets the ones EVE gives an imported fit::
 
-    fit = dogma.load_esi_fitting(fitting)
-    fitting = dogma.save_esi_fitting(fit)
-
-DNA, the fits EVE links to in chat, only loads::
-
-    fit = dogma.load_dna("587:2048;1::")
-
-None carries states; once `character` holds the skills, `post_load` sets
-the ones EVE gives an imported fit::
-
-    fit = dogma.post_load(fit)
-
-And a killmail, as ESI returns it, gives the fit of the ship that died::
-
-    fit = dogma.load_esi_killmail(killmail)
+    fit = dogma.post_load(dogma.load_eft("[Rifter, My Rifter]\n200mm AutoCannon I"))
+    fit = dogma.post_load(dogma.load_esi_fitting(fitting))
+    fit = dogma.post_load(dogma.load_dna("587:2048;1::"))
+    fit = dogma.post_load(dogma.load_esi_killmail(killmail))
 
 An EVEShip.fit link is `<version>:<payload>`, with the payload gzipped and in
 base64; unpack it, and hand over both::
@@ -70,6 +66,7 @@ import os
 from ._esf_dogma_engine import (
     beacon,
     calculate,
+    import_fit,
     load_dna,
     load_eft,
     load_esf,
@@ -90,6 +87,8 @@ from .types import (
     EsiFitting,
     EsiKillmail,
     Fit,
+    FitFormat,
+    ImportedFit,
     Options,
     Projection,
     Violation,
@@ -100,11 +99,14 @@ __all__ = [
     "EsiFitting",
     "EsiKillmail",
     "Fit",
+    "FitFormat",
+    "ImportedFit",
     "Options",
     "Projection",
     "Violation",
     "beacon",
     "calculate",
+    "import_fit",
     "load_dna",
     "load_eft",
     "load_esf",

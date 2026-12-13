@@ -158,6 +158,26 @@ public sealed record Fit
     public Projection Incoming { get; init; } = new();
 }
 
+/// <summary>The formats <see cref="DogmaEngine.ImportFit"/> recognises.</summary>
+public enum FitFormat
+{
+    /// <summary>EFT, the text format EVE copies a fit to the clipboard in.</summary>
+    Eft,
+    /// <summary>DNA, the fits EVE links to in chat, with or without its <c>fitting:</c> prefix.</summary>
+    Dna,
+    /// <summary>esf/1 text, starting with <c>%esf/</c>.</summary>
+    Esf,
+    /// <summary>An esf/1 link: <c>esf1:</c> followed by binary esf/1 in base64url.</summary>
+    EsfLink,
+    /// <summary>An ESI fitting, as JSON.</summary>
+    EsiFitting,
+    /// <summary>An ESI killmail, as JSON.</summary>
+    Killmail,
+}
+
+/// <summary>A fit <see cref="DogmaEngine.ImportFit"/> read, and the format it was in.</summary>
+public sealed record ImportedFit(Fit Fit, FitFormat Format);
+
 /// <summary>What <c>Calculate</c> reports on top of the values.</summary>
 public sealed record Options(bool Sources = false, bool Validate = false);
 

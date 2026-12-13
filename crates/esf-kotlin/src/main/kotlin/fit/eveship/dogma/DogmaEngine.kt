@@ -56,6 +56,19 @@ object DogmaEngine {
     fun loadNames(path: Path): Int = loadNames(Files.readAllBytes(path))
 
     /**
+     * Import a fit from text in any format [FitFormat] lists, as a user pastes it, flown by [character].
+     *
+     * A format that does not store module states, all but esf/1, gets the ones an in-game import gives; how many
+     * drones are launched depends on the skills of [character]. To read one format only, use its `load` function.
+     *
+     * @throws IllegalStateException if the SDE is not loaded.
+     * @throws IllegalArgumentException if the text is in none of the formats, or is not a fit this can read in the
+     *   format it is in; the message starts with that format.
+     */
+    fun importFit(text: String, character: Character = Character()): ImportedFit =
+        json.decodeFromString(Native.importFit(text, json.encodeToString(character)))
+
+    /**
      * Load a fit from EFT, the text format EVE copies a fit to the clipboard in.
      *
      * @throws IllegalStateException if the SDE is not loaded.

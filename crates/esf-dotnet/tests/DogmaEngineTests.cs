@@ -153,6 +153,45 @@ public class DogmaEngineTests
     }
 
     [Fact]
+    public void ImportsAnyFormat()
+    {
+        const string esf = "%esf/1\nRifter\n200mm AutoCannon I :EMP S\n";
+        var texts = new Dictionary<string, FitFormat>
+        {
+            ["[Rifter, My Rifter]\n200mm AutoCannon I, EMP S\n"] = FitFormat.Eft,
+            [$"fitting:{Rifter}:{Autocannon200mm};1::"] = FitFormat.Dna,
+            [esf] = FitFormat.Esf,
+            [$"esf1:{DogmaEngine.SaveEsfLink(DogmaEngine.LoadEsf(esf))}"] = FitFormat.EsfLink,
+            [$$"""{"name": "Gun", "ship_type_id": {{Rifter}}, "items": []}"""] = FitFormat.EsiFitting,
+            [$$$"""{"killmail_id": 1, "victim": {"ship_type_id": {{{Rifter}}}}}"""] = FitFormat.Killmail,
+        };
+
+        foreach (var (text, format) in texts)
+        {
+            var imported = DogmaEngine.ImportFit(text);
+            Assert.Equal(format, imported.Format);
+            Assert.Equal(Rifter, imported.Fit.Ship.TypeId);
+        }
+    }
+
+    [Fact]
+    public void ImportingSetsTheCharacterAndStates()
+    {
+        var imported = DogmaEngine.ImportFit("[Rifter, Cloak]\n\n\nPrototype Cloaking Device I\n", Skilled(3));
+
+        Assert.Equal(3, imported.Fit.Character.Skills[Gunnery]);
+        Assert.Equal(State.Online, imported.Fit.Items[0].State);
+    }
+
+    [Fact]
+    public void ImportingAnUnknownFormatThrows()
+    {
+        var error = Assert.Throws<ArgumentException>(() => DogmaEngine.ImportFit("not a fit"));
+
+        Assert.Contains("known format", error.Message);
+    }
+
+    [Fact]
     public void LoadsAnEft()
     {
         var fit = DogmaEngine.LoadEft("[Rifter, My Rifter]\n200mm AutoCannon I, EMP S\n");

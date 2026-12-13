@@ -28,51 +28,38 @@ The default export loads the WebAssembly and has to be awaited once before any o
 ```js
 import wasmInit, {
   load_sde,
-  load_eft,
-  save_eft,
-  load_esi_fitting,
-  save_esi_fitting,
-  load_dna,
-  post_load,
-  load_esi_killmail,
-  load_link,
+  import_fit,
   calculate,
   beacon,
+  save_eft,
+  save_esi_fitting,
+  save_esf,
+  save_esf_link,
 } from "@eveshipfit/dogma-engine";
 
 await wasmInit();
 
 const sde = await fetch("/sde.dat").then((response) => response.arrayBuffer());
 const buildNumber = load_sde(new Uint8Array(sde));
-const fit = {
-  ship: { type_id: 587 },
-  items: [{ type_id: 2873, slot: { type: "high", index: 0 }, state: "active", charge: { type_id: 185 } }],
-  character: { skills: { 3300: 5 } },
-};
+
+/* A fit as a user pastes it: EFT, DNA, esf/1 (as text or as an `esf1:` link), an ESI fitting or a killmail.
+ * It gets the module states an in-game import gives, which depend on the skills of the character. */
+const imported = import_fit(text, { skills: { 3300: 5 } });
+const fit = imported.fit; /* And imported.format tells which format it was. */
 
 const calculation = calculate(fit);
 /* Or if you want to know the source of the effects: */
 const withSources = calculate(fit, { sources: true });
 /* Or if you have a beacon in space (like wormhole effects): */
 const withBeacon = calculate({ ...fit, incoming: beacon(beaconTypeId) });
-/* Or if you have an EFT, the text format EVE copies a fit to the clipboard in: */
-const imported = calculate(load_eft("[Rifter, My Rifter]\n200mm AutoCannon I"));
-/* And to write a fit back out as EFT: */
-const eft = save_eft(fit);
-/* Or if you have a fitting a character saved in game, as ESI returns it (and the other way around): */
-const fromEsi = load_esi_fitting(fitting);
-const toEsi = save_esi_fitting(fit);
-/* Or if you have DNA, the fits EVE links to in chat, with or without its `fitting:` prefix: */
-const fromDna = load_dna(dna);
-/* EFT, ESI and DNA don't store module states; this sets the ones an in-game import gives (set the skills first): */
-const settled = post_load({ ...fromEsi, character: { skills } });
-/* Or if you have a killmail, as ESI returns it, for the fit of the ship that died: */
-const fromKillmail = load_esi_killmail(killmail);
-/* Or if you have an EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd: */
-const fromLink = load_link(version, payload);
-
 /* What EVE would not let you fly, in `violations` of the calculation: */
 const validated = calculate(fit, { validate: true });
+
+/* To write a fit back out, as EFT, an ESI fitting, esf/1 text or an esf/1 link: */
+const eft = save_eft(fit);
+const toEsi = save_esi_fitting(fit);
+const esf = save_esf(fit);
+const link = "esf1:" + save_esf_link(fit);
 ```
 
 `load_sde` may only be called once.
@@ -82,6 +69,47 @@ To also match the other languages EVE supports, hand `names.dat` (also in `@eves
 
 Fits and calculations are plain objects, described by the included TypeScript types.
 What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
+
+### Advanced
+
+`import_fit` works out the format itself. When you already know it, or have a fitting or killmail from ESI as an object, every format has a function of its own.
+These leave the states as the format stores them (none, but for esf/1); `post_load` sets the ones an in-game import gives.
+
+```js
+import {
+  load_eft,
+  load_esi_fitting,
+  load_dna,
+  load_esi_killmail,
+  load_esf,
+  load_esf_link,
+  load_link,
+  post_load,
+} from "@eveshipfit/dogma-engine";
+
+/* A fit built by hand: */
+const fit = {
+  ship: { type_id: 587 },
+  items: [{ type_id: 2873, slot: { type: "high", index: 0 }, state: "active", charge: { type_id: 185 } }],
+  character: { skills: { 3300: 5 } },
+};
+/* EFT, the text format EVE copies a fit to the clipboard in: */
+const fromEft = load_eft("[Rifter, My Rifter]\n200mm AutoCannon I");
+/* A fitting a character saved in game, as ESI returns it: */
+const fromEsi = load_esi_fitting(fitting);
+/* DNA, the fits EVE links to in chat, with or without its `fitting:` prefix: */
+const fromDna = load_dna(dna);
+/* A killmail, as ESI returns it, for the fit of the ship that died: */
+const fromKillmail = load_esi_killmail(killmail);
+/* esf/1, as text or as a link (without its `esf1:` prefix): */
+const fromEsf = load_esf("%esf/1\nRifter\n200mm AutoCannon I\n");
+const fromEsfLink = load_esf_link(link);
+/* An older EVEShip.fit link, `<version>:<payload>`, with the payload gunzipped and unbase64'd: */
+const fromLink = load_link(version, payload);
+
+/* Set the states an in-game import gives (set the skills first): */
+const settled = post_load({ ...fromEsi, character: { skills } });
+```
 
 ## More
 

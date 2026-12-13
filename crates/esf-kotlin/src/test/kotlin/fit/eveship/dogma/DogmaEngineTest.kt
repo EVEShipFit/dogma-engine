@@ -157,6 +157,41 @@ class DogmaEngineTest {
     }
 
     @Test
+    fun importsAnyFormat() {
+        val esf = "%esf/1\nRifter\n200mm AutoCannon I :EMP S\n"
+        val texts = mapOf(
+            "[Rifter, My Rifter]\n200mm AutoCannon I, EMP S\n" to FitFormat.EFT,
+            "fitting:$RIFTER:$AUTOCANNON_200MM;1::" to FitFormat.DNA,
+            esf to FitFormat.ESF,
+            "esf1:${DogmaEngine.saveEsfLink(DogmaEngine.loadEsf(esf))}" to FitFormat.ESF_LINK,
+            """{"name": "Gun", "ship_type_id": $RIFTER, "items": []}""" to FitFormat.ESI_FITTING,
+            """{"killmail_id": 1, "victim": {"ship_type_id": $RIFTER}}""" to FitFormat.KILLMAIL,
+        )
+
+        for ((text, format) in texts) {
+            val imported = DogmaEngine.importFit(text)
+            assertEquals(format, imported.format, text)
+            assertEquals(RIFTER, imported.fit.ship.typeId, text)
+        }
+    }
+
+    @Test
+    fun importingSetsTheCharacterAndStates() {
+        val character = Character(mapOf(GUNNERY to 3))
+        val imported = DogmaEngine.importFit("[Rifter, Cloak]\n\n\nPrototype Cloaking Device I\n", character)
+
+        assertEquals(character, imported.fit.character)
+        assertEquals(State.ONLINE, imported.fit.items[0].state)
+    }
+
+    @Test
+    fun importingAnUnknownFormatThrows() {
+        val error = assertFailsWith<IllegalArgumentException> { DogmaEngine.importFit("not a fit") }
+
+        assertContains(error.message.orEmpty(), "known format")
+    }
+
+    @Test
     fun loadsAnEft() {
         val fit = DogmaEngine.loadEft("[Rifter, My Rifter]\n200mm AutoCannon I, EMP S\n")
 
