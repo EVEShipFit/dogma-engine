@@ -1,4 +1,5 @@
 import os
+import pickle
 import subprocess
 import sys
 from pathlib import Path
@@ -187,7 +188,7 @@ import esf_dogma_engine as dogma
 for load, path in ((dogma.load_sde, {str(SDE)!r}), (dogma.load_names, {str(NAMES)!r})):
     try:
         load(b"")
-    except ValueError:
+    except dogma.DataError:
         pass
     else:
         raise AssertionError("loading nothing did not raise")
@@ -227,9 +228,33 @@ def test_importing_sets_the_character_and_states() -> None:
     assert imported["fit"]["items"][0]["state"] == "online"
 
 
-def test_importing_an_unknown_format_raises_value_error() -> None:
-    with pytest.raises(ValueError, match="known format"):
+def test_importing_an_unknown_format_raises() -> None:
+    with pytest.raises(dogma.MalformedFitError, match="known format"):
         dogma.import_fit("not a fit")
+
+
+def test_importing_an_unknown_type_tells_which_name() -> None:
+    with pytest.raises(dogma.UnknownTypeError) as error:
+        dogma.import_fit("[Rifter, My Rifter]\nNot A Module\n")
+
+    assert error.value.name == "Not A Module"
+    assert error.value.type_id is None
+    assert str(error.value) == "EFT: unknown type Not A Module"
+
+
+def test_bad_input_is_still_a_value_error() -> None:
+    with pytest.raises(ValueError):
+        dogma.load_eft("not a fit")
+
+
+def test_an_error_pickles_with_its_fields() -> None:
+    with pytest.raises(dogma.NoSlotError) as error:
+        dogma.load_eft("[Rifter, My Rifter]\nRifter\n")
+
+    copy = pickle.loads(pickle.dumps(error.value))
+    assert isinstance(copy, dogma.NoSlotError)
+    assert copy.name == "Rifter"
+    assert str(copy) == str(error.value)
 
 
 def test_loads_an_eft() -> None:
@@ -264,13 +289,15 @@ def test_saves_an_eft() -> None:
     assert dogma.save_eft(dogma.load_eft(eft)) == eft
 
 
-def test_saving_an_eft_of_an_unknown_type_raises_value_error() -> None:
-    with pytest.raises(ValueError):
+def test_saving_an_eft_of_an_unknown_type_raises() -> None:
+    with pytest.raises(dogma.UnknownTypeError) as error:
         dogma.save_eft({"ship": {"type_id": -1}, "items": []})
 
+    assert error.value.type_id == -1
 
-def test_a_bad_eft_raises_value_error() -> None:
-    with pytest.raises(ValueError):
+
+def test_a_bad_eft_raises() -> None:
+    with pytest.raises(dogma.MalformedFitError):
         dogma.load_eft("not a fit")
 
 
@@ -321,9 +348,16 @@ def test_dna_gives_its_fit() -> None:
     assert fit["items"][2]["slot"] == {"type": "cargo"}
 
 
-def test_dna_without_a_ship_raises_value_error() -> None:
-    with pytest.raises(ValueError):
+def test_dna_without_a_ship_raises() -> None:
+    with pytest.raises(dogma.MalformedFitError):
         dogma.load_dna(f"{EMP_S};1::")
+
+
+def test_dna_of_a_module_raises() -> None:
+    with pytest.raises(dogma.NotAHullError) as error:
+        dogma.load_dna(f"{AUTOCANNON}::")
+
+    assert error.value.type_id == AUTOCANNON
 
 
 def test_a_link_gives_its_fit() -> None:
@@ -333,9 +367,16 @@ def test_a_link_gives_its_fit() -> None:
     assert fit["items"][0]["charge"] == {"type_id": EMP_S}
 
 
-def test_a_link_of_an_unknown_version_raises_value_error() -> None:
-    with pytest.raises(ValueError):
+def test_a_link_of_an_unknown_version_raises() -> None:
+    with pytest.raises(dogma.UnknownLinkVersionError) as error:
         dogma.load_link("v9", "")
+
+    assert error.value.version == "v9"
+
+
+def test_a_killmail_link_raises() -> None:
+    with pytest.raises(dogma.KillmailLinkError):
+        dogma.load_link("killmail", "")
 
 
 def test_an_esf_round_trips() -> None:
@@ -353,6 +394,13 @@ def test_an_esf_link_round_trips() -> None:
     assert dogma.save_esf(dogma.load_esf_link(link)) == dogma.save_esf(fit)
 
 
-def test_a_bad_esf_raises_value_error() -> None:
-    with pytest.raises(ValueError, match="line 2"):
+def test_a_bad_esf_raises() -> None:
+    with pytest.raises(dogma.UnknownTypeError, match="line 2"):
         dogma.load_esf("%esf/1\nNot A Ship\n")
+
+
+def test_a_malformed_esf_tells_the_line() -> None:
+    with pytest.raises(dogma.MalformedFitError) as error:
+        dogma.load_esf('%esf/1\nRifter\n"\n')
+
+    assert error.value.line == 3

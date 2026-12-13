@@ -36,6 +36,9 @@ internal object Native {
         return "$osName-$archName"
     }
 
+    /** Called by the native library to make the exception it throws for bad input. */
+    @JvmStatic fun failure(json: String): Throwable = dogmaException(json)
+
     @JvmStatic external fun loadSde(bytes: ByteArray): Int
     @JvmStatic external fun loadNames(bytes: ByteArray): Int
     @JvmStatic external fun importFit(text: String, character: String): String

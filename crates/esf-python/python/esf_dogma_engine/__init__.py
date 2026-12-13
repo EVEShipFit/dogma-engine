@@ -53,6 +53,16 @@ link: its binary form in base64url::
     fit = dogma.load_esf("%esf/1\nRifter\n200mm AutoCannon I\n")
     link = dogma.save_esf_link(fit)
 
+Bad input, like a fit that does not read or names a type the SDE does not
+know, raises a `DogmaError`; its subclasses tell what is wrong::
+
+    try:
+        fit = dogma.import_fit(text)
+    except dogma.UnknownTypeError as error:
+        print(f"unknown item: {error.name}")
+    except dogma.DogmaError as error:
+        print(f"not a fit: {error}")
+
 An import matches English names. To also match the other seven languages EVE
 supports, load `names.dat` as well::
 
@@ -82,6 +92,22 @@ from ._esf_dogma_engine import (
     save_esf_link,
     save_esi_fitting,
 )
+from .errors import (
+    BuildMismatchError,
+    DataError,
+    DogmaError,
+    FitRuleError,
+    KillmailLinkError,
+    MalformedFitError,
+    MutationError,
+    NoSlotError,
+    NotAHullError,
+    NotMutableError,
+    SdeTooOldError,
+    TooManySlotsError,
+    UnknownLinkVersionError,
+    UnknownTypeError,
+)
 from .types import (
     Calculation,
     EsiFitting,
@@ -95,14 +121,28 @@ from .types import (
 )
 
 __all__ = [
+    "BuildMismatchError",
     "Calculation",
+    "DataError",
+    "DogmaError",
     "EsiFitting",
     "EsiKillmail",
     "Fit",
     "FitFormat",
+    "FitRuleError",
     "ImportedFit",
+    "KillmailLinkError",
+    "MalformedFitError",
+    "MutationError",
+    "NoSlotError",
+    "NotAHullError",
+    "NotMutableError",
     "Options",
     "Projection",
+    "SdeTooOldError",
+    "TooManySlotsError",
+    "UnknownLinkVersionError",
+    "UnknownTypeError",
     "Violation",
     "beacon",
     "calculate",

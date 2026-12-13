@@ -25,7 +25,8 @@ object DogmaEngine {
      * Load `sde.dat`; returns its build number. Only once per process.
      *
      * @throws IllegalStateException if the SDE is already loaded.
-     * @throws IllegalArgumentException if the bytes are not an SDE, or one older than this engine reads.
+     * @throws DogmaException.Data if the bytes are not an SDE.
+     * @throws DogmaException.SdeTooOld if the SDE is older than this engine reads.
      */
     fun loadSde(bytes: ByteArray): Int = Native.loadSde(bytes)
 
@@ -33,7 +34,8 @@ object DogmaEngine {
      * Load `sde.dat` from disk; returns its build number. Only once per process.
      *
      * @throws IllegalStateException if the SDE is already loaded.
-     * @throws IllegalArgumentException if the bytes are not an SDE, or one older than this engine reads.
+     * @throws DogmaException.Data if the bytes are not an SDE.
+     * @throws DogmaException.SdeTooOld if the SDE is older than this engine reads.
      * @throws IOException if the file cannot be read.
      */
     fun loadSde(path: Path): Int = loadSde(Files.readAllBytes(path))
@@ -42,7 +44,8 @@ object DogmaEngine {
      * Load `names.dat`, so imports also match names in other languages than English. Only once per process.
      *
      * @throws IllegalStateException if the SDE is not loaded, or the names already are.
-     * @throws IllegalArgumentException if the bytes are not a names file, or are of another build than the SDE.
+     * @throws DogmaException.Data if the bytes are not a names file.
+     * @throws DogmaException.BuildMismatch if the names are of another build than the SDE.
      */
     fun loadNames(bytes: ByteArray): Int = Native.loadNames(bytes)
 
@@ -50,7 +53,8 @@ object DogmaEngine {
      * Load `names.dat` from disk; returns its build number. Only once per process.
      *
      * @throws IllegalStateException if the SDE is not loaded, or the names already are.
-     * @throws IllegalArgumentException if the bytes are not a names file, or are of another build than the SDE.
+     * @throws DogmaException.Data if the bytes are not a names file.
+     * @throws DogmaException.BuildMismatch if the names are of another build than the SDE.
      * @throws IOException if the file cannot be read.
      */
     fun loadNames(path: Path): Int = loadNames(Files.readAllBytes(path))
@@ -65,8 +69,8 @@ object DogmaEngine {
      * states.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the text is in none of the formats, or is not a fit this can read in the
-     *   format it is in; the message starts with that format.
+     * @throws DogmaException if the text is in none of the formats ([DogmaException.MalformedFit]), or is not a fit
+     *   this can read in the format it is in; the message starts with that format.
      */
     fun importFit(text: String, character: Character = Character()): ImportedFit =
         json.decodeFromString(Native.importFit(text, json.encodeToString(character)))
@@ -75,9 +79,10 @@ object DogmaEngine {
      * Load a fit from EFT, the text format EVE copies a fit to the clipboard in.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the text is not an EFT this can read: it is empty, its first line is not
-     *   `[<ship>, <name>]`, a name matches no type, a module fits no slot, or a mutation is malformed or does not apply
-     *   to its item.
+     * @throws DogmaException if the text is not an EFT this can read: it is empty or its first line is not
+     *   `[<ship>, <name>]` ([DogmaException.MalformedFit]), a name matches no type ([DogmaException.UnknownType]), a
+     *   module fits no slot ([DogmaException.NoSlot]), or a mutation is malformed ([DogmaException.Mutation]) or does not
+     *   apply to its item ([DogmaException.NotMutable]).
      */
     fun loadEft(eft: String): Fit = json.decodeFromString(Native.loadEft(eft))
 
@@ -85,8 +90,9 @@ object DogmaEngine {
      * Write a fit as EFT, in English.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the fit names a type the SDE does not know, or a number in it is outside what
-     *   the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).
+     * @throws DogmaException.UnknownType if the fit names a type the SDE does not know.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
      */
     fun saveEft(fit: Fit): String = Native.saveEft(json.encodeToString(fit))
 
@@ -132,8 +138,9 @@ object DogmaEngine {
      * Load a fit from DNA, the fits EVE links to in chat.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the DNA has no ship, its ship is not a ship, structure, container or
-     *   deployable, a type or quantity is not a number, or a type is unknown.
+     * @throws DogmaException if the DNA has no ship or a type or quantity is not a number
+     *   ([DogmaException.MalformedFit]), its ship is not a ship, structure, container or deployable
+     *   ([DogmaException.NotAHull]), or a type is unknown ([DogmaException.UnknownType]).
      */
     fun loadDna(dna: String): Fit = json.decodeFromString(Native.loadDna(dna))
 
@@ -141,8 +148,8 @@ object DogmaEngine {
      * Load a fit from an EVEShip.fit link, given its version and its payload once unbase64'd and gunzipped.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the version is not one ever written, or is `killmail` (which holds no fit),
-     *   or the payload is not a fit of that version.
+     * @throws DogmaException if the version is not one ever written ([DogmaException.UnknownLinkVersion]), or is
+     *   `killmail` ([DogmaException.KillmailLink]), or the payload is not a fit of that version.
      */
     fun loadLink(version: String, payload: String): Fit =
         json.decodeFromString(Native.loadLink(version, payload))
@@ -151,8 +158,11 @@ object DogmaEngine {
      * Load a fit from an esf/1 document, as text.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the document is not valid esf/1, no fit in it stands on its own, or that fit
-     *   is not of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to its item.
+     * @throws DogmaException if the document is not valid esf/1 ([DogmaException.MalformedFit], or
+     *   [DogmaException.UnknownType] for a type the SDE does not know), no fit in it stands on its own
+     *   ([DogmaException.FitRule]), or that fit is not of a ship, structure, container or deployable
+     *   ([DogmaException.NotAHull]), or has a mutaplasmid that does not apply to its item
+     *   ([DogmaException.NotMutable]).
      */
     fun loadEsf(text: String): Fit = json.decodeFromString(Native.loadEsf(text))
 
@@ -160,9 +170,11 @@ object DogmaEngine {
      * Load a fit from an esf/1 link: the binary form, in base64url.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the link is not base64url or not valid esf/1, no fit in it stands on its own,
-     *   or that fit is not of a ship, structure, container or deployable, or has a mutaplasmid that does not apply to
-     *   its item.
+     * @throws DogmaException if the link is not base64url or not valid esf/1 ([DogmaException.MalformedFit], or
+     *   [DogmaException.UnknownType] for a type the SDE does not know), no fit in it stands on its own
+     *   ([DogmaException.FitRule]), or that fit is not of a ship, structure, container or deployable
+     *   ([DogmaException.NotAHull]), or has a mutaplasmid that does not apply to its item
+     *   ([DogmaException.NotMutable]).
      */
     fun loadEsfLink(link: String): Fit = json.decodeFromString(Native.loadEsfLink(link))
 
@@ -170,8 +182,9 @@ object DogmaEngine {
      * Write a fit as an esf/1 document, as text.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the fit names a type the SDE does not know, or a number in it is outside what
-     *   the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).
+     * @throws DogmaException.UnknownType if the fit names a type the SDE does not know.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
      */
     fun saveEsf(fit: Fit): String = Native.saveEsf(json.encodeToString(fit))
 
@@ -179,8 +192,9 @@ object DogmaEngine {
      * Write a fit as an esf/1 link: the binary form, in base64url.
      *
      * @throws IllegalStateException if the SDE is not loaded.
-     * @throws IllegalArgumentException if the fit names a type the SDE does not know, or a number in it is outside what
-     *   the engine takes, like a negative quantity or a slot index above 255 (65535 for a booster).
+     * @throws DogmaException.UnknownType if the fit names a type the SDE does not know.
+     * @throws IllegalArgumentException if a number in the fit is outside what the engine takes, like a negative
+     *   quantity or a slot index above 255 (65535 for a booster).
      */
     fun saveEsfLink(fit: Fit): String = Native.saveEsfLink(json.encodeToString(fit))
 

@@ -48,6 +48,7 @@ internal static unsafe partial class Native
         {
             0 => text,
             1 => throw new ArgumentException(text),
+            4 => throw DogmaException.FromNative(text!),
             _ => throw new InvalidOperationException(text),
         };
     }

@@ -3,13 +3,14 @@ use std::fmt;
 use std::sync::OnceLock;
 
 use jni::errors::ErrorPolicy;
-use jni::objects::{JByteArray, JClass, JString};
+use jni::objects::{JByteArray, JClass, JString, JThrowable, JValue};
 use jni::strings::JNIString;
 use jni::sys::jint;
-use jni::{Env, EnvUnowned, jni_mangle, jni_str};
+use jni::{Env, EnvUnowned, jni_mangle, jni_sig, jni_str};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use esf_binding::Failure;
 use esf_data::{InfoNameSde, Names, Sde};
 use esf_dogma_engine::{Character, Fit, Options};
 use esf_format::esf;
@@ -21,7 +22,9 @@ static NAMES: OnceLock<Names> = OnceLock::new();
 
 #[derive(Debug)]
 enum Error {
-    /// Thrown as `IllegalArgumentException`.
+    /// Bad input; thrown as a `DogmaException`.
+    Failure(Failure),
+    /// A call made the wrong way; thrown as `IllegalArgumentException`.
     Argument(String),
     /// Thrown as `IllegalStateException`.
     State(String),
@@ -31,6 +34,7 @@ enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            Error::Failure(failure) => formatter.write_str(&failure.message),
             Error::Argument(message) | Error::State(message) => formatter.write_str(message),
             Error::Jni(error) => error.fmt(formatter),
         }
@@ -43,6 +47,29 @@ impl From<jni::errors::Error> for Error {
     fn from(error: jni::errors::Error) -> Self {
         Error::Jni(error)
     }
+}
+
+impl From<Failure> for Error {
+    fn from(failure: Failure) -> Self {
+        Error::Failure(failure)
+    }
+}
+
+/// Throw a failure as the `DogmaException` that `Native.failure` makes of it.
+fn throw_failure(env: &mut Env, failure: &Failure) -> Result<(), Box<dyn std::error::Error>> {
+    let json = env.new_string(serde_json::to_string(failure)?)?;
+    let exception = env
+        .call_static_method(
+            jni_str!("fit/eveship/dogma/Native"),
+            jni_str!("failure"),
+            jni_sig!("(Ljava/lang/String;)Ljava/lang/Throwable;"),
+            &[JValue::Object(&json)],
+        )?
+        .l()?;
+    let exception = env.cast_local::<JThrowable>(exception)?;
+    /* Throwing reports itself as an error; whether it worked shows as a pending exception. */
+    let _ = env.throw(exception);
+    Ok(())
 }
 
 fn argument(error: impl ToString) -> Error {
@@ -62,7 +89,15 @@ impl<T: Default> ErrorPolicy<T, Error> for Throw {
         if env.exception_check() {
             return Ok(T::default());
         }
+        if let Error::Failure(failure) = &error {
+            if throw_failure(env, failure).is_ok() && env.exception_check() {
+                return Ok(T::default());
+            }
+            /* Making the exception failed; throw what is wrong all the same. */
+            env.exception_clear();
+        }
         let class = match error {
+            Error::Failure(_) => jni_str!("java/lang/IllegalArgumentException"),
             Error::Argument(_) => jni_str!("java/lang/IllegalArgumentException"),
             Error::State(_) => jni_str!("java/lang/IllegalStateException"),
             Error::Jni(_) => jni_str!("java/lang/RuntimeException"),
@@ -132,7 +167,7 @@ pub fn load_sde<'local>(
             return Err(Error::State("SDE is already loaded".to_string()));
         }
 
-        let sde = Sde::new(env.convert_byte_array(&bytes)?).map_err(argument)?;
+        let sde = Sde::new(env.convert_byte_array(&bytes)?).map_err(Failure::from)?;
         let build_number = sde.build_number();
         SDE.set(sde)
             .map_err(|_| Error::State("SDE is already loaded".to_string()))?;
@@ -153,13 +188,14 @@ pub fn load_names<'local>(
             return Err(Error::State("names are already loaded".to_string()));
         }
 
-        let names = Names::new(env.convert_byte_array(&bytes)?).map_err(argument)?;
+        let names = Names::new(env.convert_byte_array(&bytes)?).map_err(Failure::from)?;
         let build_number = names.build_number();
         if sde.build_number() != build_number {
-            return Err(argument(esf_data::Error::BuildMismatch {
+            return Err(Failure::from(esf_data::Error::BuildMismatch {
                 sde: sde.build_number(),
                 names: build_number,
-            }));
+            })
+            .into());
         }
         NAMES
             .set(names)
@@ -183,8 +219,9 @@ pub fn import_fit<'local>(
     string(unowned_env, |env| {
         let text = text.try_to_string(env)?;
         let character: Character = from_json(env, &character)?;
-        let imported = esf_format::import_fit(sde()?, &info_name_sde()?, &text, character)
-            .map_err(argument)?;
+        let sde = sde()?;
+        let imported = esf_format::import_fit(sde, &info_name_sde()?, &text, character)
+            .map_err(|error| Failure::import(sde, error))?;
         to_json(&imported)
     })
 }
@@ -197,7 +234,7 @@ pub fn load_eft<'local>(
 ) -> JString<'local> {
     string(unowned_env, |env| {
         let eft = eft.try_to_string(env)?;
-        let fit = esf_format::eft::load_eft(&info_name_sde()?, &eft).map_err(argument)?;
+        let fit = esf_format::eft::load_eft(&info_name_sde()?, &eft).map_err(Failure::from)?;
         to_json(&fit)
     })
 }
@@ -210,7 +247,7 @@ pub fn save_eft<'local>(
 ) -> JString<'local> {
     string(unowned_env, |env| {
         let fit: Fit = from_json(env, &fit)?;
-        esf_format::eft::save_eft(sde()?, &fit).map_err(argument)
+        Ok(esf_format::eft::save_eft(sde()?, &fit).map_err(Failure::from)?)
     })
 }
 
@@ -271,7 +308,7 @@ pub fn load_dna<'local>(
 ) -> JString<'local> {
     string(unowned_env, |env| {
         let dna = dna.try_to_string(env)?;
-        let fit = esf_format::dna::load_dna(sde()?, &dna).map_err(argument)?;
+        let fit = esf_format::dna::load_dna(sde()?, &dna).map_err(Failure::from)?;
         to_json(&fit)
     })
 }
@@ -286,8 +323,8 @@ pub fn load_link<'local>(
     string(unowned_env, |env| {
         let version = version.try_to_string(env)?;
         let payload = payload.try_to_string(env)?;
-        let fit =
-            esf_format::link::load_link(&info_name_sde()?, &version, &payload).map_err(argument)?;
+        let fit = esf_format::link::load_link(&info_name_sde()?, &version, &payload)
+            .map_err(Failure::from)?;
         to_json(&fit)
     })
 }
@@ -295,14 +332,14 @@ pub fn load_link<'local>(
 fn load_esf_fit(data: &[u8]) -> Result<Fit, Error> {
     let sde = sde()?;
 
-    let fits = esf::load_esf(sde, data).map_err(argument)?;
-    let fit = esf::main_fit(&fits).ok_or_else(|| argument("no fit stands on its own"))?;
-    esf::to_fit(sde, fit).map_err(argument)
+    let fits = esf::load_esf(sde, data).map_err(|error| Failure::esf(sde, error))?;
+    let fit = esf::main_fit(&fits).ok_or_else(Failure::no_fit)?;
+    Ok(esf::to_fit(sde, fit).map_err(|error| Failure::esf(sde, error))?)
 }
 
 fn to_esf_fit(sde: &Sde, env: &Env, fit: &JString) -> Result<esf::EsfFit, Error> {
     let fit: Fit = from_json(env, fit)?;
-    esf::from_fit(sde, &fit).map_err(argument)
+    Ok(esf::from_fit(sde, &fit).map_err(|error| Failure::esf(sde, error))?)
 }
 
 #[jni_mangle("fit.eveship.dogma.Native")]
@@ -324,10 +361,10 @@ pub fn load_esf_link<'local>(
     link: JString<'local>,
 ) -> JString<'local> {
     string(unowned_env, |env| {
+        let sde = sde()?;
         let link = link.try_to_string(env)?;
-        to_json(&load_esf_fit(
-            &esf::decode_base64url(&link).map_err(argument)?,
-        )?)
+        let data = esf::decode_base64url(&link).map_err(|error| Failure::esf(sde, error))?;
+        to_json(&load_esf_fit(&data)?)
     })
 }
 
@@ -340,7 +377,7 @@ pub fn save_esf<'local>(
     string(unowned_env, |env| {
         let sde = sde()?;
         let esf_fit = to_esf_fit(sde, env, &fit)?;
-        esf::save_esf(sde, &[esf_fit]).map_err(argument)
+        Ok(esf::save_esf(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?)
     })
 }
 
@@ -353,7 +390,8 @@ pub fn save_esf_link<'local>(
     string(unowned_env, |env| {
         let sde = sde()?;
         let esf_fit = to_esf_fit(sde, env, &fit)?;
-        let binary = esf::save_esf_binary(sde, &[esf_fit]).map_err(argument)?;
+        let binary =
+            esf::save_esf_binary(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?;
         Ok(esf::encode_base64url(&binary))
     })
 }

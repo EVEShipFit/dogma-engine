@@ -186,9 +186,37 @@ public class DogmaEngineTests
     [Fact]
     public void ImportingAnUnknownFormatThrows()
     {
-        var error = Assert.Throws<ArgumentException>(() => DogmaEngine.ImportFit("not a fit"));
+        var error = Assert.Throws<MalformedFitException>(() => DogmaEngine.ImportFit("not a fit"));
 
         Assert.Contains("known format", error.Message);
+    }
+
+    [Fact]
+    public void ImportingAnUnknownTypeTellsWhichName()
+    {
+        var error = Assert.Throws<UnknownTypeException>(() => DogmaEngine.ImportFit("[Rifter, My Rifter]\nNot A Module\n"));
+
+        Assert.Equal("Not A Module", error.Name);
+        Assert.Null(error.TypeId);
+        Assert.Equal("EFT: unknown type Not A Module", error.Message);
+    }
+
+    [Fact]
+    public void BadInputIsStillAnArgumentException()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => DogmaEngine.LoadEft("not a fit"));
+    }
+
+    [Fact]
+    public void AModuleWithoutASlotThrows()
+    {
+        Assert.Throws<InvalidFitException>(() => DogmaEngine.LoadEft("[Rifter, My Rifter]\nRifter\n"));
+    }
+
+    [Fact]
+    public void AKillmailLinkThrows()
+    {
+        Assert.Throws<MalformedFitException>(() => DogmaEngine.LoadLink("killmail", ""));
     }
 
     [Fact]
@@ -221,7 +249,7 @@ public class DogmaEngineTests
     [Fact]
     public void ABadEftThrows()
     {
-        Assert.Throws<ArgumentException>(() => DogmaEngine.LoadEft("not a fit"));
+        Assert.Throws<MalformedFitException>(() => DogmaEngine.LoadEft("not a fit"));
     }
 
     [Fact]
@@ -314,8 +342,16 @@ public class DogmaEngineTests
     [Fact]
     public void ABadEsfThrows()
     {
-        var error = Assert.Throws<ArgumentException>(() => DogmaEngine.LoadEsf("%esf/1\nNot A Ship\n"));
+        var error = Assert.Throws<UnknownTypeException>(() => DogmaEngine.LoadEsf("%esf/1\nNot A Ship\n"));
 
         Assert.Contains("line 2", error.Message);
+    }
+
+    [Fact]
+    public void AMalformedEsfTellsTheLine()
+    {
+        var error = Assert.Throws<MalformedFitException>(() => DogmaEngine.LoadEsf("%esf/1\nRifter\n\"\n"));
+
+        Assert.Equal(3, error.Line);
     }
 }

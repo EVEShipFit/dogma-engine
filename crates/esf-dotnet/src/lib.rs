@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use esf_binding::Failure;
 use esf_data::{InfoNameSde, Names, Sde};
 use esf_dogma_engine::{Character, Fit, Options};
 use esf_format::esf;
@@ -14,7 +15,9 @@ static SDE: OnceLock<Sde> = OnceLock::new();
 static NAMES: OnceLock<Names> = OnceLock::new();
 
 enum Error {
-    /// Thrown as `ArgumentException`.
+    /// Bad input; thrown as a `DogmaException`, given as JSON.
+    Failure(Failure),
+    /// A call made the wrong way; thrown as `ArgumentException`.
     Argument(String),
     /// Thrown as `InvalidOperationException`.
     State(String),
@@ -22,6 +25,12 @@ enum Error {
 
 fn argument(error: impl ToString) -> Error {
     Error::Argument(error.to_string())
+}
+
+impl From<Failure> for Error {
+    fn from(failure: Failure) -> Self {
+        Error::Failure(failure)
+    }
 }
 
 fn state(error: impl ToString) -> Error {
@@ -34,6 +43,7 @@ enum Status {
     Argument = 1,
     State = 2,
     Panic = 3,
+    Failure = 4,
 }
 
 /// What every call returns; `text` is the result or the error, and is freed with `esf_free`.
@@ -74,6 +84,10 @@ impl EsfResult {
 fn guard(body: impl FnOnce() -> Result<EsfResult, Error>) -> EsfResult {
     match panic::catch_unwind(AssertUnwindSafe(body)) {
         Ok(Ok(result)) => result,
+        Ok(Err(Error::Failure(failure))) => match serde_json::to_string(&failure) {
+            Ok(json) => EsfResult::new(Status::Failure, 0, Some(json)),
+            Err(_) => EsfResult::new(Status::Argument, 0, Some(failure.message)),
+        },
         Ok(Err(Error::Argument(message))) => EsfResult::new(Status::Argument, 0, Some(message)),
         Ok(Err(Error::State(message))) => EsfResult::new(Status::State, 0, Some(message)),
         Err(payload) => {
@@ -149,7 +163,7 @@ pub unsafe extern "C" fn esf_load_sde(data: *const u8, length: usize) -> EsfResu
             return Err(state("SDE is already loaded"));
         }
 
-        let sde = Sde::new(data.to_vec()).map_err(argument)?;
+        let sde = Sde::new(data.to_vec()).map_err(Failure::from)?;
         let build_number = sde.build_number();
         SDE.set(sde).map_err(|_| state("SDE is already loaded"))?;
 
@@ -171,13 +185,14 @@ pub unsafe extern "C" fn esf_load_names(data: *const u8, length: usize) -> EsfRe
             return Err(state("names are already loaded"));
         }
 
-        let names = Names::new(data.to_vec()).map_err(argument)?;
+        let names = Names::new(data.to_vec()).map_err(Failure::from)?;
         let build_number = names.build_number();
         if sde.build_number() != build_number {
-            return Err(argument(esf_data::Error::BuildMismatch {
+            return Err(Failure::from(esf_data::Error::BuildMismatch {
                 sde: sde.build_number(),
                 names: build_number,
-            }));
+            })
+            .into());
         }
         NAMES
             .set(names)
@@ -205,13 +220,13 @@ macro_rules! text_function {
 }
 
 text_function!(esf_load_eft, |eft| {
-    to_json(&esf_format::eft::load_eft(&info_name_sde()?, eft).map_err(argument)?)
+    to_json(&esf_format::eft::load_eft(&info_name_sde()?, eft).map_err(Failure::from)?)
 });
 
 text_function!(esf_save_eft, |fit| {
     let fit: Fit = from_json(fit)?;
     Ok(EsfResult::text(
-        esf_format::eft::save_eft(sde()?, &fit).map_err(argument)?,
+        esf_format::eft::save_eft(sde()?, &fit).map_err(Failure::from)?,
     ))
 });
 
@@ -237,20 +252,20 @@ text_function!(esf_load_esi_killmail, |killmail| {
 });
 
 text_function!(esf_load_dna, |dna| {
-    to_json(&esf_format::dna::load_dna(sde()?, dna).map_err(argument)?)
+    to_json(&esf_format::dna::load_dna(sde()?, dna).map_err(Failure::from)?)
 });
 
 fn load_esf_fit(data: &[u8]) -> Result<Fit, Error> {
     let sde = sde()?;
 
-    let fits = esf::load_esf(sde, data).map_err(argument)?;
-    let fit = esf::main_fit(&fits).ok_or_else(|| argument("no fit stands on its own"))?;
-    esf::to_fit(sde, fit).map_err(argument)
+    let fits = esf::load_esf(sde, data).map_err(|error| Failure::esf(sde, error))?;
+    let fit = esf::main_fit(&fits).ok_or_else(Failure::no_fit)?;
+    Ok(esf::to_fit(sde, fit).map_err(|error| Failure::esf(sde, error))?)
 }
 
 fn to_esf_fit(sde: &Sde, fit: &str) -> Result<esf::EsfFit, Error> {
     let fit: Fit = from_json(fit)?;
-    esf::from_fit(sde, &fit).map_err(argument)
+    Ok(esf::from_fit(sde, &fit).map_err(|error| Failure::esf(sde, error))?)
 }
 
 text_function!(esf_load_esf, |esf_text| {
@@ -258,23 +273,23 @@ text_function!(esf_load_esf, |esf_text| {
 });
 
 text_function!(esf_load_esf_link, |link| {
-    to_json(&load_esf_fit(
-        &esf::decode_base64url(link).map_err(argument)?,
-    )?)
+    let sde = sde()?;
+    let data = esf::decode_base64url(link).map_err(|error| Failure::esf(sde, error))?;
+    to_json(&load_esf_fit(&data)?)
 });
 
 text_function!(esf_save_esf, |fit| {
     let sde = sde()?;
     let esf_fit = to_esf_fit(sde, fit)?;
     Ok(EsfResult::text(
-        esf::save_esf(sde, &[esf_fit]).map_err(argument)?,
+        esf::save_esf(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?,
     ))
 });
 
 text_function!(esf_save_esf_link, |fit| {
     let sde = sde()?;
     let esf_fit = to_esf_fit(sde, fit)?;
-    let binary = esf::save_esf_binary(sde, &[esf_fit]).map_err(argument)?;
+    let binary = esf::save_esf_binary(sde, &[esf_fit]).map_err(|error| Failure::esf(sde, error))?;
     Ok(EsfResult::text(esf::encode_base64url(&binary)))
 });
 
@@ -294,9 +309,10 @@ pub unsafe extern "C" fn esf_import_fit(
     let character = unsafe { self::text(character, character_length) };
     guard(|| {
         let character: Character = from_json(character?)?;
+        let sde = sde()?;
         to_json(
-            &esf_format::import_fit(sde()?, &info_name_sde()?, input?, character)
-                .map_err(argument)?,
+            &esf_format::import_fit(sde, &info_name_sde()?, input?, character)
+                .map_err(|error| Failure::import(sde, error))?,
         )
     })
 }
@@ -318,7 +334,7 @@ pub unsafe extern "C" fn esf_load_link(
     guard(|| {
         to_json(
             &esf_format::link::load_link(&info_name_sde()?, version?, payload?)
-                .map_err(argument)?,
+                .map_err(Failure::from)?,
         )
     })
 }

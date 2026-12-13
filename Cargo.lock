@@ -346,6 +346,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db84efcb7c7f28eff66942cfbeda196e1480373e0b9f211b2f23435194939603"
 
 [[package]]
+name = "esf-binding"
+version = "0.0.0-git"
+dependencies = [
+ "esf",
+ "esf-data",
+ "esf-format",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "esf-cli"
 version = "0.0.0-git"
 dependencies = [
@@ -382,6 +393,7 @@ dependencies = [
 name = "esf-dotnet"
 version = "0.0.0"
 dependencies = [
+ "esf-binding",
  "esf-data",
  "esf-dogma-engine",
  "esf-format",
@@ -408,6 +420,7 @@ dependencies = [
 name = "esf-kotlin"
 version = "0.0.0"
 dependencies = [
+ "esf-binding",
  "esf-data",
  "esf-dogma-engine",
  "esf-format",
@@ -441,6 +454,7 @@ dependencies = [
 name = "esf-python"
 version = "0.0.0"
 dependencies = [
+ "esf-binding",
  "esf-data",
  "esf-dogma-engine",
  "esf-format",
@@ -465,9 +479,13 @@ name = "esf-wasm"
 version = "0.0.0-git"
 dependencies = [
  "console_error_panic_hook",
+ "esf-binding",
  "esf-data",
  "esf-dogma-engine",
  "esf-format",
+ "js-sys",
+ "serde",
+ "serde-wasm-bindgen",
  "tsify",
  "wasm-bindgen",
 ]

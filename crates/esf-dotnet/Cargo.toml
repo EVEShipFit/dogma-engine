@@ -16,6 +16,7 @@ name = "esf_dogma_engine_dotnet"
 crate-type = ["cdylib"]
 
 [dependencies]
+esf-binding = { path = "../esf-binding" }
 esf-data.workspace = true
 esf-dogma-engine.workspace = true
 esf-format.workspace = true

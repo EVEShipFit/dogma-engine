@@ -186,9 +186,19 @@ class DogmaEngineTest {
 
     @Test
     fun importingAnUnknownFormatThrows() {
-        val error = assertFailsWith<IllegalArgumentException> { DogmaEngine.importFit("not a fit") }
+        val error = assertFailsWith<DogmaException.MalformedFit> { DogmaEngine.importFit("not a fit") }
 
         assertContains(error.message.orEmpty(), "known format")
+    }
+
+    @Test
+    fun importingAnUnknownTypeTellsWhichName() {
+        val error = assertFailsWith<DogmaException.UnknownType> {
+            DogmaEngine.importFit("[Rifter, My Rifter]\nNot A Module\n")
+        }
+
+        assertEquals("Not A Module", error.name)
+        assertEquals("EFT: unknown type Not A Module", error.message)
     }
 
     @Test
@@ -217,7 +227,44 @@ class DogmaEngineTest {
 
     @Test
     fun aBadEftThrows() {
+        assertFailsWith<DogmaException.MalformedFit> { DogmaEngine.loadEft("not a fit") }
+    }
+
+    @Test
+    fun aModuleWithoutASlotThrows() {
+        val error = assertFailsWith<DogmaException.NoSlot> { DogmaEngine.loadEft("[Rifter, My Rifter]\nRifter\n") }
+
+        assertEquals("Rifter", error.name)
+    }
+
+    @Test
+    fun aBadFitIsStillAnIllegalArgument() {
         assertFailsWith<IllegalArgumentException> { DogmaEngine.loadEft("not a fit") }
+    }
+
+    @Test
+    fun aKillmailLinkThrows() {
+        assertFailsWith<DogmaException.KillmailLink> { DogmaEngine.loadLink("killmail", "") }
+    }
+
+    @Test
+    fun anUnknownLinkVersionThrows() {
+        val error = assertFailsWith<DogmaException.UnknownLinkVersion> { DogmaEngine.loadLink("v9", "") }
+
+        assertEquals("v9", error.version)
+    }
+
+    @Test
+    fun aDnaOfNoShipThrows() {
+        val error = assertFailsWith<DogmaException.NotAHull> { DogmaEngine.loadDna("$AUTOCANNON::") }
+
+        assertEquals(AUTOCANNON, error.typeId)
+    }
+
+    @Test
+    fun aBadSdeThrows() {
+        /* The SDE is loaded already, so loading another is a call made the wrong way. */
+        assertFailsWith<IllegalStateException> { DogmaEngine.loadSde(ByteArray(0)) }
     }
 
     @Test
@@ -299,8 +346,15 @@ class DogmaEngineTest {
 
     @Test
     fun aBadEsfThrows() {
-        val error = assertFailsWith<IllegalArgumentException> { DogmaEngine.loadEsf("%esf/1\nNot A Ship\n") }
+        val error = assertFailsWith<DogmaException.UnknownType> { DogmaEngine.loadEsf("%esf/1\nNot A Ship\n") }
 
         assertContains(error.message.orEmpty(), "line 2")
+    }
+
+    @Test
+    fun aMalformedEsfTellsTheLine() {
+        val error = assertFailsWith<DogmaException.MalformedFit> { DogmaEngine.loadEsf("%esf/1\nRifter\n\"\n") }
+
+        assertEquals(3, error.line)
     }
 }

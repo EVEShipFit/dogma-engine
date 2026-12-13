@@ -60,6 +60,21 @@ dogma.load_names_from_file(names_path())
 Fits and calculations are plain dicts, typed with `TypedDict` in `esf_dogma_engine.types`.
 What every field means is explained under [Input and output](https://github.com/EVEShipFit/dogma-engine#input-and-output).
 
+Bad input, like a fit that does not read or names a type the SDE does not know, raises a `DogmaError` (a `ValueError`).
+Its subclasses tell what is wrong, and carry what it is about:
+
+```python
+try:
+    imported = dogma.import_fit(text)
+except dogma.UnknownTypeError as error:
+    print(f"unknown item: {error.name}")
+except dogma.DogmaError as error:
+    print(f"not a fit: {error}")
+```
+
+The other subclasses are `MalformedFitError` (with `line`), `UnknownLinkVersionError`, `KillmailLinkError`, `NoSlotError`, `MutationError`, `NotMutableError`, `NotAHullError`, `TooManySlotsError`, `FitRuleError` and `DataError` (with `BuildMismatchError` and `SdeTooOldError`); see `esf_dogma_engine.errors`.
+A call made the wrong way still raises a plain `ValueError` (a fit that does not describe what it should) or `RuntimeError` (calling before `load_sde`).
+
 Every function but `load_sde` and `load_names` releases the GIL while it works, so a thread pool calculates fits in parallel.
 
 ### Advanced
