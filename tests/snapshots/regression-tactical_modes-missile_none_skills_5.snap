@@ -34,7 +34,6 @@ ship/damageAlpha                             = 151.786250
 ship/powerFree                               = 64.950000
 ship/cpuFree                                 = 319.500000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 9.722222
 ship/capacitorPeakRecharge                   = 9.722222
 ship/alignTime                               = 6.175942

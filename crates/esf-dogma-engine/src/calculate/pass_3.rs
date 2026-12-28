@@ -59,6 +59,17 @@ struct Values {
     negative: Vec<(f64, Option<usize>)>,
 }
 
+fn apply_unpenalized_div(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
+    for &(divisor, quantity) in modifiers {
+        if quantity == 1 {
+            value /= divisor;
+        } else {
+            value /= divisor.powf(f64::from(quantity));
+        }
+    }
+    value
+}
+
 fn apply_post_percent(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
     for &(pct, quantity) in modifiers {
         if quantity == 1 {
@@ -189,15 +200,15 @@ impl Attribute {
                 }
 
                 /* Simplify the values so we can do the math easier later on;
-                 * PostPercent keeps the raw percentage for unpenalized values. */
+                 * PreDiv, PostDiv, and PostPercent keep the raw value for unpenalized modifiers. */
                 let source_value = match operator {
                     EffectOperator::PreAssign => source_value,
                     EffectOperator::PreMul => source_value - 1.0,
-                    EffectOperator::PreDiv => 1.0 / source_value - 1.0,
+                    EffectOperator::PreDiv => source_value,
                     EffectOperator::ModAdd => source_value,
                     EffectOperator::ModSub => -source_value,
                     EffectOperator::PostMul => source_value - 1.0,
-                    EffectOperator::PostDiv => 1.0 / source_value - 1.0,
+                    EffectOperator::PostDiv => source_value,
                     EffectOperator::PostPercent => source_value,
                     EffectOperator::PostAssign => source_value,
                 };
@@ -217,6 +228,7 @@ impl Attribute {
                 }
 
                 let source_value = match operator {
+                    EffectOperator::PreDiv | EffectOperator::PostDiv => 1.0 / source_value - 1.0,
                     EffectOperator::PostPercent => source_value / 100.0,
                     _ => source_value,
                 };
@@ -276,14 +288,19 @@ impl Attribute {
                     assert!(values.negative.is_empty());
                 }
 
-                EffectOperator::PreMul
-                | EffectOperator::PreDiv
-                | EffectOperator::PostMul
-                | EffectOperator::PostDiv => {
+                EffectOperator::PreMul | EffectOperator::PostMul => {
                     for (value, quantity) in values.unpenalized {
                         current_value *= (1.0 + value).powf(f64::from(quantity));
                     }
 
+                    current_value =
+                        apply_penalized(current_value, &mut values.positive, &mut sources);
+                    current_value =
+                        apply_penalized(current_value, &mut values.negative, &mut sources);
+                }
+
+                EffectOperator::PreDiv | EffectOperator::PostDiv => {
+                    current_value = apply_unpenalized_div(current_value, &values.unpenalized);
                     current_value =
                         apply_penalized(current_value, &mut values.positive, &mut sources);
                     current_value =
@@ -457,5 +474,19 @@ mod tests {
             apply_char_post_percent(100.0, &[(15.0, 1)]),
             100.0 * 115.0 / 100.0
         );
+    }
+
+    #[test]
+    fn unpenalized_div_avoids_large_divisor_cancellation() {
+        /* Large divisors (such as ship mass) lose precision if converted to
+         * (1.0 / divisor - 1.0) and added back to 1.0. */
+        let divisor = 144_680_000.0;
+        let round_tripped = divisor * (1.0 + (1.0 / divisor - 1.0));
+        assert_ne!(round_tripped, 1.0);
+        assert_eq!(apply_unpenalized_div(divisor, &[(divisor, 1)]), 1.0);
+
+        /* Multi-item stacks divide by divisor^quantity across the full u32 range. */
+        assert_eq!(apply_unpenalized_div(100.0, &[(2.0, 3)]), 12.5);
+        assert_eq!(apply_unpenalized_div(100.0, &[(2.0, u32::MAX)]), 0.0);
     }
 }

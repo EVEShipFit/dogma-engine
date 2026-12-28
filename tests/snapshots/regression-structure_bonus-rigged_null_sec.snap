@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Astrahus
-ship/capacitorStablePercentage               = 100.000000
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 7.000000
 ship/upgradeFree                             = 100.000000
@@ -35,7 +34,6 @@ ship/damageAlpha                             = 2640.000000
 ship/powerFree                               = 1400000.000000
 ship/cpuFree                                 = 23000.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 138.888889
 ship/capacitorPeakRecharge                   = 138.888889
 ship/powerLoad                               = 100000.000000

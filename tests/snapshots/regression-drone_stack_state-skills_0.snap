@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Vexor
-ship/capacitorStablePercentage               = 100.000000
 ship/maxTargetsCharacter                     = 2.000000
 ship/maxTargets                              = 2.000000
 ship/upgradeFree                             = 400.000000
@@ -37,7 +36,6 @@ ship/damagePerSecondWithoutReload            = 55.526400
 ship/powerFree                               = 699.000000
 ship/cpuFree                                 = 270.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 7.512953
 ship/capacitorPeakRecharge                   = 7.512953
 ship/alignTime                               = 8.617206

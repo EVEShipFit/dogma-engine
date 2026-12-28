@@ -38,7 +38,6 @@ ship/damagePerSecondWithoutReload            = 227.462006
 ship/powerFree                               = 610000.000000
 ship/cpuFree                                 = 650.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 32.738095
 ship/capacitorPeakRecharge                   = 32.738095
 ship/alignTime                               = 65.959888

@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Caracal
-ship/capacitorStablePercentage               = 100.000000
 ship/maxTargetsCharacter                     = 2.000000
 ship/maxTargets                              = 2.000000
 ship/upgradeFree                             = 400.000000
@@ -34,7 +33,6 @@ ship/armorDamageEffectiveResonance           = 0.675000
 ship/powerFree                               = 618.000000
 ship/cpuFree                                 = 380.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 7.022472
 ship/capacitorPeakRecharge                   = 7.022472
 ship/alignTime                               = 7.760060

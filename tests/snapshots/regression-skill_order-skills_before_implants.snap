@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Retribution
-ship/capacitorStablePercentage               = 100.000000
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 5.000000
 ship/upgradeFree                             = 400.000000
@@ -32,7 +31,6 @@ ship/armorDamageEffectiveResonance           = 0.431250
 ship/powerFree                               = 81.380000
 ship/cpuFree                                 = 175.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 12.640000
 ship/capacitorPeakRecharge                   = 12.640000
 ship/alignTime                               = 4.070974

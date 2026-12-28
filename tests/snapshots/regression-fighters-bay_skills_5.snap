@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Thanatos
-ship/capacitorStablePercentage               = 100.000000
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 14.000000
 ship/upgradeFree                             = 400.000000
