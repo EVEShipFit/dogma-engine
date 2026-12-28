@@ -151,3 +151,32 @@ fn huge_projected_stack() {
     let speed = info().attribute_name_to_id("maxVelocity").unwrap();
     assert!(calculation.ship.attributes[&speed].value.is_finite());
 }
+
+const IMPLANT: &str = r#"%esf/1
+Retribution "Implant stack"
+
+Inherent Implants 'Squire' Power Grid Management EG-601
+"#;
+
+#[test]
+fn unpenalised_post_percent_stack() {
+    let power_output = info().attribute_name_to_id("powerOutput").unwrap();
+
+    let (_, stacked) = calculate(
+        IMPLANT,
+        all(5),
+        |fit| fit.items[0].quantity = 3,
+        &Options::default(),
+    );
+    let expected =
+        (62.0 * (1.0 + 1.0_f64 / 100.0).powf(3.0) * (100.0 + 25.0) / 100.0 * 100.0).round() / 100.0;
+    assert_eq!(stacked.ship.attributes[&power_output].value, expected);
+
+    let (_, huge) = calculate(
+        IMPLANT,
+        all(5),
+        |fit| fit.items[0].quantity = u32::MAX,
+        &Options::default(),
+    );
+    assert!(huge.ship.attributes[&power_output].value.is_infinite());
+}

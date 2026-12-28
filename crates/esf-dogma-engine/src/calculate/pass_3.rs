@@ -155,7 +155,8 @@ impl Attribute {
                     continue;
                 }
 
-                /* Simplify the values so we can do the math easier later on. */
+                /* Simplify the values so we can do the math easier later on;
+                 * PostPercent keeps the raw percentage for unpenalized values. */
                 let source_value = match operator {
                     EffectOperator::PreAssign => source_value,
                     EffectOperator::PreMul => source_value - 1.0,
@@ -164,7 +165,7 @@ impl Attribute {
                     EffectOperator::ModSub => -source_value,
                     EffectOperator::PostMul => source_value - 1.0,
                     EffectOperator::PostDiv => 1.0 / source_value - 1.0,
-                    EffectOperator::PostPercent => source_value / 100.0,
+                    EffectOperator::PostPercent => source_value,
                     EffectOperator::PostAssign => source_value,
                 };
 
@@ -177,6 +178,11 @@ impl Attribute {
                     }
                     continue;
                 }
+
+                let source_value = match operator {
+                    EffectOperator::PostPercent => source_value / 100.0,
+                    _ => source_value,
+                };
 
                 /* Check whether stacking penalty counts; negative and positive values have their own penalty. */
                 let bucket = if source_value < 0.0 {
@@ -235,10 +241,24 @@ impl Attribute {
                 EffectOperator::PreMul
                 | EffectOperator::PreDiv
                 | EffectOperator::PostMul
-                | EffectOperator::PostDiv
-                | EffectOperator::PostPercent => {
+                | EffectOperator::PostDiv => {
                     for (value, quantity) in values.unpenalized {
                         current_value *= (1.0 + value).powf(f64::from(quantity));
+                    }
+
+                    current_value =
+                        apply_penalized(current_value, &mut values.positive, &mut sources);
+                    current_value =
+                        apply_penalized(current_value, &mut values.negative, &mut sources);
+                }
+
+                EffectOperator::PostPercent => {
+                    for (pct, quantity) in values.unpenalized {
+                        if quantity == 1 {
+                            current_value = current_value * (100.0 + pct) / 100.0;
+                        } else {
+                            current_value *= (1.0 + pct / 100.0).powf(f64::from(quantity));
+                        }
                     }
 
                     current_value =
