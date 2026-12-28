@@ -6,10 +6,20 @@ use super::item::{Attribute, EffectOperator, Item, Object, Origin};
 use super::output::{Source, SourceRef};
 use super::{Info, Objects, Pass};
 
-/* Penalty factor: 1 / math.exp((1 / 2.67) ** 2) */
-const PENALTY_FACTOR: f64 = 0.8691199808003974;
-/* How many bonuses, and separately maluses, count; the rest is dropped. */
-const PENALTY_MAX_STACK: usize = 8;
+/* Stacking penalty denominators: exp((i / 2.67)^2) for i in 0..8.
+ * Hardcoded rather than computed via exp() or powi() so every native target
+ * and WASM divides by the exact same IEEE-754 values without compounded
+ * rounding drift. Modifiers beyond the 8th are dropped. */
+const PENALTY_DENOMINATORS: [f64; 8] = [
+    1.0,
+    1.1505891270375252,
+    1.7525929592791982,
+    3.534128945104115,
+    9.434616479798228,
+    33.34315118721123,
+    156.0017836720985,
+    966.2578108622836,
+];
 
 const OPERATOR_HAS_PENALTY: [EffectOperator; 5] = [
     EffectOperator::PreMul,
@@ -92,15 +102,13 @@ fn apply_penalized(
     values.sort_by(|x, y| y.0.abs().partial_cmp(&x.0.abs()).unwrap());
 
     for (position, (value, source_index)) in values.iter().enumerate() {
-        let penalty = if position < PENALTY_MAX_STACK {
-            PENALTY_FACTOR.powi((position * position) as i32)
-        } else {
-            0.0
-        };
-        current_value *= 1.0 + value * penalty;
+        let denominator = PENALTY_DENOMINATORS.get(position).copied();
+        if let Some(denominator) = denominator {
+            current_value *= 1.0 + value / denominator;
+        }
 
         if let Some(source_index) = source_index {
-            sources[*source_index].penalty = Some(penalty);
+            sources[*source_index].penalty = Some(denominator.map_or(0.0, |d| 1.0 / d));
         }
     }
 
@@ -227,7 +235,7 @@ impl Attribute {
                 } else {
                     &mut values.positive
                 };
-                let kept = effect.quantity.min(PENALTY_MAX_STACK as u32);
+                let kept = effect.quantity.min(PENALTY_DENOMINATORS.len() as u32);
                 for _ in 0..kept {
                     let source_index = objects.sources.then(|| {
                         sources.push(to_source(1, None));
@@ -395,6 +403,39 @@ mod tests {
         assert!(stack(8) > stack(7));
         assert_eq!(stack(9), stack(8));
         assert_eq!(stack(1_000_000), stack(8));
+    }
+
+    #[test]
+    fn penalty_denominators_match_formula_and_divide_directly() {
+        for (i, &denominator) in PENALTY_DENOMINATORS.iter().enumerate() {
+            let expected = (f64::from(i as u32) / 2.67_f64).powi(2).exp();
+            assert!((denominator - expected).abs() <= 1e-15 * expected);
+        }
+
+        let mut values: Vec<(f64, Option<usize>)> = (0..9).map(|i| (0.1, Some(i))).collect();
+        let mut sources: Vec<Source> = (0..9)
+            .map(|_| Source {
+                from: SourceRef::Ship,
+                effect_id: None,
+                source_attribute_id: None,
+                operator: EffectOperator::PostPercent,
+                value: 10.0,
+                quantity: 1,
+                penalty: None,
+                applied: true,
+            })
+            .collect();
+
+        let result = apply_penalized(1.0, &mut values, &mut sources);
+        let expected = PENALTY_DENOMINATORS
+            .iter()
+            .fold(1.0, |acc, &d| acc * (1.0 + 0.1 / d));
+        assert_eq!(result, expected);
+
+        for (i, &denominator) in PENALTY_DENOMINATORS.iter().enumerate() {
+            assert_eq!(sources[i].penalty, Some(1.0 / denominator));
+        }
+        assert_eq!(sources[8].penalty, Some(0.0));
     }
 
     #[test]
