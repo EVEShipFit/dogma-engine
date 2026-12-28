@@ -1,0 +1,5 @@
+---
+source: tests/harness/case.rs
+expression: "validate_fit(text, skills, edit)"
+---
+high_1/Improved Cloaking Device II = cannot_cloak

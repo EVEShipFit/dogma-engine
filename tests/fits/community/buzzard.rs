@@ -5,7 +5,7 @@ Buzzard "20240721 - Community Fit by Kane Carnifex"
 
 Sisters Core Probe Launcher :Sisters Core Scanner Probe
 Interdiction Nullifier II
-Covert Ops Cloaking Device II
+Covert Ops Cloaking Device II !on
 
 Relic Analyzer II
 Cargo Scanner II

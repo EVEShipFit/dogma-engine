@@ -66,6 +66,9 @@ const STANDUP_FIGHTERS: [&str; 3] = [
     "fighterSquadronIsStandupHeavy",
 ];
 
+/// Cloaking devices, by group id.
+const GROUP_CLOAKING_DEVICE: i32 = 330;
+
 pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
     rig_size(context, found);
     ship_restricted(context, found);
@@ -73,6 +76,7 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
     standup(context, found);
     group_limits(context, found);
     type_limit(context, found);
+    cloaking(context, found);
 }
 
 fn rig_size<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
@@ -249,6 +253,54 @@ fn type_limit<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
                 used,
                 allowed,
             }));
+        }
+    }
+}
+
+fn cloaking<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
+    let active_cloaks = context
+        .items
+        .iter()
+        .filter(|item| {
+            item.is_fitted()
+                && item.group_id == GROUP_CLOAKING_DEVICE
+                && item.result.state >= State::Active
+        })
+        .count();
+
+    if active_cloaks == 0 {
+        return;
+    }
+
+    let disallowed = context
+        .attribute_id("canCloak")
+        .and_then(|attribute_id| context.value(context.ship(), attribute_id))
+        .is_some_and(|value| value == 0.0)
+        || context
+            .attribute_id("disallowCloaking")
+            .is_some_and(|attribute_id| context.amount(context.ship(), attribute_id) != 0.0);
+
+    if disallowed {
+        for item in &context.items {
+            if item.is_fitted()
+                && item.group_id == GROUP_CLOAKING_DEVICE
+                && item.result.state >= State::Active
+            {
+                found.push(item.violation(Rule::CannotCloak));
+            }
+        }
+    }
+
+    for item in &context.items {
+        if !item.is_fitted() || item.result.state < State::Active {
+            continue;
+        }
+        if item.group_id == GROUP_CLOAKING_DEVICE {
+            if active_cloaks > 1 {
+                found.push(item.violation(Rule::ActiveWhileCloaked));
+            }
+        } else if item.rack() != Some(SlotKind::Rig) {
+            found.push(item.violation(Rule::ActiveWhileCloaked));
         }
     }
 }

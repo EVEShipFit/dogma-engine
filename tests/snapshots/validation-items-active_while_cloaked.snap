@@ -1,0 +1,6 @@
+---
+source: tests/harness/case.rs
+expression: "validate_fit(text, skills, edit)"
+---
+high_2/Interdiction Nullifier II         = active_while_cloaked
+medium_1/5MN Y-T8 Compact Microwarpdrive = active_while_cloaked

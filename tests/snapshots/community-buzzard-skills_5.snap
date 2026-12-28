@@ -149,7 +149,7 @@ high_2/capacitorPeakLoad = 0.303030
 high_2/cycleTime         = 165000.000000
 
 high_3/type                    = Covert Ops Cloaking Device II
-high_3/state                   = active
+high_3/state                   = online
 high_3/cpu                     = 0.000000
 high_3/moduleReactivationDelay = 5000.000000
 

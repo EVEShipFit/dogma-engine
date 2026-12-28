@@ -1,0 +1,6 @@
+---
+source: tests/harness/case.rs
+expression: "validate_fit(text, skills, edit)"
+---
+high_1/Covert Ops Cloaking Device II = cannot_cloak
+high_2/Cynosural Field Generator I   = active_while_cloaked

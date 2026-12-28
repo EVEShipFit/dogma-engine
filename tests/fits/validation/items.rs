@@ -1,6 +1,6 @@
 //! What the ship itself refuses to carry.
 
-use crate::harness::all;
+use crate::harness::{all, beacon};
 
 const RIG_SIZE: &str = r#"%esf/1
 Rifter "Rig size"
@@ -62,6 +62,67 @@ Rifter "Structure module"
 Standup Cap Battery I
 "#;
 
+/* While a cloaking device is active, no other fitted module can be active;
+ * passive and online modules, rigs and drones are fine. */
+const ACTIVE_WHILE_CLOAKED: &str = r#"%esf/1
+Buzzard "Active while cloaked"
+
+Covert Ops Cloaking Device II
+Interdiction Nullifier II
+
+5MN Y-T8 Compact Microwarpdrive !heat
+Sensor Booster II !on
+
+Inertial Stabilizers II
+
+Small Ancillary Current Router I
+"#;
+
+/* A cloaked ship with only passive or online modules, rigs and drones is valid. */
+const CLOAKED_VALID: &str = r#"%esf/1
+Vexor "Cloaked valid"
+
+Prototype Cloaking Device I
+
+10MN Afterburner II !on
+
+Damage Control II
+
+Medium Auxiliary Thrusters I
+
+5x Hobgoblin II
+"#;
+
+/* Two cloaking devices cannot be active at once. */
+const TWO_CLOAKS_ACTIVE: &str = r#"%esf/1
+Rifter "Two cloaks"
+
+2x Prototype Cloaking Device I
+"#;
+
+/* A metaliminal electrical storm disallows cloaking. */
+const CLOAK_IN_STORM: &str = r#"%esf/1
+Rifter "Cloak in storm"
+
+Prototype Cloaking Device I
+"#;
+
+/* A fitted disruptive lance sets disallowCloaking even when not active. */
+const CLOAK_WITH_LANCE: &str = r#"%esf/1
+Valravn "Cloak with lance"
+
+Improved Cloaking Device II
+'Atgeir' Explosive Disruptive Lance !on
+"#;
+
+/* An active cynosural field generator sets canCloak to zero on the ship. */
+const CLOAK_WITH_CYNO: &str = r#"%esf/1
+Arazu "Cloak with cyno"
+
+Covert Ops Cloaking Device II
+Cynosural Field Generator I
+"#;
+
 validation! {
     rig_size = RIG_SIZE, skills: all(5);
     capital_item = CAPITAL, skills: all(5);
@@ -71,4 +132,12 @@ validation! {
     structure = STRUCTURE, skills: all(5);
     ship_module_on_structure = SHIP_MODULE_ON_STRUCTURE, skills: all(5);
     structure_module_on_ship = STRUCTURE_MODULE_ON_SHIP, skills: all(5);
+    active_while_cloaked = ACTIVE_WHILE_CLOAKED, skills: all(5);
+    cloaked_valid = CLOAKED_VALID, skills: all(5);
+    two_cloaks_active = TWO_CLOAKS_ACTIVE, skills: all(5);
+    cloak_in_storm = CLOAK_IN_STORM, skills: all(5), edit: |fit| {
+        fit.incoming.extend(beacon("Strong Metaliminal Electrical Storm"));
+    };
+    cloak_with_lance = CLOAK_WITH_LANCE, skills: all(5);
+    cloak_with_cyno = CLOAK_WITH_CYNO, skills: all(5);
 }

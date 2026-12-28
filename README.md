@@ -236,6 +236,8 @@ Each violation has:
   - `max_group`: `used` of `group_id` are `limit` (`fitted`, `online` or `active`), where `allowed` may be.
     This is what keeps a second propulsion module from running: an afterburner and a microwarpdrive share a group.
   - `max_type`: `used` of `type_id` are fitted, where `allowed` may be.
+  - `active_while_cloaked`: a module is active while a cloaking device is active.
+  - `cannot_cloak`: a cloaking device is active on a ship that cannot cloak.
   - `not_a_hull`: the ship is not a ship, structure, container or deployable; it is the only violation reported then.
   - `not_a_mode`: the `mode` is not a tactical mode.
   - `not_a_skill`: `type_id` among the skills is not a skill.
