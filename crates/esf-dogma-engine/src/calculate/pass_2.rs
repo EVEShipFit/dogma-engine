@@ -496,16 +496,6 @@ impl Pass for PassTwo {
         objects
             .char
             .collect_effects(info, Object::Char, false, &mut effects);
-        for (index, projected) in objects.projected.iter().enumerate() {
-            collect_projected_effects(
-                info,
-                &projected.item,
-                Object::Projected(index),
-                projected.effect_id,
-                &mut effects,
-            );
-        }
-        collect_buff_effects(info, &objects.buffs, &mut effects);
 
         /* Only a ship is the pilot's: implants and boosters plug into the
          * pilot, and skills reach the hull via the ship domain. A structure
@@ -532,6 +522,20 @@ impl Pass for PassTwo {
                 charge.collect_effects(info, Object::Charge(index), false, &mut effects);
             }
         }
+
+        /* Projected effects and buffs arrive after skills and fitted items, so
+         * they cannot create unowned attributes on the hull or items before
+         * skills and fitted items check attribute ownership. */
+        for (index, projected) in objects.projected.iter().enumerate() {
+            collect_projected_effects(
+                info,
+                &projected.item,
+                Object::Projected(index),
+                projected.effect_id,
+                &mut effects,
+            );
+        }
+        collect_buff_effects(info, &objects.buffs, &mut effects);
 
         let item_skills: Vec<_> = objects
             .items
