@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                          = Rorqual
 ship/maxTargetsCharacter                           = 2.000000
@@ -9,7 +9,7 @@ ship/upgradeFree                                   = 400.000000
 ship/scanStrength                                  = 115.000000
 ship/passiveShieldEffectiveRechargeRate            = 21.551724
 ship/passiveShieldRechargeRate                     = 15.625000
-ship/ehp                                           = 660788.003624
+ship/ehp                                           = 660788.013953
 ship/shieldThermalDamageEffectiveResonance         = 0.200000
 ship/shieldKineticDamageEffectiveResonance         = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance       = 0.125000
@@ -22,9 +22,9 @@ ship/armorThermalDamageEffectiveResonance          = 0.162500
 ship/armorKineticDamageEffectiveResonance          = 0.162500
 ship/armorExplosiveDamageEffectiveResonance        = 0.225000
 ship/armorEmDamageEffectiveResonance               = 0.125000
-ship/shieldEhp                                     = 124137.929504
-ship/hullEhp                                       = 447761.182876
-ship/armorEhp                                      = 88888.891244
+ship/shieldEhp                                     = 124137.931034
+ship/hullEhp                                       = 447761.194030
+ship/armorEhp                                      = 88888.888889
 ship/shieldDamageEffectiveResonance                = 0.725000
 ship/hullDamageEffectiveResonance                  = 0.670000
 ship/armorDamageEffectiveResonance                 = 0.675000
@@ -36,7 +36,7 @@ ship/capacitorDepletesIn                           = -1.000000
 ship/capacitorPeakDeltaPercentage                  = 100.000000
 ship/capacitorPeakDelta                            = 37.500000
 ship/capacitorPeakRecharge                         = 37.500000
-ship/alignTime                                     = 77.632485
+ship/alignTime                                     = 77.632486
 ship/shipBonus2AF                                  = 0.000000
 ship/shipBonusGC                                   = 0.000000
 ship/shipBonusCC                                   = 0.000000

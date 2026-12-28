@@ -1,7 +1,7 @@
 //! What esf/1 reads from the SDE.
 
 use esf::Kind;
-use esf_data::{InfoEsf, eve};
+use esf_data::{InfoEsf, eve, sde_decimal};
 
 use crate::hull::{is_container, is_ship};
 
@@ -27,11 +27,6 @@ const ATTRIBUTE_SQUADRON_SIZE: i32 = 2215;
 
 pub(crate) struct Lookup<'a, I> {
     pub info: &'a I,
-}
-
-/// An SDE number as the decimal it was written as.
-pub(crate) fn sde_decimal(value: f32) -> f64 {
-    value.to_string().parse().unwrap_or(value.into())
 }
 
 impl<'a, I: InfoEsf> Lookup<'a, I> {
@@ -140,16 +135,5 @@ impl<'a, I: InfoEsf> Lookup<'a, I> {
     pub fn squadron_size(&self, type_id: i32) -> Option<u32> {
         self.attribute(type_id, ATTRIBUTE_SQUADRON_SIZE)
             .map(|size| size as u32)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sde_decimals() {
-        assert_eq!(sde_decimal(0.1), 0.1);
-        assert_eq!(sde_decimal(524.0), 524.0);
     }
 }

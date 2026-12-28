@@ -1,15 +1,15 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Sidewinder
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 7.000000
 ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 30.000000
-ship/passiveShieldEffectiveRechargeRate      = 8.706467
+ship/passiveShieldEffectiveRechargeRate      = 8.706468
 ship/passiveShieldRechargeRate               = 4.666667
-ship/ehp                                     = 3544.776031
+ship/ehp                                     = 3544.776119
 ship/shieldThermalDamageEffectiveResonance   = 0.134000
 ship/shieldKineticDamageEffectiveResonance   = 0.134000
 ship/shieldExplosiveDamageEffectiveResonance = 0.134000
@@ -22,15 +22,15 @@ ship/armorThermalDamageEffectiveResonance    = 0.167500
 ship/armorKineticDamageEffectiveResonance    = 0.167500
 ship/armorExplosiveDamageEffectiveResonance  = 0.167500
 ship/armorEmDamageEffectiveResonance         = 0.167500
-ship/shieldEhp                               = 1632.462646
-ship/hullEhp                                 = 606.343268
-ship/armorEhp                                = 1305.970117
+ship/shieldEhp                               = 1632.462687
+ship/hullEhp                                 = 606.343284
+ship/armorEhp                                = 1305.970149
 ship/shieldDamageEffectiveResonance          = 0.536000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.670000
-ship/damagePerSecondWithReload               = 36.610810
+ship/damagePerSecondWithReload               = 36.610811
 ship/damagePerSecondWithoutReload            = 38.218222
-ship/damageAlpha                             = 92.338123
+ship/damageAlpha                             = 92.338125
 ship/powerFree                               = 83.000000
 ship/cpuFree                                 = 316.250000
 ship/capacitorDepletesIn                     = -1.000000
@@ -138,12 +138,12 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type                         = 125mm Gatling AutoCannon II
 high_1/state                        = active
-high_1/damageVolley                 = 46.963123
-high_1/speedWithReload              = 2209.999999
-high_1/speedOfReload                = 49.999999
-high_1/damagePerSecondWithReload    = 21.250282
-high_1/damagePerSecondWithoutReload = 21.742187
-high_1/chargeAmount                 = 200.000004
+high_1/damageVolley                 = 46.963125
+high_1/speedWithReload              = 2210.000000
+high_1/speedOfReload                = 50.000000
+high_1/damagePerSecondWithReload    = 21.250283
+high_1/damagePerSecondWithoutReload = 21.742188
+high_1/chargeAmount                 = 200.000000
 high_1/cycleTime                    = 2160.000000
 high_1/power                        = 0.900000
 high_1/cpu                          = 2.250000
@@ -161,11 +161,11 @@ high_1/charge/type                  = EMP S
 high_2/type                         = Rocket Launcher II
 high_2/state                        = active
 high_2/damageVolley                 = 45.375000
-high_2/speedWithReload              = 2953.999996
-high_2/speedOfReload                = 199.999996
+high_2/speedWithReload              = 2954.000000
+high_2/speedOfReload                = 200.000000
 high_2/damagePerSecondWithReload    = 15.360528
 high_2/damagePerSecondWithoutReload = 16.476035
-high_2/chargeAmount                 = 50.000001
+high_2/chargeAmount                 = 50.000000
 high_2/power                        = 3.600000
 high_2/cpu                          = 12.750000
 high_2/speed                        = 2754.000000

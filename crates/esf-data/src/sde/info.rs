@@ -4,6 +4,7 @@ use flatbuffers::Vector;
 
 use super::{Names, Sde, eve};
 use crate::Error;
+use crate::decimal::sde_decimal;
 use crate::info::{Info, InfoEsf, InfoExport, InfoName};
 
 /// [`InfoName`] answered from `sde.dat`, and from `names.dat` when given, to
@@ -125,8 +126,8 @@ impl Sde {
                 /* Rounding trails along the way from the roll to the SDE and
                  * back, so the edges of the range are not exact. */
                 let factor = rolled / value;
-                factor >= f64::from(attribute.min()) - FACTOR_SLACK
-                    && factor <= f64::from(attribute.max()) + FACTOR_SLACK
+                factor >= sde_decimal(attribute.min()) - FACTOR_SLACK
+                    && factor <= sde_decimal(attribute.max()) + FACTOR_SLACK
             })
     }
 
@@ -136,7 +137,7 @@ impl Sde {
             .dogma_attributes()?
             .iter()
             .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| f64::from(attribute.value()))
+            .map(|attribute| sde_decimal(attribute.value()))
     }
 }
 
@@ -159,7 +160,7 @@ fn roll_width(mutaplasmid: eve::Mutaplasmid) -> f64 {
         .attributes()
         .into_iter()
         .flatten()
-        .map(|attribute| f64::from(attribute.max() - attribute.min()))
+        .map(|attribute| sde_decimal(attribute.max()) - sde_decimal(attribute.min()))
         .sum()
 }
 

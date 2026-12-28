@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Jackdaw
 ship/maxTargetsCharacter                     = 27.000000
@@ -9,7 +9,7 @@ ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 36.000000
 ship/passiveShieldEffectiveRechargeRate      = 7.978723
 ship/passiveShieldRechargeRate               = 4.687500
-ship/ehp                                     = 4375.078713
+ship/ehp                                     = 4375.078725
 ship/shieldThermalDamageEffectiveResonance   = 0.100000
 ship/shieldKineticDamageEffectiveResonance   = 0.112500
 ship/shieldExplosiveDamageEffectiveResonance = 0.125000
@@ -22,9 +22,9 @@ ship/armorThermalDamageEffectiveResonance    = 0.068750
 ship/armorKineticDamageEffectiveResonance    = 0.140625
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.125000
-ship/shieldEhp                               = 1914.893622
-ship/hullEhp                                 = 1119.402957
-ship/armorEhp                                = 1340.782134
+ship/shieldEhp                               = 1914.893617
+ship/hullEhp                                 = 1119.402985
+ship/armorEhp                                = 1340.782123
 ship/shieldDamageEffectiveResonance          = 0.587500
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.559375
@@ -37,7 +37,7 @@ ship/capacitorDepletesIn                     = -1.000000
 ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 9.722222
 ship/capacitorPeakRecharge                   = 9.722222
-ship/alignTime                               = 6.175941
+ship/alignTime                               = 6.175942
 ship/hp                                      = 750.000000
 ship/powerOutput                             = 71.250000
 ship/powerLoad                               = 6.300000
@@ -132,18 +132,18 @@ character/reactionSlotLimit                        = 11.000000
 high_1/type                         = Light Missile Launcher II
 high_1/state                        = active
 high_1/damageVolley                 = 202.381667
-high_1/speedWithReload              = 7538.049809
-high_1/speedOfReload                = 47.169809
+high_1/speedWithReload              = 7538.049811
+high_1/speedOfReload                = 47.169811
 high_1/damagePerSecondWithReload    = 26.848014
 high_1/damagePerSecondWithoutReload = 27.017075
-high_1/chargeAmount                 = 53.000002
+high_1/chargeAmount                 = 53.000000
 high_1/power                        = 6.300000
 high_1/cpu                          = 18.000000
 high_1/speed                        = 7490.880000
 high_1/heatDamage                   = 1.800000
 high_1/reloadTime                   = 2500.000000
 high_1/charge/type                  = Scourge Light Missile
-high_1/charge/maxVelocity           = 9374.999627
+high_1/charge/maxVelocity           = 9375.000000
 high_1/charge/kineticDamage         = 202.381667
 high_1/charge/explosionDelay        = 7500.000000
 high_1/charge/aoeVelocity           = 255.000000

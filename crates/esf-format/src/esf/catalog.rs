@@ -2,9 +2,9 @@
 
 use elsa::FrozenMap;
 use esf::{AttributeRecord, Catalog, MutaplasmidRecord, TypeRecord};
-use esf_data::InfoEsf;
+use esf_data::{InfoEsf, sde_decimal};
 
-use super::lookup::{Lookup, sde_decimal};
+use super::lookup::Lookup;
 
 pub(super) struct SdeCatalog<'a, I> {
     lookup: Lookup<'a, I>,

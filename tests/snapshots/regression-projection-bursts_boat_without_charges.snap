@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Claymore
 ship/capacitorStablePercentage               = 97.765148
@@ -10,7 +10,7 @@ ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 26.400000
 ship/passiveShieldEffectiveRechargeRate      = 39.965986
 ship/passiveShieldRechargeRate               = 13.988095
-ship/ehp                                     = 32285.624081
+ship/ehp                                     = 32285.624374
 ship/shieldThermalDamageEffectiveResonance   = 0.080000
 ship/shieldKineticDamageEffectiveResonance   = 0.120000
 ship/shieldExplosiveDamageEffectiveResonance = 0.100000
@@ -23,9 +23,9 @@ ship/armorThermalDamageEffectiveResonance    = 0.081250
 ship/armorKineticDamageEffectiveResonance    = 0.187500
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.025000
-ship/shieldEhp                               = 16785.714000
-ship/hullEhp                                 = 6343.283424
-ship/armorEhp                                = 9156.626657
+ship/shieldEhp                               = 16785.714286
+ship/hullEhp                                 = 6343.283582
+ship/armorEhp                                = 9156.626506
 ship/shieldDamageEffectiveResonance          = 0.350000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.518750

@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Tristan
 ship/capacitorStablePercentage               = 59.886128
@@ -10,7 +10,7 @@ ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 9.000000
 ship/passiveShieldEffectiveRechargeRate      = 1.931034
 ship/passiveShieldRechargeRate               = 1.400000
-ship/ehp                                     = 1970.320801
+ship/ehp                                     = 1970.320810
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance = 0.125000
@@ -23,18 +23,18 @@ ship/armorThermalDamageEffectiveResonance    = 0.162500
 ship/armorKineticDamageEffectiveResonance    = 0.162500
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.125000
-ship/shieldEhp                               = 482.758615
-ship/hullEhp                                 = 820.895502
-ship/armorEhp                                = 666.666684
+ship/shieldEhp                               = 482.758621
+ship/hullEhp                                 = 820.895522
+ship/armorEhp                                = 666.666667
 ship/shieldDamageEffectiveResonance          = 0.725000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.675000
 ship/droneCapacityLoad                       = 10.000000
 ship/droneActive                             = 2.000000
 ship/droneDamagePerSecond                    = 19.200000
-ship/damagePerSecondWithReload               = 37.312704
-ship/damagePerSecondWithoutReload            = 37.474999
-ship/damageAlpha                             = 86.449999
+ship/damagePerSecondWithReload               = 37.312705
+ship/damagePerSecondWithoutReload            = 37.475000
+ship/damageAlpha                             = 86.450000
 ship/powerFree                               = 20.000000
 ship/cpuFree                                 = 93.000000
 ship/capacitorDepletesIn                     = -1.000000
@@ -92,12 +92,12 @@ high_2/cycleTime                    = 2000.000000
 
 high_3/type                         = 125mm Gatling AutoCannon II
 high_3/state                        = active
-high_3/damageVolley                 = 29.699999
-high_3/speedWithReload              = 3049.999999
-high_3/speedOfReload                = 49.999999
+high_3/damageVolley                 = 29.700000
+high_3/speedWithReload              = 3050.000000
+high_3/speedOfReload                = 50.000000
 high_3/damagePerSecondWithReload    = 9.737705
 high_3/damagePerSecondWithoutReload = 9.900000
-high_3/chargeAmount                 = 200.000004
+high_3/chargeAmount                 = 200.000000
 high_3/cycleTime                    = 3000.000000
 high_3/maxRange                     = 480.000000
 high_3/barrageDmgMultiplier         = 2.475000
@@ -107,7 +107,7 @@ high_3/charge/type                  = EMP S
 
 dronebay_1-2/type                         = Hobgoblin II
 dronebay_1-2/state                        = active
-dronebay_1-2/damageVolley                 = 38.399999
+dronebay_1-2/damageVolley                 = 38.400000
 dronebay_1-2/speedWithReload              = 4000.000000
 dronebay_1-2/damagePerSecondWithoutReload = 9.600000
 

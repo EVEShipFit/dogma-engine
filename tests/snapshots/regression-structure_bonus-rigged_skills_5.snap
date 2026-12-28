@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Astrahus
 ship/capacitorStablePercentage               = 100.000000
@@ -10,7 +10,7 @@ ship/upgradeFree                             = 100.000000
 ship/scanStrength                            = 500.000000
 ship/passiveShieldEffectiveRechargeRate      = 0.011250
 ship/passiveShieldRechargeRate               = 0.009000
-ship/ehp                                     = 8999999.865890
+ship/ehp                                     = 9000000.000000
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.200000
 ship/shieldExplosiveDamageEffectiveResonance = 0.200000
@@ -23,9 +23,9 @@ ship/armorThermalDamageEffectiveResonance    = 0.200000
 ship/armorKineticDamageEffectiveResonance    = 0.200000
 ship/armorExplosiveDamageEffectiveResonance  = 0.200000
 ship/armorEmDamageEffectiveResonance         = 0.200000
-ship/shieldEhp                               = 4499999.932945
-ship/hullEhp                                 = 2249999.966472
-ship/armorEhp                                = 2249999.966472
+ship/shieldEhp                               = 4500000.000000
+ship/hullEhp                                 = 2250000.000000
+ship/armorEhp                                = 2250000.000000
 ship/shieldDamageEffectiveResonance          = 0.800000
 ship/hullDamageEffectiveResonance            = 0.800000
 ship/armorDamageEffectiveResonance           = 0.800000

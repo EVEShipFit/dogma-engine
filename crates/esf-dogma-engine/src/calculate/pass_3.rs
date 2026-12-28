@@ -1,3 +1,4 @@
+use esf_data::sde_decimal;
 use strum::IntoEnumIterator;
 
 use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
@@ -343,7 +344,7 @@ impl Item {
             None => info
                 .get_dogma_attribute(attribute_id)
                 .map_or(0.0, |dogma_attribute| {
-                    dogma_attribute.default_value() as f64
+                    sde_decimal(dogma_attribute.default_value())
                 }),
         }
     }

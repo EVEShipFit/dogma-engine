@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Nyx
 ship/capacitorStablePercentage               = 57.513135
@@ -8,9 +8,9 @@ ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 14.000000
 ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 194.400000
-ship/passiveShieldEffectiveRechargeRate      = 68.965516
+ship/passiveShieldEffectiveRechargeRate      = 68.965517
 ship/passiveShieldRechargeRate               = 50.000000
-ship/ehp                                     = 1806551.538462
+ship/ehp                                     = 1806551.533520
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance = 0.125000
@@ -23,9 +23,9 @@ ship/armorThermalDamageEffectiveResonance    = 0.162500
 ship/armorKineticDamageEffectiveResonance    = 0.162500
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.125000
-ship/shieldEhp                               = 413793.098345
-ship/hullEhp                                 = 522388.046689
-ship/armorEhp                                = 870370.393427
+ship/shieldEhp                               = 413793.103448
+ship/hullEhp                                 = 522388.059701
+ship/armorEhp                                = 870370.370370
 ship/shieldDamageEffectiveResonance          = 0.725000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.675000
@@ -36,7 +36,7 @@ ship/capacitorPeakDeltaPercentage            = 26.702881
 ship/capacitorPeakDelta                      = 17.810716
 ship/capacitorPeakLoad                       = 48.888889
 ship/capacitorPeakRecharge                   = 66.699605
-ship/alignTime                               = 30.318256
+ship/alignTime                               = 30.318259
 ship/hp                                      = 350000.000000
 ship/powerOutput                             = 1031250.000000
 ship/powerLoad                               = 100000.000000

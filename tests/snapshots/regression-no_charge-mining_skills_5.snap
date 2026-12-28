@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                         = Venture
 ship/capacitorStablePercentage                    = 90.088067
@@ -8,9 +8,9 @@ ship/maxTargetsCharacter                          = 27.000000
 ship/maxTargets                                   = 5.000000
 ship/upgradeFree                                  = 400.000000
 ship/scanStrength                                 = 4.800000
-ship/passiveShieldEffectiveRechargeRate           = 2.068965
+ship/passiveShieldEffectiveRechargeRate           = 2.068966
 ship/passiveShieldRechargeRate                    = 1.500000
-ship/ehp                                          = 1085.139428
+ship/ehp                                          = 1085.139437
 ship/shieldThermalDamageEffectiveResonance        = 0.200000
 ship/shieldKineticDamageEffectiveResonance        = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance      = 0.125000
@@ -23,9 +23,9 @@ ship/armorThermalDamageEffectiveResonance         = 0.162500
 ship/armorKineticDamageEffectiveResonance         = 0.187500
 ship/armorExplosiveDamageEffectiveResonance       = 0.225000
 ship/armorEmDamageEffectiveResonance              = 0.100000
-ship/shieldEhp                                    = 387.931030
-ship/hullEhp                                      = 373.134319
-ship/armorEhp                                     = 324.074079
+ship/shieldEhp                                    = 387.931034
+ship/hullEhp                                      = 373.134328
+ship/armorEhp                                     = 324.074074
 ship/shieldDamageEffectiveResonance               = 0.725000
 ship/hullDamageEffectiveResonance                 = 0.670000
 ship/armorDamageEffectiveResonance                = 0.675000
