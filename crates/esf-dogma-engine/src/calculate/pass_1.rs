@@ -5,6 +5,7 @@ use super::attribute_ids::{
     ATTRIBUTE_RADIUS_ID, ATTRIBUTE_SKILL_LEVEL_ID, ATTRIBUTE_VOLUME_ID,
 };
 use super::item::{Attribute, Item};
+use super::outgoing::effect_buff_value;
 use super::{Info, Objects, Projected, is_mode, is_skill};
 use crate::fit::{DamageProfile, Fit, Mutation, ReactiveHardener, Security, Spool};
 use crate::projection::ProjectedBuff;
@@ -163,7 +164,24 @@ impl PassOne {
             });
         }
 
-        objects.buffs = resolve(info, &fit.incoming.buffs);
+        let mut buffs = fit.incoming.buffs.clone();
+        for projected in &objects.projected {
+            if projected.item.quantity == 0 {
+                continue;
+            }
+            let Some(effect) = info.get_dogma_effect(projected.effect_id) else {
+                continue;
+            };
+            for buff in effect.buffs().into_iter().flatten() {
+                if buff.domain() == eve::BuffDomain::Target {
+                    buffs.push(ProjectedBuff {
+                        id: buff.buff_id(),
+                        value: effect_buff_value(&projected.item, buff),
+                    });
+                }
+            }
+        }
+        objects.buffs = resolve(info, &buffs);
 
         for (skill_id, skill_level) in &fit.character.skills {
             if !is_skill(info, *skill_id) {

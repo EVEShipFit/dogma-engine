@@ -5,11 +5,8 @@ use serde::Serialize;
 #[cfg(feature = "typescript")]
 use tsify::Tsify;
 
-use esf_data::Info;
-
 use super::Objects;
 use super::item::{EffectOperator, Item, Object};
-use super::outgoing::outgoing;
 use crate::fit::State;
 use crate::projection::{ProjectedBuff, Projection};
 use crate::validate::Violation;
@@ -174,14 +171,14 @@ impl ItemResult {
 }
 
 impl Calculation {
-    pub(super) fn new(info: &impl Info, objects: &Objects) -> Calculation {
+    pub(super) fn new(objects: &Objects, outgoing: Projection) -> Calculation {
         Calculation {
             ship: ItemResult::new(&objects.ship),
             mode: objects.mode.as_ref().map(ItemResult::new),
             items: objects.items.iter().map(ItemResult::new).collect(),
             character: ItemResult::new(&objects.char),
             buffs: objects.buffs.clone(),
-            outgoing: outgoing(info, objects),
+            outgoing,
             violations: None,
         }
     }
