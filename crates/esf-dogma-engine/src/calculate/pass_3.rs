@@ -352,14 +352,17 @@ mod tests {
         assert_eq!(round_two_decimals(0.375), 0.38);
         assert_eq!(round_two_decimals(0.625), 0.63);
         assert_eq!(round_two_decimals(0.875), 0.88);
+        assert_eq!(round_two_decimals(17.625), 17.63);
+        assert_eq!(round_two_decimals(193.125), 193.13);
         assert_eq!(round_two_decimals(983.125), 983.13);
         assert_eq!(round_two_decimals(-0.125), -0.13);
         assert_eq!(round_two_decimals(-0.375), -0.38);
+        assert_eq!(round_two_decimals(-17.625), -17.63);
         assert_eq!(round_two_decimals(-983.125), -983.13);
     }
 
     #[test]
-    fn avoids_double_rounding_below_midpoint() {
+    fn avoids_double_rounding_around_midpoints() {
         /* 11 * 90 / 100 * 105 / 100 has exact binary value 10.39499999999999957...
          * Naive (val * 100.0).round() / 100.0 multiplies to 1039.5 and wrongly
          * rounds up to 10.40 instead of 10.39. */
@@ -368,12 +371,19 @@ mod tests {
         assert_eq!(round_two_decimals(below), 10.39);
         assert_eq!(round_two_decimals(-below), -10.39);
 
-        /* The next f64 up is strictly above 10.395 and rounds up to 10.40. */
+        /* Floats strictly below .xx5 whose * 100.0 rounds up to .5. */
+        assert_eq!(round_two_decimals(10.395), 10.39);
+        assert_eq!(round_two_decimals(-10.395), -10.39);
+        assert_eq!(round_two_decimals(178.605), 178.60);
+        assert_eq!(round_two_decimals(2.675), 2.67);
+
+        /* Floats strictly above .xx5 round away from zero. */
         let above = below.next_up();
         assert_eq!(round_two_decimals(above), 10.40);
         assert_eq!(round_two_decimals(-above), -10.40);
-
-        /* 0.005 in IEEE-754 is slightly above 1/200 and rounds away from zero. */
+        assert_eq!(round_two_decimals(169.155), 169.16);
+        assert_eq!(round_two_decimals(-169.155), -169.16);
+        assert_eq!(round_two_decimals(78.275), 78.28);
         assert_eq!(round_two_decimals(0.005), 0.01);
         assert_eq!(round_two_decimals(-0.005), -0.01);
         assert_eq!(round_two_decimals(0.005_f64.next_down()), 0.0);
@@ -416,6 +426,7 @@ mod tests {
             95_000_000_000_000.0 + 0.03125,
             1e14,
             -1e14,
+            1e15,
             1e20,
             f64::MAX,
             f64::MIN,
