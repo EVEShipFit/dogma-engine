@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 7.120344
 ship/passiveShieldRechargeRate               = 3.000000
 ship/shieldEffectiveBoostRate                = 141.220161
 ship/shieldBoostRate                         = 59.500000
-ship/velocityBoost                           = 109.011628
 ship/ehp                                     = 10052.108038
 ship/shieldThermalDamageEffectiveResonance   = 0.127800
 ship/shieldKineticDamageEffectiveResonance   = 0.095850
@@ -101,10 +100,12 @@ medium_2/state             = active
 medium_2/capacitorPeakLoad = 4.000000
 medium_2/cycleTime         = 10000.000000
 
-medium_3/type              = 10MN Y-S8 Compact Afterburner
-medium_3/state             = active
-medium_3/capacitorPeakLoad = 8.000000
-medium_3/cycleTime         = 10000.000000
+medium_3/type                    = 10MN Y-S8 Compact Afterburner
+medium_3/state                   = active
+medium_3/velocityBoostMultiplier = 2.090116
+medium_3/velocityBoost           = 109.011628
+medium_3/capacitorPeakLoad       = 8.000000
+medium_3/cycleTime               = 10000.000000
 
 medium_4/type  = Large Compact Pb-Acid Cap Battery
 medium_4/state = online

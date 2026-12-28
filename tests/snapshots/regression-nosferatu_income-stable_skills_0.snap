@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 1.931034
 ship/passiveShieldRechargeRate               = 1.400000
 ship/armorEffectiveRepairRate                = 22.716049
 ship/armorRepairRate                         = 15.333333
-ship/velocityBoost                           = 452.662722
 ship/ehp                                     = 1895.141152
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
@@ -68,10 +67,12 @@ high_1-2/capacitorTransferRate = 4.000000
 high_1-2/capacitorPeakLoad     = -4.000000
 high_1-2/cycleTime             = 2500.000000
 
-medium_1/type              = 5MN Microwarpdrive II
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 4.000000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = 5MN Microwarpdrive II
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 5.526627
+medium_1/velocityBoost           = 452.662722
+medium_1/capacitorPeakLoad       = 4.000000
+medium_1/cycleTime               = 10000.000000
 
 low_1/type              = Small Armor Repairer II
 low_1/state             = active

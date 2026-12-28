@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 33.188429
 ship/passiveShieldRechargeRate               = 10.252000
 ship/shieldEffectiveBoostRate                = 598.084501
 ship/shieldBoostRate                         = 184.750000
-ship/velocityBoost                           = 539.120818
 ship/ehp                                     = 61823.697366
 ship/shieldThermalDamageEffectiveResonance   = 0.085215
 ship/shieldKineticDamageEffectiveResonance   = 0.063911
@@ -86,10 +85,12 @@ high_8/state             = active
 high_8/capacitorPeakLoad = 1.000000
 high_8/cycleTime         = 5000.000000
 
-medium_1/type              = Gist X-Type 500MN Microwarpdrive
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 32.000000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = Gist X-Type 500MN Microwarpdrive
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 6.391208
+medium_1/velocityBoost           = 539.120818
+medium_1/capacitorPeakLoad       = 32.000000
+medium_1/cycleTime               = 10000.000000
 
 medium_2/type              = Gist X-Type X-Large Shield Booster
 medium_2/state             = active

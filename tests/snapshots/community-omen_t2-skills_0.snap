@@ -10,7 +10,6 @@ ship/passiveShieldEffectiveRechargeRate      = 3.783251
 ship/passiveShieldRechargeRate               = 2.400000
 ship/armorEffectiveRepairRate                = 37.581699
 ship/armorRepairRate                         = 17.250000
-ship/velocityBoost                           = 394.531250
 ship/ehp                                     = 12877.870860
 ship/shieldThermalDamageEffectiveResonance   = 0.175000
 ship/shieldKineticDamageEffectiveResonance   = 0.131250
@@ -92,10 +91,12 @@ high_1-5/trackingSpeed                = 20.160000
 high_1-5/entityFlyRange               = 250.000000
 high_1-5/charge/type                  = Conflagration M
 
-medium_1/type              = 50MN Quad LiF Restrained Microwarpdrive
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 18.000000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = 50MN Quad LiF Restrained Microwarpdrive
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 4.945312
+medium_1/velocityBoost           = 394.531250
+medium_1/capacitorPeakLoad       = 18.000000
+medium_1/cycleTime               = 10000.000000
 
 medium_2/type              = Warp Disruptor II
 medium_2/state             = active

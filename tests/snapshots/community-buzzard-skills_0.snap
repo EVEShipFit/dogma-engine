@@ -10,7 +10,6 @@ ship/upgradeFree                             = 150.000000
 ship/scanStrength                            = 24.000000
 ship/passiveShieldEffectiveRechargeRate      = 3.017143
 ship/passiveShieldRechargeRate               = 2.112000
-ship/velocityBoost                           = 427.966102
 ship/ehp                                     = 1712.081351
 ship/shieldThermalDamageEffectiveResonance   = 0.175000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
@@ -105,10 +104,12 @@ medium_4/scanMagnetometricStrengthPercent = 0.000000
 medium_4/scanRadarStrengthPercent         = 0.000000
 medium_4/charge/type                      = Targeting Range Script
 
-medium_5/type              = 5MN Y-T8 Compact Microwarpdrive
-medium_5/state             = active
-medium_5/capacitorPeakLoad = 4.500000
-medium_5/cycleTime         = 10000.000000
+medium_5/type                    = 5MN Y-T8 Compact Microwarpdrive
+medium_5/state                   = active
+medium_5/velocityBoostMultiplier = 5.279661
+medium_5/velocityBoost           = 427.966102
+medium_5/capacitorPeakLoad       = 4.500000
+medium_5/cycleTime               = 10000.000000
 
 low_1-2/type  = Inertial Stabilizers II
 low_1-2/state = online
