@@ -33,7 +33,6 @@ ship/droneActive                                   = 2.000000
 ship/powerFree                                     = 420000.000000
 ship/cpuFree                                       = 1200.000000
 ship/capacitorDepletesIn                           = -1.000000
-ship/capacitorPeakDeltaPercentage                  = 100.000000
 ship/capacitorPeakDelta                            = 37.500000
 ship/capacitorPeakRecharge                         = 37.500000
 ship/alignTime                                     = 77.632486

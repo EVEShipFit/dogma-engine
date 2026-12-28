@@ -31,7 +31,6 @@ ship/armorDamageEffectiveResonance           = 0.421094
 ship/powerFree                               = 19900.000000
 ship/cpuFree                                 = 655.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 100.000000
 ship/capacitorPeakDelta                      = 31.250000
 ship/capacitorPeakRecharge                   = 31.250000
 ship/alignTime                               = 10.276767

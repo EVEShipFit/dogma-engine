@@ -138,7 +138,6 @@ high_2/type                  = Modulated Deep Core Miner II
 high_2/state                 = active
 high_2/speedWithReload       = 45000.010000
 high_2/speedOfReload         = 0.010000
-high_2/chargeAmount          = 1.000000
 high_2/capacitorPeakLoad     = 0.408889
 high_2/cycleTime             = 45000.000000
 high_2/capacitorNeed         = 18.400000
