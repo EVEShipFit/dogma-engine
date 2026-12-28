@@ -472,6 +472,11 @@ impl Pass for PassTwo {
          * deployable none. */
         let piloted = objects.ship.category_id == CATEGORY_SHIP;
 
+        /* Collect skills before items so character skills consistently precede
+         * implants, boosters, rigs, and modules. */
+        for (index, skill) in objects.skills.iter_mut().enumerate() {
+            skill.collect_effects(info, Object::Skill(index), !piloted, &mut effects);
+        }
         for (index, item) in objects.items.iter_mut().enumerate() {
             if !piloted && item.is_on_char() {
                 item.state = ItemState::Passive;
@@ -485,9 +490,6 @@ impl Pass for PassTwo {
             if let Some(charge) = &mut item.charge {
                 charge.collect_effects(info, Object::Charge(index), false, &mut effects);
             }
-        }
-        for (index, skill) in objects.skills.iter_mut().enumerate() {
-            skill.collect_effects(info, Object::Skill(index), !piloted, &mut effects);
         }
 
         let item_skills: Vec<_> = objects

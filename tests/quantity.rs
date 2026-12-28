@@ -169,7 +169,7 @@ fn unpenalised_post_percent_stack() {
         &Options::default(),
     );
     let expected =
-        (62.0 * (1.0 + 1.0_f64 / 100.0).powf(3.0) * (100.0 + 25.0) / 100.0 * 100.0).round() / 100.0;
+        (62.0 * (100.0 + 25.0) / 100.0 * (1.0 + 1.0_f64 / 100.0).powf(3.0) * 100.0).round() / 100.0;
     assert_eq!(stacked.ship.attributes[&power_output].value, expected);
 
     let (_, huge) = calculate(

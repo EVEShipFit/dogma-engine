@@ -31,6 +31,7 @@ mod rig_offline;
 mod security_status;
 mod ship_in_drone_bay;
 mod ship_in_slot;
+mod skill_order;
 mod spool;
 mod stacking_per_operator;
 mod structure_bonus;

@@ -15,8 +15,7 @@ Small Energy Burst Aerator II
 "#;
 
 /* Base powerOutput = 62, Power Grid Management V (+25%), implant (+1%):
- * 62 * 101 / 100 * 125 / 100 = 78.275_f64 (> 78.275 exact) -> 78.28 MW,
- * instead of 78.27499999999999 -> 78.27 MW. */
+ * 62 * 125 / 100 * 101 / 100 = 78.275_f64 (> 78.275 exact) -> 78.28 MW. */
 const OUTPUT_UP: &str = r#"%esf/1
 Retribution "PostPercent output up"
 
@@ -24,7 +23,7 @@ Inherent Implants 'Squire' Power Grid Management EG-601
 "#;
 
 /* Base powerOutput = 37, Power Grid Management V (+25%), implant (+2%):
- * 37 * 102 / 100 * 125 / 100 = 47.175_f64 (< 47.175 exact) -> 47.17 MW,
+ * 37 * 125 / 100 * 102 / 100 = 47.175_f64 (< 47.175 exact) -> 47.17 MW,
  * instead of 47.175000000000004 -> 47.18 MW. */
 const OUTPUT_DOWN: &str = r#"%esf/1
 Breacher "PostPercent output down"
