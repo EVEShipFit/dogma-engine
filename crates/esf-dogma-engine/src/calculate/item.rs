@@ -169,13 +169,15 @@ impl EffectCategory {
         }
     }
 
+    /// The lowest item state at which an effect of this category runs.
+    pub fn min_state(self) -> ItemState {
+        /* Categories without an explicit state run the moment the item is active. */
+        self.required_state().unwrap_or(ItemState::Active)
+    }
+
     /// Whether an effect of this category runs on an item in `state`.
     pub fn runs_at(self, state: ItemState) -> bool {
-        match self.required_state() {
-            Some(required) => state >= required,
-            /* Asks for no state, so it runs the moment the item is active. */
-            None => state.is_active(),
-        }
+        state >= self.min_state()
     }
 }
 

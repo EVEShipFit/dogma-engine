@@ -261,6 +261,32 @@ fn collect_buff_effects(info: &impl Info, buffs: &[ProjectedBuff], effects: &mut
     }
 }
 
+fn same_modifier_source(left: Origin, right: Origin) -> bool {
+    match (left, right) {
+        (
+            Origin::Effect {
+                source: left_source,
+                attribute_id: left_attribute,
+                ..
+            },
+            Origin::Effect {
+                source: right_source,
+                attribute_id: right_attribute,
+                ..
+            },
+        ) => left_source == right_source && left_attribute == right_attribute,
+        (
+            Origin::Buff {
+                buff_id: left_id, ..
+            },
+            Origin::Buff {
+                buff_id: right_id, ..
+            },
+        ) => left_id == right_id,
+        _ => false,
+    }
+}
+
 impl Item {
     fn required_skills(&self) -> BTreeSet<i32> {
         ATTRIBUTE_SKILLS
@@ -279,14 +305,44 @@ impl Item {
         effect: &Pass2Effect,
     ) {
         let attr = info.get_dogma_attribute(attribute_id);
+        let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
+            Attribute::new(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
+        });
+
+        /* EVE attributes (positive ids) deduplicate incoming modifiers per
+         * operator by source attribute, so the same source attribute and
+         * operator applies at most once. When two effects on the same source
+         * share both, keep the one that runs at the lowest item state.
+         * Synthetic attributes added by sde-patched (negative ids) encode
+         * formulas as modifier sequences and may legitimately repeat a
+         * constant (e.g. alignTime dividing by thousand twice). */
+        if attribute_id > 0
+            && let Some(existing) = attribute.effects.iter_mut().find(|existing| {
+                existing.operator == effect.operator
+                    && same_modifier_source(existing.origin, effect.origin)
+            })
+        {
+            if let (
+                Origin::Effect {
+                    source_category: existing_category,
+                    ..
+                },
+                Origin::Effect {
+                    source_category: new_category,
+                    ..
+                },
+            ) = (existing.origin, effect.origin)
+                && new_category.min_state() < existing_category.min_state()
+            {
+                existing.origin = effect.origin;
+            }
+            return;
+        }
 
         /* Penalties are only count when an attribute is not stackable and when the item is not in the exempt category. */
         let stackable = attr.is_some_and(|attr| attr.stackable());
         let penalty = !stackable && !EXEMPT_PENALTY_CATEGORY_IDS.contains(&source_category_id);
 
-        let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
-            Attribute::new(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
-        });
         attribute.effects.push(Effect {
             origin: effect.origin,
             operator: effect.operator,

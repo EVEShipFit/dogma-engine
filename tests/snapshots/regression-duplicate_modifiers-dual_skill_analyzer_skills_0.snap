@@ -1,0 +1,63 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Chremoas
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 21.000000
+ship/passiveShieldEffectiveRechargeRate      = 3.636364
+ship/passiveShieldRechargeRate               = 2.000000
+ship/ehp                                     = 2350.786176
+ship/shieldThermalDamageEffectiveResonance   = 0.150000
+ship/shieldKineticDamageEffectiveResonance   = 0.150000
+ship/shieldExplosiveDamageEffectiveResonance = 0.125000
+ship/shieldEmDamageEffectiveResonance        = 0.125000
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.121875
+ship/armorKineticDamageEffectiveResonance    = 0.187500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.050000
+ship/shieldEhp                               = 909.090909
+ship/hullEhp                                 = 671.641791
+ship/armorEhp                                = 770.053476
+ship/shieldDamageEffectiveResonance          = 0.550000
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.584375
+ship/powerFree                               = 44.000000
+ship/cpuFree                                 = 245.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDelta                      = 3.650000
+ship/capacitorPeakRecharge                   = 3.650000
+ship/alignTime                               = 4.022472
+ship/powerLoad                               = 1.000000
+ship/cpuLoad                                 = 30.000000
+ship/shipBonusMF                             = 0.000000
+ship/shipBonusGF                             = 0.000000
+ship/eliteBonusCovertOps1                    = 0.000000
+ship/warpSpeedMultiplier                     = 12.000000
+ship/eliteBonusCovertOps2                    = 0.000000
+
+medium_1/type                  = Zeugma Integrated Analyzer
+medium_1/state                 = online
+medium_1/accessDifficultyBonus = 0.000000
+medium_1/virusStrength         = 40.000000
+
+ship                                = skill Minmatar Frigate needs 5 has 0
+ship                                = skill Gallente Frigate needs 5 has 0
+ship                                = skill Covert Ops needs 1 has 0
+ship                                = skill Spaceship Command needs 3 has 0
+ship                                = skill Electronics Upgrades needs 5 has 0
+ship                                = skill CPU Management needs 2 has 0
+ship                                = skill Power Grid Management needs 2 has 0
+medium_1/Zeugma Integrated Analyzer = skill Archaeology needs 5 has 0
+medium_1/Zeugma Integrated Analyzer = skill Hacking needs 5 has 0
+medium_1/Zeugma Integrated Analyzer = skill Science needs 3 has 0
+medium_1/Zeugma Integrated Analyzer = skill Survey needs 3 has 0
+medium_1/Zeugma Integrated Analyzer = skill Electronics Upgrades needs 3 has 0
+medium_1/Zeugma Integrated Analyzer = skill CPU Management needs 2 has 0
+medium_1/Zeugma Integrated Analyzer = skill Power Grid Management needs 2 has 0
