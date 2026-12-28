@@ -40,5 +40,6 @@ mod structure_bonus;
 mod structure_stats;
 mod subsystem_online;
 mod tactical_modes;
+mod unpenalized_mul;
 mod unpiloted;
 mod zero_cycle_time;
