@@ -20,27 +20,26 @@ fn rounded_attribute_ids_match_sde() {
     }
 }
 
-const RUPTURE_TURRETS: &str = r#"%esf/1
-Rupture "Power rounding"
+const OMEN_LASERS: &str = r#"%esf/1
+Omen "Power rounding"
 
-4x 220mm Medium Prototype Automatic Cannon
+5x Focused Medium Pulse Laser II
 
-Medium Projectile Ambit Extension I
-Medium Projectile Burst Aerator I
+2x Medium Energy Locus Coordinator II
 "#;
 
 #[test]
 fn module_power_rounds_before_summing_into_power_load() {
-    let (_, calculation) = calculate(RUPTURE_TURRETS, all(5), |_| {}, &Options::default());
+    let (_, calculation) = calculate(OMEN_LASERS, all(5), |_| {}, &Options::default());
     let power = info().attribute_name_to_id("power").unwrap();
     let power_load = info().attribute_name_to_id("powerLoad").unwrap();
 
-    /* Each cannon is 100 * 1.05 * 1.05 * 0.9 = 99.22500000000001 -> 99.23.
-     * Summing the 4 rounded values gives 396.92 rather than 4 * 99.225 = 396.90. */
-    for item in &calculation.items[..4] {
-        assert_eq!(item.attributes[&power].value, 99.23);
+    /* Each laser is 125 * 0.9 * 1.05 * 1.05 = 124.03125 -> 124.03.
+     * Summing the 5 rounded values gives 620.15 rather than 5 * 124.03125 = 620.15625 (-> 620.16). */
+    for item in &calculation.items[..5] {
+        assert_eq!(item.attributes[&power].value, 124.03);
     }
-    assert_eq!(calculation.ship.attributes[&power_load].value, 396.92);
+    assert_eq!(calculation.ship.attributes[&power_load].value, 620.15);
 }
 
 const STABBER_ACR: &str = r#"%esf/1
