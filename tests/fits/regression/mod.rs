@@ -4,6 +4,7 @@ mod ancillary_repair;
 mod attribute_cap;
 mod beacons;
 mod boosters;
+mod buff_order;
 mod burst_projector;
 mod capacitor_booster;
 mod capacitor_stable;
