@@ -1,5 +1,6 @@
 use strum::IntoEnumIterator;
 
+use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
 use super::item::{Attribute, EffectOperator, Item, Origin};
 use super::output::{Source, SourceRef};
 use super::{Info, Objects, Pass};
@@ -18,6 +19,32 @@ const OPERATOR_HAS_PENALTY: [EffectOperator; 5] = [
 ];
 
 mod reactive_hardener;
+
+/* At or above 2^46, ulp(value) >= 2^-6 = 0.015625 > 2 * 0.005, so every f64 is
+ * already closer to itself than to any other f64 after 2-decimal rounding. */
+const MAX_ROUNDABLE_TWO_DECIMALS: f64 = (1u64 << 46) as f64;
+
+/* Round half away from zero to 2 decimal places on the exact IEEE-754 value.
+ * Scaling naively by 100.0 double-rounds values just below a midpoint; using
+ * FMA gives the exact error-free product a * 100 == p + e. */
+fn round_two_decimals(value: f64) -> f64 {
+    let a = value.abs();
+    if !value.is_finite() || a >= MAX_ROUNDABLE_TWO_DECIMALS {
+        return value;
+    }
+
+    let p = a * 100.0;
+    let e = a.mul_add(100.0, -p);
+    let floor = p.floor();
+    let frac = p - floor;
+    let rounded = if frac > 0.5 || (frac == 0.5 && e >= 0.0) || e >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    };
+
+    (rounded / 100.0).copysign(value)
+}
 
 pub struct PassThree {}
 
@@ -244,6 +271,10 @@ impl Attribute {
             }
         }
 
+        if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
+            current_value = round_two_decimals(current_value);
+        }
+
         self.value.set(Some(current_value));
         if objects.sources {
             self.sources.replace(sources);
@@ -312,5 +343,88 @@ mod tests {
         assert!(stack(8) > stack(7));
         assert_eq!(stack(9), stack(8));
         assert_eq!(stack(1_000_000), stack(8));
+    }
+
+    #[test]
+    fn rounds_half_away_from_zero() {
+        /* Exact binary midpoints: round half away from zero, not half to even. */
+        assert_eq!(round_two_decimals(0.125), 0.13);
+        assert_eq!(round_two_decimals(0.375), 0.38);
+        assert_eq!(round_two_decimals(0.625), 0.63);
+        assert_eq!(round_two_decimals(0.875), 0.88);
+        assert_eq!(round_two_decimals(983.125), 983.13);
+        assert_eq!(round_two_decimals(-0.125), -0.13);
+        assert_eq!(round_two_decimals(-0.375), -0.38);
+        assert_eq!(round_two_decimals(-983.125), -983.13);
+    }
+
+    #[test]
+    fn avoids_double_rounding_below_midpoint() {
+        /* 11 * 90 / 100 * 105 / 100 has exact binary value 10.39499999999999957...
+         * Naive (val * 100.0).round() / 100.0 multiplies to 1039.5 and wrongly
+         * rounds up to 10.40 instead of 10.39. */
+        let below: f64 = 11.0 * 90.0 / 100.0 * 105.0 / 100.0;
+        assert_eq!((below * 100.0).round() / 100.0, 10.40);
+        assert_eq!(round_two_decimals(below), 10.39);
+        assert_eq!(round_two_decimals(-below), -10.39);
+
+        /* The next f64 up is strictly above 10.395 and rounds up to 10.40. */
+        let above = below.next_up();
+        assert_eq!(round_two_decimals(above), 10.40);
+        assert_eq!(round_two_decimals(-above), -10.40);
+
+        /* 0.005 in IEEE-754 is slightly above 1/200 and rounds away from zero. */
+        assert_eq!(round_two_decimals(0.005), 0.01);
+        assert_eq!(round_two_decimals(-0.005), -0.01);
+        assert_eq!(round_two_decimals(0.005_f64.next_down()), 0.0);
+    }
+
+    #[test]
+    fn preserves_sign_and_already_rounded_values() {
+        for value in [0.0, 0.01, 10.39, 10.40, 123_456.78] {
+            assert_eq!(round_two_decimals(value), value);
+            assert_eq!(round_two_decimals(-value), -value);
+        }
+
+        assert!(round_two_decimals(0.0).is_sign_positive());
+        assert!(round_two_decimals(-0.0).is_sign_negative());
+        assert_eq!(round_two_decimals(-0.004), 0.0);
+        assert!(round_two_decimals(-0.004).is_sign_negative());
+        assert_eq!(round_two_decimals(0.004), 0.0);
+        assert!(round_two_decimals(0.004).is_sign_positive());
+    }
+
+    #[test]
+    fn handles_large_and_non_finite_values() {
+        /* Between 2^52 / 100 and 2^46, p = a * 100 is an integer with |e| <= 0.5. */
+        assert_eq!(
+            round_two_decimals(45_035_996_273_705.125),
+            45_035_996_273_705.13
+        );
+        assert_eq!(
+            round_two_decimals(-45_035_996_273_705.125),
+            -45_035_996_273_705.13
+        );
+        assert_eq!(
+            round_two_decimals(45_035_996_273_705.375),
+            45_035_996_273_705.38
+        );
+
+        /* At and above 2^46 (including >= 1e14), values are unchanged. */
+        for value in [
+            (1u64 << 46) as f64,
+            95_000_000_000_000.0 + 0.03125,
+            1e14,
+            -1e14,
+            1e20,
+            f64::MAX,
+            f64::MIN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+        ] {
+            assert_eq!(round_two_decimals(value), value);
+        }
+
+        assert!(round_two_decimals(f64::NAN).is_nan());
     }
 }
