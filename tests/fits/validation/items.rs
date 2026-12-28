@@ -1,6 +1,6 @@
 //! What the ship itself refuses to carry.
 
-use crate::harness::{all, beacon};
+use crate::harness::{all, beacon, outgoing};
 
 const RIG_SIZE: &str = r#"%esf/1
 Rifter "Rig size"
@@ -123,6 +123,42 @@ Covert Ops Cloaking Device II
 Cynosural Field Generator I
 "#;
 
+const RORQUAL_PANIC: &str = r#"%esf/1
+Rorqual "PANIC"
+
+Pulse Activated Nexus Invulnerability Core
+"#;
+
+/* Under PANIC, active weapons and entosis links are blocked, while inactive
+ * weapons and active non-weapon modules stay valid. */
+const PANIC_FLEETMATE: &str = r#"%esf/1
+Typhoon "PANIC fleetmate"
+
+Small Focused Pulse Laser II
+Heavy Missile Launcher II !on
+Entosis Link I
+
+100MN Afterburner II
+
+Damage Control II
+"#;
+
+const WARP_SCRAMBLER: &str = r#"%esf/1
+Rifter "Warp scrambler"
+
+Warp Scrambler II
+"#;
+
+/* A warp scrambler blocks microwarpdrive activation while leaving weapons
+ * unaffected. */
+const SCRAMBLED_SHIP: &str = r#"%esf/1
+Rupture "Scrambled"
+
+425mm AutoCannon II
+
+50MN Microwarpdrive II
+"#;
+
 validation! {
     rig_size = RIG_SIZE, skills: all(5);
     capital_item = CAPITAL, skills: all(5);
@@ -140,4 +176,10 @@ validation! {
     };
     cloak_with_lance = CLOAK_WITH_LANCE, skills: all(5);
     cloak_with_cyno = CLOAK_WITH_CYNO, skills: all(5);
+    activation_blocked_panic = PANIC_FLEETMATE, skills: all(5), edit: |fit| {
+        fit.incoming.extend(outgoing(RORQUAL_PANIC, all(5)));
+    };
+    activation_blocked_warp_scrambler = SCRAMBLED_SHIP, skills: all(5), edit: |fit| {
+        fit.incoming.extend(outgoing(WARP_SCRAMBLER, all(5)));
+    };
 }

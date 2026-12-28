@@ -1,0 +1,6 @@
+---
+source: tests/harness/case.rs
+expression: "validate_fit(text, skills, edit)"
+---
+high_1/Small Focused Pulse Laser II = activation_blocked
+high_3/Entosis Link I               = activation_blocked

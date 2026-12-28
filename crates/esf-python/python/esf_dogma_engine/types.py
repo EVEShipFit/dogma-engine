@@ -419,6 +419,7 @@ class _PlainRule(TypedDict):
         "ship_item",
         "active_while_cloaked",
         "cannot_cloak",
+        "activation_blocked",
         "not_a_hull",
         "not_a_mode",
         "charge_group",

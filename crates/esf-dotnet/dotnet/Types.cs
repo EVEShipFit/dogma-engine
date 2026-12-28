@@ -342,6 +342,7 @@ public abstract record Target
 [JsonDerivedType(typeof(ShipItem), "ship_item")]
 [JsonDerivedType(typeof(ActiveWhileCloaked), "active_while_cloaked")]
 [JsonDerivedType(typeof(CannotCloak), "cannot_cloak")]
+[JsonDerivedType(typeof(ActivationBlocked), "activation_blocked")]
 [JsonDerivedType(typeof(NotAHull), "not_a_hull")]
 [JsonDerivedType(typeof(NotAMode), "not_a_mode")]
 [JsonDerivedType(typeof(ChargeGroup), "charge_group")]
@@ -370,6 +371,7 @@ public abstract record Rule
     public sealed record ShipItem : Rule;
     public sealed record ActiveWhileCloaked : Rule;
     public sealed record CannotCloak : Rule;
+    public sealed record ActivationBlocked : Rule;
     public sealed record NotAHull : Rule;
     public sealed record NotAMode : Rule;
     public sealed record ChargeGroup : Rule;
