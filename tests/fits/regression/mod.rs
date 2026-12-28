@@ -11,6 +11,7 @@ mod character_post_percent;
 mod charged_repair;
 mod damage_profile;
 mod drone_stack_state;
+mod duplicate_modifiers;
 mod fighters;
 mod implants;
 mod location_bonus_not_on_drones;
