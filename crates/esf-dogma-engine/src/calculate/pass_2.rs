@@ -422,10 +422,10 @@ impl Item {
                     continue;
                 };
 
-                /* If the origin is an Item(), the domain is OtherID, but there is no charge, skip the effect. */
+                /* Passive effects on a module do not apply to its charge, and OtherID needs a charge. */
                 if matches!(origin, Object::Item(_))
                     && modifier.domain() == eve::ModifierDomain::OtherID
-                    && self.charge.is_none()
+                    && (self.charge.is_none() || category == EffectCategory::Passive)
                 {
                     continue;
                 }

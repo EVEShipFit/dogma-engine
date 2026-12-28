@@ -26,6 +26,7 @@ mod no_recharge;
 mod nosferatu_income;
 mod owner_bonus_not_on_modules;
 mod panic;
+mod passive_module_other_id;
 mod post_percent;
 mod projection;
 mod quantity_with_x_in_name;
