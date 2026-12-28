@@ -149,10 +149,7 @@ pub fn calculate(info: &impl Info, fit: &Fit, options: &Options) -> Calculation 
         calculate_with_bursts(info, fit, options)
     } else {
         let objects = pass_1::PassOne::pass(info, fit);
-        Calculation {
-            outgoing: Projection::default(),
-            ..Calculation::new(info, &objects)
-        }
+        Calculation::new(&objects, Projection::default())
     };
 
     if options.validate {
@@ -163,22 +160,27 @@ pub fn calculate(info: &impl Info, fit: &Fit, options: &Options) -> Calculation 
 }
 
 fn calculate_with_bursts(info: &impl Info, fit: &Fit, options: &Options) -> Calculation {
-    let calculation = calculate_once(info, fit, options);
+    let (calculation, self_buffs) = calculate_once(info, fit, options);
 
     /* A burst reaches the whole fleet, and the ship running it is part of that
-     * fleet. How strong it is only shows once calculated, so the fit is done
-     * over with its own buffs handed back to it. */
-    if calculation.outgoing.buffs.is_empty() {
+     * fleet; a ship-domain effect buff applies to the fit itself. How strong
+     * either is only shows once calculated, so the fit is done over with its
+     * own buffs handed back to it. */
+    if self_buffs.is_empty() {
         return calculation;
     }
 
     let mut fit = fit.clone();
-    fit.incoming.buffs.extend(calculation.outgoing.buffs);
+    fit.incoming.buffs.extend(self_buffs);
 
-    calculate_once(info, &fit, options)
+    calculate_once(info, &fit, options).0
 }
 
-fn calculate_once(info: &impl Info, fit: &Fit, options: &Options) -> Calculation {
+fn calculate_once(
+    info: &impl Info,
+    fit: &Fit,
+    options: &Options,
+) -> (Calculation, Vec<ProjectedBuff>) {
     let mut objects = pass_1::PassOne::pass(info, fit);
     objects.sources = options.sources;
 
@@ -186,5 +188,6 @@ fn calculate_once(info: &impl Info, fit: &Fit, options: &Options) -> Calculation
     pass_3::PassThree::pass(info, &mut objects);
     pass_4::PassFour::pass(info, &mut objects);
 
-    Calculation::new(info, &objects)
+    let (outgoing, self_buffs) = outgoing::outgoing(info, &objects);
+    (Calculation::new(&objects, outgoing), self_buffs)
 }
