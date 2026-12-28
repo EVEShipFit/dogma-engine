@@ -158,6 +158,8 @@ fn dump_rule(info: &impl Info, rule: Rule) -> String {
             used,
             allowed,
         } => format!("max_type {} {used} of {allowed}", type_name(info, type_id)),
+        Rule::ActiveWhileCloaked => "active_while_cloaked".to_string(),
+        Rule::CannotCloak => "cannot_cloak".to_string(),
         Rule::NotAHull => "not_a_hull".to_string(),
         Rule::NotAMode => "not_a_mode".to_string(),
         Rule::NotASkill { type_id } => format!("not_a_skill {}", type_name(info, type_id)),

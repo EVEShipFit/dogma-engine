@@ -146,6 +146,10 @@ pub enum Rule {
         /// How many may be.
         allowed: u32,
     },
+    /// A module is active while a cloaking device is active.
+    ActiveWhileCloaked,
+    /// A cloaking device is active on a ship that cannot cloak.
+    CannotCloak,
     /// The hull is not a ship, structure, container or deployable.
     NotAHull,
     /// The mode is not a tactical mode.

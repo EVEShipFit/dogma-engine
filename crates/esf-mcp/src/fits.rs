@@ -250,6 +250,8 @@ impl Game {
                 "{used} of {} fitted, {allowed} allowed",
                 self.type_name(type_id)
             ),
+            Rule::ActiveWhileCloaked => "cannot be active while cloaked".to_string(),
+            Rule::CannotCloak => "the ship cannot cloak".to_string(),
             Rule::NotAHull => "not a ship, structure, container or deployable".to_string(),
             Rule::NotAMode => "the mode is not a tactical mode".to_string(),
             Rule::NotASkill { type_id } => format!("{} is not a skill", self.type_name(type_id)),

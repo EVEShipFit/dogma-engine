@@ -399,6 +399,8 @@ sealed interface Rule {
     @Serializable @SerialName("capital_item") data object CapitalItem : Rule
     @Serializable @SerialName("structure_item") data object StructureItem : Rule
     @Serializable @SerialName("ship_item") data object ShipItem : Rule
+    @Serializable @SerialName("active_while_cloaked") data object ActiveWhileCloaked : Rule
+    @Serializable @SerialName("cannot_cloak") data object CannotCloak : Rule
     @Serializable @SerialName("not_a_hull") data object NotAHull : Rule
     @Serializable @SerialName("not_a_mode") data object NotAMode : Rule
     @Serializable @SerialName("charge_group") data object ChargeGroup : Rule

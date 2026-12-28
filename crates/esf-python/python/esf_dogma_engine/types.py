@@ -417,6 +417,8 @@ class _PlainRule(TypedDict):
         "capital_item",
         "structure_item",
         "ship_item",
+        "active_while_cloaked",
+        "cannot_cloak",
         "not_a_hull",
         "not_a_mode",
         "charge_group",
