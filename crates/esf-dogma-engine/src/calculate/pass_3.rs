@@ -69,6 +69,17 @@ struct Values {
     negative: Vec<(f64, Option<usize>)>,
 }
 
+fn apply_unpenalized_mul(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
+    for &(multiplier, quantity) in modifiers {
+        if quantity == 1 {
+            value *= multiplier;
+        } else {
+            value *= multiplier.powf(f64::from(quantity));
+        }
+    }
+    value
+}
+
 fn apply_unpenalized_div(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
     for &(divisor, quantity) in modifiers {
         if quantity == 1 {
@@ -207,20 +218,6 @@ impl Attribute {
                     continue;
                 }
 
-                /* Simplify the values so we can do the math easier later on;
-                 * PreDiv, PostDiv, and PostPercent keep the raw value for unpenalized modifiers. */
-                let source_value = match operator {
-                    EffectOperator::PreAssign => source_value,
-                    EffectOperator::PreMul => source_value - 1.0,
-                    EffectOperator::PreDiv => source_value,
-                    EffectOperator::ModAdd => source_value,
-                    EffectOperator::ModSub => -source_value,
-                    EffectOperator::PostMul => source_value - 1.0,
-                    EffectOperator::PostDiv => source_value,
-                    EffectOperator::PostPercent => source_value,
-                    EffectOperator::PostAssign => source_value,
-                };
-
                 if !effect.penalty || !OPERATOR_HAS_PENALTY.contains(&effect.operator) {
                     if effect.quantity > 0 {
                         if from_char && operator == EffectOperator::PostPercent {
@@ -236,9 +233,10 @@ impl Attribute {
                 }
 
                 let source_value = match operator {
+                    EffectOperator::PreMul | EffectOperator::PostMul => source_value - 1.0,
                     EffectOperator::PreDiv | EffectOperator::PostDiv => 1.0 / source_value - 1.0,
                     EffectOperator::PostPercent => source_value / 100.0,
-                    _ => source_value,
+                    _ => unreachable!(),
                 };
 
                 /* Check whether stacking penalty counts; negative and positive values have their own penalty. */
@@ -297,10 +295,7 @@ impl Attribute {
                 }
 
                 EffectOperator::PreMul | EffectOperator::PostMul => {
-                    for (value, quantity) in values.unpenalized {
-                        current_value *= (1.0 + value).powf(f64::from(quantity));
-                    }
-
+                    current_value = apply_unpenalized_mul(current_value, &values.unpenalized);
                     current_value =
                         apply_penalized(current_value, &mut values.positive, &mut sources);
                     current_value =
@@ -324,9 +319,18 @@ impl Attribute {
                         apply_penalized(current_value, &mut values.negative, &mut sources);
                 }
 
-                EffectOperator::ModAdd | EffectOperator::ModSub => {
+                EffectOperator::ModAdd => {
                     for (value, quantity) in values.unpenalized {
                         current_value += value * f64::from(quantity);
+                    }
+
+                    assert!(values.positive.is_empty());
+                    assert!(values.negative.is_empty());
+                }
+
+                EffectOperator::ModSub => {
+                    for (value, quantity) in values.unpenalized {
+                        current_value -= value * f64::from(quantity);
                     }
 
                     assert!(values.positive.is_empty());
