@@ -92,15 +92,27 @@ fn apply_post_percent(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
 }
 
 /* Skills and implants are cached together on the character and applied to the
- * ship as a single PostPercent modifier. */
+ * ship as a single PostPercent modifier, combined pairwise as
+ * ((100 + a) / 100) * ((100 + b) / 100) * 100 - 100. */
 fn apply_char_post_percent(value: f64, modifiers: &[(f64, u32)]) -> f64 {
-    match modifiers {
-        [] => value,
-        [(pct, 1)] => value * (100.0 + pct) / 100.0,
-        modifiers => {
-            let combined = apply_post_percent(1.0, modifiers) * 100.0 - 100.0;
-            value * (100.0 + combined) / 100.0
+    let mut combined = None;
+    for &(pct, quantity) in modifiers {
+        if quantity == 0 {
+            continue;
         }
+        let next = if quantity == 1 {
+            pct
+        } else {
+            ((100.0 + pct) / 100.0).powf(f64::from(quantity)) * 100.0 - 100.0
+        };
+        combined = Some(match combined {
+            None => next,
+            Some(prev) => ((100.0 + prev) / 100.0) * ((100.0 + next) / 100.0) * 100.0 - 100.0,
+        });
+    }
+    match combined {
+        None => value,
+        Some(combined) => value * (100.0 + combined) / 100.0,
     }
 }
 
