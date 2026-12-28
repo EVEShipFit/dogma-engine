@@ -14,6 +14,7 @@ mod drone_stack_state;
 mod duplicate_modifiers;
 mod fighters;
 mod implants;
+mod jump_portal;
 mod location_bonus_not_on_drones;
 mod module_in_fighter_tube;
 mod mutations;

@@ -7,7 +7,10 @@ use esf_dogma_engine::{
 };
 
 const GROUP_CLOAKING_DEVICE: i32 = 330;
+const GROUP_JUMP_PORTAL_GENERATOR: i32 = 590;
 const GROUP_MASS_ENTANGLER: i32 = 2008;
+const GROUP_COVERT_JUMP_PORTAL_GENERATOR: i32 = 4127;
+const GROUP_INDUSTRIAL_JUMP_PORTAL_GENERATOR: i32 = 4184;
 
 /// The tubes each class of squadron takes, as (role on the fighter, tubes on the ship).
 const FIGHTER_CLASSES: [(&str, &str); 3] = [
@@ -29,7 +32,7 @@ const DAMAGE_ATTRIBUTES: [&str; 4] = [
 /// - A ship with modes and none set starts in its first mode.
 /// - A module is in no higher a state than it can reach, so a passive module,
 ///   like a capacitor battery or a rig, is online, not active.
-/// - A cloak or mass entangler is online, not active.
+/// - A cloak, mass entangler, or jump portal generator is online, not active.
 /// - Of a group with a limit on how many can be online or active, like a
 ///   microwarpdrive and an afterburner, the first ones keep their state and
 ///   the rest go a state lower.
@@ -47,7 +50,16 @@ pub fn post_load(info: &impl InfoEsf, fit: &mut Fit) {
     for item in &mut fit.items {
         let group_id = info.get_type(item.type_id).map(|r#type| r#type.group_id());
         if in_rack(item.slot)
-            && matches!(group_id, Some(GROUP_CLOAKING_DEVICE | GROUP_MASS_ENTANGLER))
+            && matches!(
+                group_id,
+                Some(
+                    GROUP_CLOAKING_DEVICE
+                        | GROUP_JUMP_PORTAL_GENERATOR
+                        | GROUP_MASS_ENTANGLER
+                        | GROUP_COVERT_JUMP_PORTAL_GENERATOR
+                        | GROUP_INDUSTRIAL_JUMP_PORTAL_GENERATOR
+                )
+            )
         {
             item.state = item.state.min(State::Online);
         }
