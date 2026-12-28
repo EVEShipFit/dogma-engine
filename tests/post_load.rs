@@ -62,6 +62,18 @@ fn onlines_a_cloak() {
 }
 
 #[test]
+fn onlines_a_jump_portal_generator() {
+    for (ship, module) in [
+        ("Komodo", "Jump Portal Generator I"),
+        ("Marshal", "Covert Jump Portal Generator I"),
+        ("Rorqual", "Industrial Jump Portal Generator I"),
+    ] {
+        let eft = format!("[{ship}, Bridge]\n\n\n{module}");
+        assert_eq!(settle(&eft, all(5)), [item(module, 1, State::Online)]);
+    }
+}
+
+#[test]
 fn activates_one_propulsion_module() {
     let eft = "[Rifter, Prop]\n\n5MN Microwarpdrive II\n1MN Afterburner II";
     assert_eq!(
