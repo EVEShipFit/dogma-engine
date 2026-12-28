@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 5.925926
 ship/passiveShieldRechargeRate               = 3.400000
 ship/shieldEffectiveBoostRate                = 103.703704
 ship/shieldBoostRate                         = 59.500000
-ship/velocityBoost                           = 110.881135
 ship/ehp                                     = 8209.404747
 ship/shieldThermalDamageEffectiveResonance   = 0.180000
 ship/shieldKineticDamageEffectiveResonance   = 0.135000
@@ -91,10 +90,12 @@ high_1-5/speed                        = 5228.529536
 high_1-5/charge/type                  = Scourge Heavy Assault Missile
 high_1-5/charge/kineticDamage         = 118.043380
 
-medium_1/type              = 10MN Y-S8 Compact Afterburner
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 8.000000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = 10MN Y-S8 Compact Afterburner
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 2.108811
+medium_1/velocityBoost           = 110.881135
+medium_1/capacitorPeakLoad       = 8.000000
+medium_1/cycleTime               = 10000.000000
 
 medium_2/type              = Large C5-L Compact Shield Booster
 medium_2/state             = active

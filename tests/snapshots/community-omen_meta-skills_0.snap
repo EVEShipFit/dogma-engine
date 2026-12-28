@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 3.310345
 ship/passiveShieldRechargeRate               = 2.400000
 ship/armorEffectiveRepairRate                = 75.048953
 ship/armorRepairRate                         = 34.339638
-ship/velocityBoost                           = 104.166667
 ship/ehp                                     = 7609.312259
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
@@ -84,10 +83,12 @@ high_1-5/damageMultiplier             = 2.777982
 high_1-5/entityFlyRange               = 250.000000
 high_1-5/charge/type                  = Imperial Navy Multifrequency M
 
-medium_1/type              = 10MN Y-S8 Compact Afterburner
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 8.000000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = 10MN Y-S8 Compact Afterburner
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 2.041667
+medium_1/velocityBoost           = 104.166667
+medium_1/capacitorPeakLoad       = 8.000000
+medium_1/cycleTime               = 10000.000000
 
 medium_2/type  = Large Compact Pb-Acid Cap Battery
 medium_2/state = online

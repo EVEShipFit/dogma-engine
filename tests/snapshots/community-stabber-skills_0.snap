@@ -10,7 +10,6 @@ ship/upgradeFree                             = 150.000000
 ship/scanStrength                            = 13.000000
 ship/passiveShieldEffectiveRechargeRate      = 23.912088
 ship/passiveShieldRechargeRate               = 13.600000
-ship/velocityBoost                           = 461.890244
 ship/ehp                                     = 17229.090488
 ship/shieldThermalDamageEffectiveResonance   = 0.175000
 ship/shieldKineticDamageEffectiveResonance   = 0.131250
@@ -134,10 +133,12 @@ high_5-6/barrageDmgMultiplier         = 3.314212
 high_5-6/barrageFalloff               = 17879.400000
 high_5-6/charge/type                  = Barrage M
 
-medium_1/type              = 50MN Cold-Gas Enduring Microwarpdrive
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 13.000000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = 50MN Cold-Gas Enduring Microwarpdrive
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 5.618902
+medium_1/velocityBoost           = 461.890244
+medium_1/capacitorPeakLoad       = 13.000000
+medium_1/cycleTime               = 10000.000000
 
 medium_2-3/type  = Large Shield Extender II
 medium_2-3/state = online

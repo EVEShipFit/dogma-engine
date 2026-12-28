@@ -11,7 +11,6 @@ ship/passiveShieldEffectiveRechargeRate      = 18.226131
 ship/passiveShieldRechargeRate               = 6.400000
 ship/shieldEffectiveBoostRate                = 354.706307
 ship/shieldBoostRate                         = 124.553057
-ship/velocityBoost                           = 128.424658
 ship/ehp                                     = 16088.742840
 ship/shieldThermalDamageEffectiveResonance   = 0.096867
 ship/shieldKineticDamageEffectiveResonance   = 0.072651
@@ -94,10 +93,12 @@ medium_1/cycleTime         = 10000.000000
 medium_2/type  = Republic Fleet Large Cap Battery
 medium_2/state = online
 
-medium_3/type              = 10MN Monopropellant Enduring Afterburner
-medium_3/state             = active
-medium_3/capacitorPeakLoad = 6.000000
-medium_3/cycleTime         = 10000.000000
+medium_3/type                    = 10MN Monopropellant Enduring Afterburner
+medium_3/state                   = active
+medium_3/velocityBoostMultiplier = 2.284247
+medium_3/velocityBoost           = 128.424658
+medium_3/capacitorPeakLoad       = 6.000000
+medium_3/cycleTime               = 10000.000000
 
 medium_4/type              = Multispectrum Shield Hardener II
 medium_4/state             = active

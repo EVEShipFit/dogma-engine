@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 1.931034
 ship/passiveShieldRechargeRate               = 1.400000
 ship/armorEffectiveRepairRate                = 22.716049
 ship/armorRepairRate                         = 15.333333
-ship/velocityBoost                           = 119.822485
 ship/ehp                                     = 1895.141152
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
@@ -70,10 +69,12 @@ high_1-2/capacitorTransferRate = 4.000000
 high_1-2/capacitorPeakLoad     = -4.000000
 high_1-2/cycleTime             = 2500.000000
 
-medium_1/type              = 1MN Afterburner II
-medium_1/state             = active
-medium_1/capacitorPeakLoad = 2.200000
-medium_1/cycleTime         = 10000.000000
+medium_1/type                    = 1MN Afterburner II
+medium_1/state                   = active
+medium_1/velocityBoostMultiplier = 2.198225
+medium_1/velocityBoost           = 119.822485
+medium_1/capacitorPeakLoad       = 2.200000
+medium_1/cycleTime               = 10000.000000
 
 medium_2/type              = Warp Disruptor II
 medium_2/state             = active

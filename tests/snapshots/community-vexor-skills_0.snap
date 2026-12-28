@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 3.467980
 ship/passiveShieldRechargeRate               = 2.200000
 ship/armorEffectiveRepairRate                = 95.688667
 ship/armorRepairRate                         = 39.864311
-ship/velocityBoost                           = 116.459627
 ship/ehp                                     = 11509.832953
 ship/shieldThermalDamageEffectiveResonance   = 0.175000
 ship/shieldKineticDamageEffectiveResonance   = 0.131250
@@ -105,10 +104,12 @@ medium_3/aoeVelocityBonus   = 16.500000
 medium_3/aoeCloudSizeBonus  = -16.500000
 medium_3/charge/type        = Tracking Speed Script
 
-medium_4/type              = 10MN Y-S8 Compact Afterburner
-medium_4/state             = active
-medium_4/capacitorPeakLoad = 8.000000
-medium_4/cycleTime         = 10000.000000
+medium_4/type                    = 10MN Y-S8 Compact Afterburner
+medium_4/state                   = active
+medium_4/velocityBoostMultiplier = 2.164596
+medium_4/velocityBoost           = 116.459627
+medium_4/capacitorPeakLoad       = 8.000000
+medium_4/cycleTime               = 10000.000000
 
 low_1-2/type  = Drone Damage Amplifier II
 low_1-2/state = online

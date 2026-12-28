@@ -11,7 +11,6 @@ ship/passiveShieldEffectiveRechargeRate      = 10.193760
 ship/passiveShieldRechargeRate               = 6.466667
 ship/armorEffectiveRepairRate                = 35.633019
 ship/armorRepairRate                         = 20.444444
-ship/velocityBoost                           = 161.534780
 ship/ehp                                     = 3980.030664
 ship/shieldThermalDamageEffectiveResonance   = 0.175000
 ship/shieldKineticDamageEffectiveResonance   = 0.131250
@@ -240,6 +239,8 @@ medium_1/power = 2.250000
 
 medium_2/type                     = 1MN Afterburner II
 medium_2/state                    = active
+medium_2/velocityBoostMultiplier  = 2.615348
+medium_2/velocityBoost            = 161.534780
 medium_2/capacitorPeakLoad        = 0.733333
 medium_2/cycleTime                = 7500.000000
 medium_2/capacitorNeed            = 5.500000

@@ -12,7 +12,6 @@ ship/passiveShieldEffectiveRechargeRate      = 12.088611
 ship/passiveShieldRechargeRate               = 7.706490
 ship/shieldEffectiveBoostRate                = 108.235294
 ship/shieldBoostRate                         = 69.000000
-ship/velocityBoost                           = 496.395806
 ship/ehp                                     = 45834.942932
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
@@ -106,10 +105,12 @@ medium_2-3/charge/type          = Missile Precision Script
 medium_4/type  = Eutectic Compact Cap Recharger
 medium_4/state = online
 
-medium_5/type              = 500MN Quad LiF Restrained Microwarpdrive
-medium_5/state             = active
-medium_5/capacitorPeakLoad = 32.000000
-medium_5/cycleTime         = 10000.000000
+medium_5/type                    = 500MN Quad LiF Restrained Microwarpdrive
+medium_5/state                   = active
+medium_5/velocityBoostMultiplier = 5.963958
+medium_5/velocityBoost           = 496.395806
+medium_5/capacitorPeakLoad       = 32.000000
+medium_5/cycleTime               = 10000.000000
 
 low_1-3/type  = Ballistic Control System II
 low_1-3/state = online
