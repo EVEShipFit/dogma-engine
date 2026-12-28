@@ -77,6 +77,7 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
     group_limits(context, found);
     type_limit(context, found);
     cloaking(context, found);
+    activation_blocked(context, found);
 }
 
 fn rig_size<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
@@ -301,6 +302,21 @@ fn cloaking<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
             }
         } else if item.rack() != Some(SlotKind::Rig) {
             found.push(item.violation(Rule::ActiveWhileCloaked));
+        }
+    }
+}
+
+fn activation_blocked<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
+    let Some(attribute_id) = context.attribute_id("activationBlocked") else {
+        return;
+    };
+
+    for item in &context.items {
+        if !item.is_fitted() || item.result.state < State::Active {
+            continue;
+        }
+        if context.amount(item.result, attribute_id) > 0.0 {
+            found.push(item.violation(Rule::ActivationBlocked));
         }
     }
 }
