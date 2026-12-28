@@ -7,6 +7,7 @@ mod boosters;
 mod burst_projector;
 mod capacitor_booster;
 mod capacitor_stable;
+mod character_post_percent;
 mod charged_repair;
 mod damage_profile;
 mod drone_stack_state;

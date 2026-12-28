@@ -228,6 +228,10 @@ impl Item {
             && self.category_id == CATEGORY_FIGHTER
     }
 
+    pub fn is_implant(&self) -> bool {
+        matches!(self.slot, Some(Slot::Implant(_))) && self.category_id == CATEGORY_IMPLANT
+    }
+
     pub fn is_on_char(&self) -> bool {
         matches!(self.slot, Some(Slot::Implant(_) | Slot::Booster(_)))
             && self.category_id == CATEGORY_IMPLANT

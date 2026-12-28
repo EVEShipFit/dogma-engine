@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator;
 
 use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
-use super::item::{Attribute, EffectOperator, Item, Origin};
+use super::item::{Attribute, EffectOperator, Item, Object, Origin};
 use super::output::{Source, SourceRef};
 use super::{Info, Objects, Pass};
 
@@ -50,10 +50,36 @@ pub struct PassThree {}
 
 #[derive(Default)]
 struct Values {
+    /* Character skill and implant PostPercent modifiers, combined before applying. */
+    char_percent: Vec<(f64, u32)>,
     unpenalized: Vec<(f64, u32)>,
     /* Paired with the index into the recorded sources, to fill in the penalty once sorted. */
     positive: Vec<(f64, Option<usize>)>,
     negative: Vec<(f64, Option<usize>)>,
+}
+
+fn apply_post_percent(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
+    for &(pct, quantity) in modifiers {
+        if quantity == 1 {
+            value = value * (100.0 + pct) / 100.0;
+        } else {
+            value *= (1.0 + pct / 100.0).powf(f64::from(quantity));
+        }
+    }
+    value
+}
+
+/* Skills and implants are cached together on the character and applied to the
+ * ship as a single PostPercent modifier. */
+fn apply_char_post_percent(value: f64, modifiers: &[(f64, u32)]) -> f64 {
+    match modifiers {
+        [] => value,
+        [(pct, 1)] => value * (100.0 + pct) / 100.0,
+        modifiers => {
+            let combined = apply_post_percent(1.0, modifiers) * 100.0 - 100.0;
+            value * (100.0 + combined) / 100.0
+        }
+    }
 }
 
 fn apply_penalized(
@@ -108,9 +134,9 @@ impl Attribute {
 
                 /* A buff has already won, so it always applies, and it carries
                  * its own strength rather than reading one off an object. */
-                let (from, source_value, applied) = match effect.origin {
+                let (from, source_value, applied, from_char) = match effect.origin {
                     Origin::Buff { buff_id, value } => {
-                        (SourceRef::Buff { id: buff_id }, value, true)
+                        (SourceRef::Buff { id: buff_id }, value, true, false)
                     }
                     Origin::Effect {
                         source,
@@ -134,8 +160,14 @@ impl Attribute {
                             }
                             None => value,
                         };
+                        let from_char = matches!(source, Object::Skill(_)) || item.is_implant();
 
-                        (SourceRef::new(source, item.type_id), value, applied)
+                        (
+                            SourceRef::new(source, item.type_id),
+                            value,
+                            applied,
+                            from_char,
+                        )
                     }
                 };
 
@@ -171,7 +203,11 @@ impl Attribute {
 
                 if !effect.penalty || !OPERATOR_HAS_PENALTY.contains(&effect.operator) {
                     if effect.quantity > 0 {
-                        values.unpenalized.push((source_value, effect.quantity));
+                        if from_char && operator == EffectOperator::PostPercent {
+                            values.char_percent.push((source_value, effect.quantity));
+                        } else {
+                            values.unpenalized.push((source_value, effect.quantity));
+                        }
                     }
                     if objects.sources {
                         sources.push(to_source(effect.quantity, None));
@@ -204,7 +240,8 @@ impl Attribute {
                 }
             }
 
-            if values.unpenalized.is_empty()
+            if values.char_percent.is_empty()
+                && values.unpenalized.is_empty()
                 && values.positive.is_empty()
                 && values.negative.is_empty()
             {
@@ -253,14 +290,8 @@ impl Attribute {
                 }
 
                 EffectOperator::PostPercent => {
-                    for (pct, quantity) in values.unpenalized {
-                        if quantity == 1 {
-                            current_value = current_value * (100.0 + pct) / 100.0;
-                        } else {
-                            current_value *= (1.0 + pct / 100.0).powf(f64::from(quantity));
-                        }
-                    }
-
+                    current_value = apply_char_post_percent(current_value, &values.char_percent);
+                    current_value = apply_post_percent(current_value, &values.unpenalized);
                     current_value =
                         apply_penalized(current_value, &mut values.positive, &mut sources);
                     current_value =
@@ -398,5 +429,32 @@ mod tests {
             assert_eq!(round_two_decimals(value), value);
         }
         assert!(round_two_decimals(f64::NAN).is_nan());
+    }
+
+    #[test]
+    fn char_post_percent_combines_skills_and_implants() {
+        /* Combined character PostPercent matches in-game rounding regardless of
+         * skill vs implant order. */
+        assert_eq!(
+            round_two_decimals(apply_char_post_percent(62.0, &[(25.0, 1), (5.0, 1)])),
+            81.38
+        );
+        assert_eq!(
+            round_two_decimals(apply_char_post_percent(62.0, &[(5.0, 1), (25.0, 1)])),
+            81.38
+        );
+        assert_eq!(
+            round_two_decimals(apply_char_post_percent(575.0, &[(25.0, 1), (2.0, 1)])),
+            733.12
+        );
+        assert_eq!(
+            round_two_decimals(apply_char_post_percent(375.0, &[(25.0, 1), (2.0, 1)])),
+            478.12
+        );
+        /* A single modifier skips the 1.0 round-trip so exact percentages stay exact. */
+        assert_eq!(
+            apply_char_post_percent(100.0, &[(15.0, 1)]),
+            100.0 * 115.0 / 100.0
+        );
     }
 }
