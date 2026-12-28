@@ -3,7 +3,7 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Confessor
-ship/capacitorStablePercentage               = 61.651308
+ship/capacitorStablePercentage               = 61.651307
 ship/maxTargetsCharacter                     = 2.000000
 ship/maxTargets                              = 2.000000
 ship/upgradeFree                             = 400.000000
@@ -11,7 +11,7 @@ ship/scanStrength                            = 26.000000
 ship/passiveShieldEffectiveRechargeRate      = 3.000000
 ship/passiveShieldRechargeRate               = 1.875000
 ship/velocityBoost                           = 88.043478
-ship/ehp                                     = 3594.195869
+ship/ehp                                     = 3594.195884
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.112500
 ship/shieldExplosiveDamageEffectiveResonance = 0.062500
@@ -25,8 +25,8 @@ ship/armorKineticDamageEffectiveResonance    = 0.140625
 ship/armorExplosiveDamageEffectiveResonance  = 0.100000
 ship/armorEmDamageEffectiveResonance         = 0.125000
 ship/shieldEhp                               = 960.000000
-ship/hullEhp                                 = 1119.402957
-ship/armorEhp                                = 1514.792912
+ship/hullEhp                                 = 1119.402985
+ship/armorEhp                                = 1514.792899
 ship/shieldDamageEffectiveResonance          = 0.625000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.528125
@@ -79,12 +79,12 @@ mode/type = Confessor Sharpshooter Mode
 
 high_1/type              = Small Focused Beam Laser II
 high_1/state             = active
-high_1/speedWithReload   = 4475.009905
+high_1/speedWithReload   = 4475.010000
 high_1/speedOfReload     = 0.010000
 high_1/capacitorPeakLoad = 2.016760
-high_1/cycleTime         = 4474.999905
-high_1/speed             = 4474.999905
-high_1/maxRange          = 21999.999126
+high_1/cycleTime         = 4475.000000
+high_1/speed             = 4475.000000
+high_1/maxRange          = 22000.000000
 high_1/damageMultiplier  = 10.533600
 
 medium_1/type              = 1MN Afterburner II

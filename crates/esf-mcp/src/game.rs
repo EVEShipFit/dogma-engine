@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use esf_data::{Info, InfoName, InfoNameSde, Names, Sde, fold_case};
+use esf_data::{Info, InfoName, InfoNameSde, Names, Sde, fold_case, sde_decimal};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -321,7 +321,7 @@ impl Game {
             .get_dogma_attributes(type_id)?
             .iter()
             .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| f64::from(attribute.value()))
+            .map(|attribute| sde_decimal(attribute.value()))
     }
 
     /// Every attribute of a type, as it starts.
@@ -330,7 +330,7 @@ impl Game {
             .get_dogma_attributes(type_id)
             .into_iter()
             .flatten()
-            .map(|attribute| (attribute.attribute_id(), f64::from(attribute.value())))
+            .map(|attribute| (attribute.attribute_id(), sde_decimal(attribute.value())))
             .collect()
     }
 

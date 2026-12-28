@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Nergal
 ship/capacitorStablePercentage               = 87.269836
@@ -10,7 +10,7 @@ ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 14.000000
 ship/passiveShieldEffectiveRechargeRate      = 1.600000
 ship/passiveShieldRechargeRate               = 0.900000
-ship/ehp                                     = 3967.298619
+ship/ehp                                     = 3967.298642
 ship/shieldThermalDamageEffectiveResonance   = 0.125000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance = 0.037500
@@ -23,15 +23,15 @@ ship/armorThermalDamageEffectiveResonance    = 0.060000
 ship/armorKineticDamageEffectiveResonance    = 0.180000
 ship/armorExplosiveDamageEffectiveResonance  = 0.084000
 ship/armorEmDamageEffectiveResonance         = 0.120000
-ship/shieldEhp                               = 399.999995
-ship/hullEhp                                 = 1044.776093
-ship/armorEhp                                = 2522.522531
+ship/shieldEhp                               = 400.000000
+ship/hullEhp                                 = 1044.776119
+ship/armorEhp                                = 2522.522523
 ship/shieldDamageEffectiveResonance          = 0.562500
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.444000
-ship/damagePerSecondWithReload               = 78.090735
-ship/damagePerSecondWithoutReload            = 78.090735
-ship/damageAlpha                             = 136.079997
+ship/damagePerSecondWithReload               = 78.090737
+ship/damagePerSecondWithoutReload            = 78.090737
+ship/damageAlpha                             = 136.080000
 ship/powerFree                               = 25.000000
 ship/cpuFree                                 = 105.000000
 ship/capacitorDepletesIn                     = -1.000000
@@ -75,16 +75,16 @@ ship/shipBonusAB3                            = 0.000000
 high_1/type                         = Light Entropic Disintegrator II
 high_1/state                        = active
 high_1/spoolMultiplier              = 1.700000
-high_1/damageVolley                 = 136.079997
+high_1/damageVolley                 = 136.080000
 high_1/speedWithReload              = 2962.400020
 high_1/speedOfReload                = 0.000020
-high_1/damagePerSecondWithReload    = 78.090735
-high_1/damagePerSecondWithoutReload = 78.090735
-high_1/chargeAmount                 = 500.000011
+high_1/damagePerSecondWithReload    = 78.090737
+high_1/damagePerSecondWithoutReload = 78.090737
+high_1/chargeAmount                 = 500.000000
 high_1/capacitorPeakLoad            = 1.519039
 high_1/cycleTime                    = 2962.400000
 high_1/speed                        = 2962.400000
-high_1/maxRange                     = 4353.750173
+high_1/maxRange                     = 4353.750000
 high_1/damageMultiplier             = 1.008000
 high_1/trackingSpeed                = 307.500000
 high_1/entityFlyRange               = 250.000000

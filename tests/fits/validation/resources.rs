@@ -34,6 +34,15 @@ Rifter "Cargo"
 100000x EMP S
 "#;
 
+/* Core Scanner Probe I has volume 0.1 m3; widening f32 directly gives
+ * 0.10000000149 * 1400 = 140.00000209, past the 1e-9 slack on Rifter's
+ * 140 m3 cargo bay. With sde_decimal it is 140.0 exact and fits. */
+const FULL_CARGO: &str = r#"%esf/1
+Rifter "Full cargo"
+
+1400x Core Scanner Probe I
+"#;
+
 /* Each 1400mm artillery has base cpu 47, hull pre_mul 0.5, and Weapon Upgrades
  * V (-25%) = 17.625 exact. Half-away-from-zero rounding gives 17.63 each, so
  * cpuLoad is 427.54 against cpuOutput 427.50 (without rounding it would be
@@ -62,5 +71,6 @@ validation! {
     drone_bay = MANY_DRONES, skills: all(5);
     launched_drones = FEW_DRONES, skills: all(5).with("Drones", 0);
     cargo_bay = CARGO, skills: all(5);
+    full_cargo_bay = FULL_CARGO, skills: all(5);
     tight_cpu = TIGHT_CPU, skills: all(5);
 }

@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Tristan
 ship/capacitorStablePercentage               = 70.256873
@@ -10,7 +10,7 @@ ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 10.800000
 ship/passiveShieldEffectiveRechargeRate      = 3.218391
 ship/passiveShieldRechargeRate               = 2.333333
-ship/ehp                                     = 2462.901001
+ship/ehp                                     = 2462.901012
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance = 0.125000
@@ -23,18 +23,18 @@ ship/armorThermalDamageEffectiveResonance    = 0.162500
 ship/armorKineticDamageEffectiveResonance    = 0.162500
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.125000
-ship/shieldEhp                               = 603.448268
-ship/hullEhp                                 = 1026.119377
-ship/armorEhp                                = 833.333355
+ship/shieldEhp                               = 603.448276
+ship/hullEhp                                 = 1026.119403
+ship/armorEhp                                = 833.333333
 ship/shieldDamageEffectiveResonance          = 0.725000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.675000
 ship/droneCapacityLoad                       = 10.000000
 ship/droneActive                             = 2.000000
-ship/droneDamagePerSecond                    = 39.599999
-ship/damagePerSecondWithReload               = 72.907573
-ship/damagePerSecondWithoutReload            = 73.399478
-ship/damageAlpha                             = 104.725623
+ship/droneDamagePerSecond                    = 39.600000
+ship/damagePerSecondWithReload               = 72.907574
+ship/damagePerSecondWithoutReload            = 73.399479
+ship/damageAlpha                             = 104.725625
 ship/powerFree                               = 29.450000
 ship/cpuFree                                 = 134.750000
 ship/capacitorDepletesIn                     = -1.000000
@@ -42,7 +42,7 @@ ship/capacitorPeakDeltaPercentage            = 45.750000
 ship/capacitorPeakDelta                      = 3.812500
 ship/capacitorPeakLoad                       = 4.520833
 ship/capacitorPeakRecharge                   = 8.333333
-ship/alignTime                               = 3.360610
+ship/alignTime                               = 3.360611
 ship/hp                                      = 687.500000
 ship/powerOutput                             = 43.750000
 ship/powerLoad                               = 14.300000
@@ -160,12 +160,12 @@ high_2/heatDamage                   = 0.450000
 
 high_3/type                         = 125mm Gatling AutoCannon II
 high_3/state                        = active
-high_3/damageVolley                 = 46.963123
-high_3/speedWithReload              = 2209.999999
-high_3/speedOfReload                = 49.999999
-high_3/damagePerSecondWithReload    = 21.250282
-high_3/damagePerSecondWithoutReload = 21.742187
-high_3/chargeAmount                 = 200.000004
+high_3/damageVolley                 = 46.963125
+high_3/speedWithReload              = 2210.000000
+high_3/speedOfReload                = 50.000000
+high_3/damagePerSecondWithReload    = 21.250283
+high_3/damagePerSecondWithoutReload = 21.742188
+high_3/chargeAmount                 = 200.000000
 high_3/cycleTime                    = 2160.000000
 high_3/power                        = 0.900000
 high_3/cpu                          = 2.250000
@@ -182,7 +182,7 @@ high_3/charge/type                  = EMP S
 
 dronebay_1-2/type                         = Hobgoblin II
 dronebay_1-2/state                        = active
-dronebay_1-2/damageVolley                 = 79.199998
+dronebay_1-2/damageVolley                 = 79.200000
 dronebay_1-2/speedWithReload              = 4000.000000
 dronebay_1-2/damagePerSecondWithoutReload = 19.800000
 dronebay_1-2/hp                           = 450.000000

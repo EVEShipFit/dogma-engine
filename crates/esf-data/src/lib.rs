@@ -7,11 +7,13 @@
 #![warn(missing_docs)]
 #![warn(clippy::missing_errors_doc)]
 
+mod decimal;
 mod error;
 mod fold;
 mod info;
 mod sde;
 
+pub use decimal::sde_decimal;
 pub use error::Error;
 pub use fold::{fold_case, fold_char};
 pub use info::{Info, InfoEsf, InfoExport, InfoName};

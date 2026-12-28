@@ -5,7 +5,7 @@ use serde::Serialize;
 #[cfg(feature = "typescript")]
 use tsify::Tsify;
 
-use esf_data::{Info, eve};
+use esf_data::{Info, eve, sde_decimal};
 
 use crate::calculate::{
     CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, CATEGORY_SHIP, CATEGORY_STRUCTURE,
@@ -360,7 +360,7 @@ impl<'a, I: Info> Context<'a, I> {
             .into_iter()
             .flatten()
             .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| f64::from(attribute.value()))
+            .map(|attribute| sde_decimal(attribute.value()))
     }
 
     fn ship(&self) -> &ItemResult {

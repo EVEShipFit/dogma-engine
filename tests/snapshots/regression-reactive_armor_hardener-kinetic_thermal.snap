@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                  = Rifter
 ship/capacitorStablePercentage             = 86.943497
@@ -10,16 +10,16 @@ ship/upgradeFree                           = 400.000000
 ship/scanStrength                          = 9.600000
 ship/passiveShieldEffectiveRechargeRate    = 5.340454
 ship/passiveShieldRechargeRate             = 3.000000
-ship/ehp                                   = 3357.182693
+ship/ehp                                   = 3357.182904
 ship/shieldThermalDamageEffectiveResonance = 0.147000
 ship/shieldKineticDamageEffectiveResonance = 0.414750
 ship/hullThermalDamageEffectiveResonance   = 0.084420
 ship/hullKineticDamageEffectiveResonance   = 0.317580
 ship/armorThermalDamageEffectiveResonance  = 0.083093
 ship/armorKineticDamageEffectiveResonance  = 0.360680
-ship/shieldEhp                             = 1001.335080
-ship/hullEhp                               = 1088.308387
-ship/armorEhp                              = 1267.539225
+ship/shieldEhp                             = 1001.335113
+ship/hullEhp                               = 1088.308458
+ship/armorEhp                              = 1267.539333
 ship/shieldDamageEffectiveResonance        = 0.561750
 ship/hullDamageEffectiveResonance          = 0.402000
 ship/armorDamageEffectiveResonance         = 0.443773

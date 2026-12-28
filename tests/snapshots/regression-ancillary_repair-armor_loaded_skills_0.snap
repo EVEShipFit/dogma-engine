@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Vexor
 ship/capacitorStablePercentage               = 0.000000
@@ -10,9 +10,9 @@ ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 16.000000
 ship/passiveShieldEffectiveRechargeRate      = 3.034483
 ship/passiveShieldRechargeRate               = 2.200000
-ship/armorEffectiveRepairRate                = 76.666669
+ship/armorEffectiveRepairRate                = 76.666667
 ship/armorRepairRate                         = 51.750000
-ship/ehp                                     = 7465.278955
+ship/ehp                                     = 7465.278969
 ship/shieldThermalDamageEffectiveResonance   = 0.200000
 ship/shieldKineticDamageEffectiveResonance   = 0.150000
 ship/shieldExplosiveDamageEffectiveResonance = 0.125000
@@ -25,9 +25,9 @@ ship/armorThermalDamageEffectiveResonance    = 0.162500
 ship/armorKineticDamageEffectiveResonance    = 0.162500
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.125000
-ship/shieldEhp                               = 1517.241361
-ship/hullEhp                                 = 2985.074553
-ship/armorEhp                                = 2962.963041
+ship/shieldEhp                               = 1517.241379
+ship/hullEhp                                 = 2985.074627
+ship/armorEhp                                = 2962.962963
 ship/shieldDamageEffectiveResonance          = 0.725000
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.675000

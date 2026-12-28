@@ -1,4 +1,4 @@
-use esf_data::eve;
+use esf_data::{eve, sde_decimal};
 
 use super::attribute_ids::{
     ATTRIBUTE_CAPACITY_ID, ATTRIBUTE_MASS_ID, ATTRIBUTE_PILOT_SECURITY_STATUS_ID,
@@ -52,7 +52,7 @@ impl Item {
             for dogma_attribute in dogma_attributes {
                 self.set_attribute(
                     dogma_attribute.attribute_id(),
-                    dogma_attribute.value() as f64,
+                    sde_decimal(dogma_attribute.value()),
                 );
             }
         }
@@ -62,16 +62,16 @@ impl Item {
             return;
         };
         if let Some(mass) = r#type.mass() {
-            self.set_attribute(ATTRIBUTE_MASS_ID, mass as f64);
+            self.set_attribute(ATTRIBUTE_MASS_ID, sde_decimal(mass));
         }
         if let Some(capacity) = r#type.capacity() {
-            self.set_attribute(ATTRIBUTE_CAPACITY_ID, capacity as f64);
+            self.set_attribute(ATTRIBUTE_CAPACITY_ID, sde_decimal(capacity));
         }
         if let Some(volume) = r#type.volume() {
-            self.set_attribute(ATTRIBUTE_VOLUME_ID, volume as f64);
+            self.set_attribute(ATTRIBUTE_VOLUME_ID, sde_decimal(volume));
         }
         if let Some(radius) = r#type.radius() {
-            self.set_attribute(ATTRIBUTE_RADIUS_ID, radius as f64);
+            self.set_attribute(ATTRIBUTE_RADIUS_ID, sde_decimal(radius));
         }
     }
 

@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Claymore
 ship/capacitorStablePercentage               = 97.765148
@@ -8,9 +8,9 @@ ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 7.000000
 ship/upgradeFree                             = 400.000000
 ship/scanStrength                            = 26.400000
-ship/passiveShieldEffectiveRechargeRate      = 48.297264
+ship/passiveShieldEffectiveRechargeRate      = 48.297265
 ship/passiveShieldRechargeRate               = 13.988095
-ship/ehp                                     = 35784.760836
+ship/ehp                                     = 35784.761189
 ship/shieldThermalDamageEffectiveResonance   = 0.066200
 ship/shieldKineticDamageEffectiveResonance   = 0.099300
 ship/shieldExplosiveDamageEffectiveResonance = 0.082750
@@ -23,9 +23,9 @@ ship/armorThermalDamageEffectiveResonance    = 0.081250
 ship/armorKineticDamageEffectiveResonance    = 0.187500
 ship/armorExplosiveDamageEffectiveResonance  = 0.225000
 ship/armorEmDamageEffectiveResonance         = 0.025000
-ship/shieldEhp                               = 20284.850755
-ship/hullEhp                                 = 6343.283424
-ship/armorEhp                                = 9156.626657
+ship/shieldEhp                               = 20284.851101
+ship/hullEhp                                 = 6343.283582
+ship/armorEhp                                = 9156.626506
 ship/shieldDamageEffectiveResonance          = 0.289625
 ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.518750
@@ -142,7 +142,7 @@ outgoing_buff_2/value = 25.875000
 
 high_1/type                  = Shield Command Burst II
 high_1/state                 = active
-high_1/chargeAmount          = 300.000007
+high_1/chargeAmount          = 300.000000
 high_1/capacitorPeakLoad     = 0.416667
 high_1/cycleTime             = 60000.000000
 high_1/maxRange              = 65812.500000
@@ -162,7 +162,7 @@ high_1/charge/reloadTime     = 5000.000000
 
 high_2/type                  = Skirmish Command Burst II
 high_2/state                 = active
-high_2/chargeAmount          = 300.000007
+high_2/chargeAmount          = 300.000000
 high_2/capacitorPeakLoad     = 0.416667
 high_2/cycleTime             = 60000.000000
 high_2/maxRange              = 65812.500000

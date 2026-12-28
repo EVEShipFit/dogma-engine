@@ -1,6 +1,6 @@
 ---
 source: tests/harness/case.rs
-expression: "calculate_fit(eft_fit, skills, edit)"
+expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                      = Fortizar
 ship/capacitorStablePercentage                 = 81.807497
@@ -10,7 +10,7 @@ ship/upgradeFree                               = 400.000000
 ship/scanStrength                              = 500.000000
 ship/passiveShieldEffectiveRechargeRate        = 0.084373
 ship/passiveShieldRechargeRate                 = 0.067499
-ship/ehp                                       = 87749998.692423
+ship/ehp                                       = 87750000.000000
 ship/shieldThermalDamageEffectiveResonance     = 0.200000
 ship/shieldKineticDamageEffectiveResonance     = 0.200000
 ship/shieldExplosiveDamageEffectiveResonance   = 0.200000
@@ -23,9 +23,9 @@ ship/armorThermalDamageEffectiveResonance      = 0.200000
 ship/armorKineticDamageEffectiveResonance      = 0.200000
 ship/armorExplosiveDamageEffectiveResonance    = 0.200000
 ship/armorEmDamageEffectiveResonance           = 0.200000
-ship/shieldEhp                                 = 33749999.497086
-ship/hullEhp                                   = 26999999.597669
-ship/armorEhp                                  = 26999999.597669
+ship/shieldEhp                                 = 33750000.000000
+ship/hullEhp                                   = 27000000.000000
+ship/armorEhp                                  = 27000000.000000
 ship/shieldDamageEffectiveResonance            = 0.800000
 ship/hullDamageEffectiveResonance              = 0.800000
 ship/armorDamageEffectiveResonance             = 0.800000

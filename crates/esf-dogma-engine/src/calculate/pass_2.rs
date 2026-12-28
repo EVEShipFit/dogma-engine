@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use esf_data::eve;
+use esf_data::{eve, sde_decimal};
 
 use super::attribute_ids::{
     ATTRIBUTE_CAPACITOR_NEED_ID, ATTRIBUTE_REMOTE_RESISTANCE_ID, ATTRIBUTE_SKILLS,
@@ -285,7 +285,7 @@ impl Item {
         let penalty = !stackable && !EXEMPT_PENALTY_CATEGORY_IDS.contains(&source_category_id);
 
         let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
-            Attribute::new(attr.map_or(0.0, |attr| attr.default_value() as f64))
+            Attribute::new(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
         });
         attribute.effects.push(Effect {
             origin: effect.origin,
