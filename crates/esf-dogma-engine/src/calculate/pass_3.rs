@@ -21,14 +21,6 @@ const PENALTY_DENOMINATORS: [f64; 8] = [
     966.2578108622836,
 ];
 
-const OPERATOR_HAS_PENALTY: [EffectOperator; 5] = [
-    EffectOperator::PreMul,
-    EffectOperator::PostMul,
-    EffectOperator::PostPercent,
-    EffectOperator::PreDiv,
-    EffectOperator::PostDiv,
-];
-
 mod reactive_hardener;
 
 /* At or above 2^46, ulp(value) >= 2^-6 = 0.015625 > 2 * 0.005, so every f64 is
@@ -218,7 +210,25 @@ impl Attribute {
                     continue;
                 }
 
-                if !effect.penalty || !OPERATOR_HAS_PENALTY.contains(&effect.operator) {
+                let penalized_value = if effect.penalty {
+                    match operator {
+                        EffectOperator::PreMul | EffectOperator::PostMul => {
+                            Some(source_value - 1.0)
+                        }
+                        EffectOperator::PreDiv | EffectOperator::PostDiv => {
+                            Some(1.0 / source_value - 1.0)
+                        }
+                        EffectOperator::PostPercent => Some(source_value / 100.0),
+                        EffectOperator::PreAssign
+                        | EffectOperator::ModAdd
+                        | EffectOperator::ModSub
+                        | EffectOperator::PostAssign => None,
+                    }
+                } else {
+                    None
+                };
+
+                let Some(source_value) = penalized_value else {
                     if effect.quantity > 0 {
                         if from_char && operator == EffectOperator::PostPercent {
                             values.char_percent.push((source_value, effect.quantity));
@@ -230,13 +240,6 @@ impl Attribute {
                         sources.push(to_source(effect.quantity, None));
                     }
                     continue;
-                }
-
-                let source_value = match operator {
-                    EffectOperator::PreMul | EffectOperator::PostMul => source_value - 1.0,
-                    EffectOperator::PreDiv | EffectOperator::PostDiv => 1.0 / source_value - 1.0,
-                    EffectOperator::PostPercent => source_value / 100.0,
-                    _ => unreachable!(),
                 };
 
                 /* Check whether stacking penalty counts; negative and positive values have their own penalty. */
