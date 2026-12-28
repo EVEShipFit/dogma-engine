@@ -517,6 +517,21 @@ impl Pass for PassTwo {
                 Modifier::ItemModifier() => {
                     let target = objects.get_mut(effect.target).unwrap();
 
+                    /* Skills broadcast their ship bonuses to the hull even when
+                     * the ship does not carry that attribute; only apply them
+                     * when the hull actually has it. */
+                    if matches!(
+                        effect.origin,
+                        Origin::Effect {
+                            source: Object::Skill(_),
+                            ..
+                        }
+                    ) && effect.target == Object::Ship
+                        && !target.attributes.contains_key(&effect.target_attribute_id)
+                    {
+                        continue;
+                    }
+
                     target.add_effect(
                         info,
                         effect.target,
@@ -527,13 +542,15 @@ impl Pass for PassTwo {
                 }
                 Modifier::LocationModifier() => {
                     for_each_in_location(objects, effect.target, |target, item| {
-                        item.add_effect(
-                            info,
-                            target,
-                            effect.target_attribute_id,
-                            category_id,
-                            &effect,
-                        );
+                        if item.attributes.contains_key(&effect.target_attribute_id) {
+                            item.add_effect(
+                                info,
+                                target,
+                                effect.target_attribute_id,
+                                category_id,
+                                &effect,
+                            );
+                        }
                     });
                 }
                 Modifier::LocationGroupModifier(group_id) => {
@@ -574,6 +591,7 @@ impl Pass for PassTwo {
                     {
                         if skills.contains(&skill_type_id)
                             && (location_only || item.is_owner_modifiable())
+                            && item.attributes.contains_key(&effect.target_attribute_id)
                         {
                             item.add_effect(
                                 info,
@@ -586,6 +604,7 @@ impl Pass for PassTwo {
 
                         if let Some(charge) = &mut item.charge
                             && charge_skills.contains(&skill_type_id)
+                            && charge.attributes.contains_key(&effect.target_attribute_id)
                         {
                             charge.add_effect(
                                 info,
