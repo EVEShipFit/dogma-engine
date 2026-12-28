@@ -518,6 +518,96 @@ impl<'a> flatbuffers::Verifiable for DbuffDisplay {
 
 impl flatbuffers::SimpleToVerifyInSlice for DbuffDisplay {}
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+pub const ENUM_MIN_BUFF_DOMAIN: i8 = 0;
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+pub const ENUM_MAX_BUFF_DOMAIN: i8 = 2;
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
+#[allow(non_camel_case_types)]
+pub const ENUM_VALUES_BUFF_DOMAIN: [BuffDomain; 3] = [
+  BuffDomain::Ship,
+  BuffDomain::Target,
+  BuffDomain::Burst,
+];
+
+/// Who an effect's buff applies to.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[repr(transparent)]
+pub struct BuffDomain(pub i8);
+#[allow(non_upper_case_globals)]
+impl BuffDomain {
+  pub const Ship: Self = Self(0);
+  pub const Target: Self = Self(1);
+  pub const Burst: Self = Self(2);
+
+  pub const ENUM_MIN: i8 = 0;
+  pub const ENUM_MAX: i8 = 2;
+  pub const ENUM_VALUES: &'static [Self] = &[
+    Self::Ship,
+    Self::Target,
+    Self::Burst,
+  ];
+  /// Returns the variant's name or "" if unknown.
+  pub fn variant_name(self) -> Option<&'static str> {
+    match self {
+      Self::Ship => Some("Ship"),
+      Self::Target => Some("Target"),
+      Self::Burst => Some("Burst"),
+      _ => None,
+    }
+  }
+}
+impl core::fmt::Debug for BuffDomain {
+  fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+    if let Some(name) = self.variant_name() {
+      f.write_str(name)
+    } else {
+      f.write_fmt(format_args!("<UNKNOWN {:?}>", self.0))
+    }
+  }
+}
+impl<'a> flatbuffers::Follow<'a> for BuffDomain {
+  type Inner = Self;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    let b = flatbuffers::read_scalar_at::<i8>(buf, loc);
+    Self(b)
+  }
+}
+
+impl flatbuffers::Push for BuffDomain {
+    type Output = BuffDomain;
+    #[inline]
+    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
+        flatbuffers::emplace_scalar::<i8>(dst, self.0);
+    }
+}
+
+impl flatbuffers::EndianScalar for BuffDomain {
+  type Scalar = i8;
+  #[inline]
+  fn to_little_endian(self) -> i8 {
+    self.0.to_le()
+  }
+  #[inline]
+  #[allow(clippy::wrong_self_convention)]
+  fn from_little_endian(v: i8) -> Self {
+    let b = i8::from_le(v);
+    Self(b)
+  }
+}
+
+impl<'a> flatbuffers::Verifiable for BuffDomain {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    i8::run_verifier(v, pos)
+  }
+}
+
+impl flatbuffers::SimpleToVerifyInSlice for BuffDomain {}
+#[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MIN_EFFECT_CATEGORY: i8 = 0;
 #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
 pub const ENUM_MAX_EFFECT_CATEGORY: i8 = 7;
@@ -1387,6 +1477,200 @@ impl<'a> TypeFighterAbility {
       core::ptr::copy_nonoverlapping(
         &x_le as *const _ as *const u8,
         self.0[16..].as_mut_ptr(),
+        core::mem::size_of::<<f32 as EndianScalar>::Scalar>(),
+      );
+    }
+  }
+
+}
+
+/// A dbuff an effect hands out when it runs, either with a fixed value or
+/// read from an attribute on the item.
+// struct EffectBuff, aligned to 4
+#[repr(transparent)]
+#[derive(Clone, Copy, PartialEq)]
+pub struct EffectBuff(pub [u8; 16]);
+impl Default for EffectBuff { 
+  fn default() -> Self { 
+    Self([0; 16])
+  }
+}
+impl core::fmt::Debug for EffectBuff {
+  fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+    f.debug_struct("EffectBuff")
+      .field("domain", &self.domain())
+      .field("buff_id", &self.buff_id())
+      .field("modifying_attribute_id", &self.modifying_attribute_id())
+      .field("value", &self.value())
+      .finish()
+  }
+}
+
+impl flatbuffers::SimpleToVerifyInSlice for EffectBuff {}
+impl<'a> flatbuffers::Follow<'a> for EffectBuff {
+  type Inner = &'a EffectBuff;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    <&'a EffectBuff>::follow(buf, loc)
+  }
+}
+impl<'a> flatbuffers::Follow<'a> for &'a EffectBuff {
+  type Inner = &'a EffectBuff;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    flatbuffers::follow_cast_ref::<EffectBuff>(buf, loc)
+  }
+}
+impl<'b> flatbuffers::Push for EffectBuff {
+    type Output = EffectBuff;
+    #[inline]
+    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
+        let src = ::core::slice::from_raw_parts(self as *const EffectBuff as *const u8, <Self as flatbuffers::Push>::size());
+        dst.copy_from_slice(src);
+    }
+    #[inline]
+    fn alignment() -> flatbuffers::PushAlignment {
+        flatbuffers::PushAlignment::new(4)
+    }
+}
+
+impl<'a> flatbuffers::Verifiable for EffectBuff {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.in_buffer::<Self>(pos)
+  }
+}
+
+impl<'a> EffectBuff {
+  #[allow(clippy::too_many_arguments)]
+  pub fn new(
+    domain: BuffDomain,
+    buff_id: i32,
+    modifying_attribute_id: i32,
+    value: f32,
+  ) -> Self {
+    let mut s = Self([0; 16]);
+    s.set_domain(domain);
+    s.set_buff_id(buff_id);
+    s.set_modifying_attribute_id(modifying_attribute_id);
+    s.set_value(value);
+    s
+  }
+
+  pub fn domain(&self) -> BuffDomain {
+    let mut mem = core::mem::MaybeUninit::<<BuffDomain as EndianScalar>::Scalar>::uninit();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    EndianScalar::from_little_endian(unsafe {
+      core::ptr::copy_nonoverlapping(
+        self.0[0..].as_ptr(),
+        mem.as_mut_ptr() as *mut u8,
+        core::mem::size_of::<<BuffDomain as EndianScalar>::Scalar>(),
+      );
+      mem.assume_init()
+    })
+  }
+
+  pub fn set_domain(&mut self, x: BuffDomain) {
+    let x_le = x.to_little_endian();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    unsafe {
+      core::ptr::copy_nonoverlapping(
+        &x_le as *const _ as *const u8,
+        self.0[0..].as_mut_ptr(),
+        core::mem::size_of::<<BuffDomain as EndianScalar>::Scalar>(),
+      );
+    }
+  }
+
+  pub fn buff_id(&self) -> i32 {
+    let mut mem = core::mem::MaybeUninit::<<i32 as EndianScalar>::Scalar>::uninit();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    EndianScalar::from_little_endian(unsafe {
+      core::ptr::copy_nonoverlapping(
+        self.0[4..].as_ptr(),
+        mem.as_mut_ptr() as *mut u8,
+        core::mem::size_of::<<i32 as EndianScalar>::Scalar>(),
+      );
+      mem.assume_init()
+    })
+  }
+
+  pub fn set_buff_id(&mut self, x: i32) {
+    let x_le = x.to_little_endian();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    unsafe {
+      core::ptr::copy_nonoverlapping(
+        &x_le as *const _ as *const u8,
+        self.0[4..].as_mut_ptr(),
+        core::mem::size_of::<<i32 as EndianScalar>::Scalar>(),
+      );
+    }
+  }
+
+  pub fn modifying_attribute_id(&self) -> i32 {
+    let mut mem = core::mem::MaybeUninit::<<i32 as EndianScalar>::Scalar>::uninit();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    EndianScalar::from_little_endian(unsafe {
+      core::ptr::copy_nonoverlapping(
+        self.0[8..].as_ptr(),
+        mem.as_mut_ptr() as *mut u8,
+        core::mem::size_of::<<i32 as EndianScalar>::Scalar>(),
+      );
+      mem.assume_init()
+    })
+  }
+
+  pub fn set_modifying_attribute_id(&mut self, x: i32) {
+    let x_le = x.to_little_endian();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    unsafe {
+      core::ptr::copy_nonoverlapping(
+        &x_le as *const _ as *const u8,
+        self.0[8..].as_mut_ptr(),
+        core::mem::size_of::<<i32 as EndianScalar>::Scalar>(),
+      );
+    }
+  }
+
+  pub fn value(&self) -> f32 {
+    let mut mem = core::mem::MaybeUninit::<<f32 as EndianScalar>::Scalar>::uninit();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    EndianScalar::from_little_endian(unsafe {
+      core::ptr::copy_nonoverlapping(
+        self.0[12..].as_ptr(),
+        mem.as_mut_ptr() as *mut u8,
+        core::mem::size_of::<<f32 as EndianScalar>::Scalar>(),
+      );
+      mem.assume_init()
+    })
+  }
+
+  pub fn set_value(&mut self, x: f32) {
+    let x_le = x.to_little_endian();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    unsafe {
+      core::ptr::copy_nonoverlapping(
+        &x_le as *const _ as *const u8,
+        self.0[12..].as_mut_ptr(),
         core::mem::size_of::<<f32 as EndianScalar>::Scalar>(),
       );
     }
@@ -3487,6 +3771,7 @@ impl<'a> DogmaEffect<'a> {
   pub const VT_TRACKING_SPEED_ATTRIBUTE_ID: flatbuffers::VOffsetT = 40;
   pub const VT_MODIFIERS: flatbuffers::VOffsetT = 42;
   pub const VT_ICON_ID: flatbuffers::VOffsetT = 44;
+  pub const VT_BUFFS: flatbuffers::VOffsetT = 46;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -3498,6 +3783,7 @@ impl<'a> DogmaEffect<'a> {
     args: &'args DogmaEffectArgs<'args>
   ) -> flatbuffers::WIPOffset<DogmaEffect<'bldr>> {
     let mut builder = DogmaEffectBuilder::new(_fbb);
+    if let Some(x) = args.buffs { builder.add_buffs(x); }
     builder.add_icon_id(args.icon_id);
     if let Some(x) = args.modifiers { builder.add_modifiers(x); }
     builder.add_tracking_speed_attribute_id(args.tracking_speed_attribute_id);
@@ -3680,6 +3966,13 @@ impl<'a> DogmaEffect<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<i32>(DogmaEffect::VT_ICON_ID, Some(0)).unwrap()}
   }
+  #[inline]
+  pub fn buffs(&self) -> Option<flatbuffers::Vector<'a, EffectBuff>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, EffectBuff>>>(DogmaEffect::VT_BUFFS, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DogmaEffect<'_> {
@@ -3710,6 +4003,7 @@ impl flatbuffers::Verifiable for DogmaEffect<'_> {
      .visit_field::<i32>("tracking_speed_attribute_id", Self::VT_TRACKING_SPEED_ATTRIBUTE_ID, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, Modifier>>>("modifiers", Self::VT_MODIFIERS, false)?
      .visit_field::<i32>("icon_id", Self::VT_ICON_ID, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, EffectBuff>>>("buffs", Self::VT_BUFFS, false)?
      .finish();
     Ok(())
   }
@@ -3736,6 +4030,7 @@ pub struct DogmaEffectArgs<'a> {
     pub tracking_speed_attribute_id: i32,
     pub modifiers: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, Modifier>>>,
     pub icon_id: i32,
+    pub buffs: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, EffectBuff>>>,
 }
 impl<'a> Default for DogmaEffectArgs<'a> {
   #[inline]
@@ -3762,6 +4057,7 @@ impl<'a> Default for DogmaEffectArgs<'a> {
       tracking_speed_attribute_id: 0,
       modifiers: None,
       icon_id: 0,
+      buffs: None,
     }
   }
 }
@@ -3856,6 +4152,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DogmaEffectBuilder<'a, 'b, A> {
     self.fbb_.push_slot::<i32>(DogmaEffect::VT_ICON_ID, icon_id, 0);
   }
   #[inline]
+  pub fn add_buffs(&mut self, buffs: flatbuffers::WIPOffset<flatbuffers::Vector<'b , EffectBuff>>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(DogmaEffect::VT_BUFFS, buffs);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DogmaEffectBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DogmaEffectBuilder {
@@ -3895,6 +4195,7 @@ impl core::fmt::Debug for DogmaEffect<'_> {
       ds.field("tracking_speed_attribute_id", &self.tracking_speed_attribute_id());
       ds.field("modifiers", &self.modifiers());
       ds.field("icon_id", &self.icon_id());
+      ds.field("buffs", &self.buffs());
       ds.finish()
   }
 }

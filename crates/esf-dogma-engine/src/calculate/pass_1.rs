@@ -32,22 +32,25 @@ impl Item {
 
     pub(super) fn set_attributes(&mut self, info: &impl Info) {
         self.set_type_ids(info);
-        self.set_type_attributes(info, self.type_id);
+        self.set_dogma_attributes(info, self.type_id);
+        self.set_type_properties(info);
     }
 
     /* The mutated type holds only what sets it apart from its bases, like its
-     * skill requirements; the rest comes from the base. */
+     * skill requirements; the rest of the dogma attributes come from the base,
+     * while type-level properties belong to the mutated type itself. */
     fn set_mutated_attributes(&mut self, info: &impl Info, mutation: &Mutation) {
         self.set_type_ids(info);
-        self.set_type_attributes(info, mutation.base);
-        self.set_type_attributes(info, self.type_id);
+        self.set_dogma_attributes(info, mutation.base);
+        self.set_dogma_attributes(info, self.type_id);
+        self.set_type_properties(info);
 
         for (attribute_id, value) in &mutation.attributes {
             self.set_attribute(*attribute_id, *value);
         }
     }
 
-    fn set_type_attributes(&mut self, info: &impl Info, type_id: i32) {
+    fn set_dogma_attributes(&mut self, info: &impl Info, type_id: i32) {
         if let Some(dogma_attributes) = info.get_dogma_attributes(type_id) {
             for dogma_attribute in dogma_attributes {
                 self.set_attribute(
@@ -56,9 +59,11 @@ impl Item {
                 );
             }
         }
+    }
 
-        /* Some attributes of items come from the Type information. */
-        let Some(r#type) = info.get_type(type_id) else {
+    /* Some attributes of items come from the Type information. */
+    fn set_type_properties(&mut self, info: &impl Info) {
+        let Some(r#type) = info.get_type(self.type_id) else {
             return;
         };
         if let Some(mass) = r#type.mass() {
