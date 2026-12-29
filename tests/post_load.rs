@@ -156,6 +156,18 @@ fn onlines_one_of_a_group_with_an_online_limit() {
 }
 
 #[test]
+fn keeps_active_gas_cloud_harvesters() {
+    let eft = "[Hulk, Gas]\n\n\nGas Cloud Harvester II\nGas Cloud Harvester II";
+    assert_eq!(
+        settle(eft, all(5)),
+        [
+            item("Gas Cloud Harvester II", 1, State::Active),
+            item("Gas Cloud Harvester II", 1, State::Active),
+        ]
+    );
+}
+
+#[test]
 fn starts_in_the_first_mode() {
     let mut fit = load_eft("[Confessor, Mode]").unwrap();
     let info = info();

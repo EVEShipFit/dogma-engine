@@ -1,0 +1,10 @@
+---
+source: tests/harness/case.rs
+expression: "validate_fit(text, skills, edit)"
+---
+ship                     = skill Mining Frigate needs 1 has 0
+ship                     = skill Spaceship Command needs 1 has 0
+high_1/Gas Cloud Scoop I = skill Gas Cloud Harvesting needs 1 has 0
+high_1/Gas Cloud Scoop I = skill Mining needs 4 has 0
+high_2/Gas Cloud Scoop I = skill Gas Cloud Harvesting needs 1 has 0
+high_2/Gas Cloud Scoop I = skill Mining needs 4 has 0
