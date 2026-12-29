@@ -482,6 +482,10 @@ impl Item {
             return;
         }
 
+        if meta.has_buffs || meta.aims_at_target {
+            self.has_outgoing_effects = true;
+        }
+
         for modifier in modifiers {
             self.push_modifier(
                 origin,
@@ -655,31 +659,44 @@ impl Item {
             return;
         }
 
-        let Some(modifiers) = type_dogma_effect
-            .modifiers()
-            .filter(|modifiers| !modifiers.is_empty())
-        else {
-            return;
-        };
+        let mut has_outgoing = type_dogma_effect
+            .buffs()
+            .is_some_and(|buffs| !buffs.is_empty());
 
-        for modifier in modifiers {
-            self.push_modifier(
-                origin,
-                effect_id,
-                category,
-                is_rig,
-                skip_ship_domain,
-                DogmaModifier {
-                    domain: modifier.domain(),
-                    func: modifier.func(),
-                    operation: modifier.operation(),
-                    skill_type_id: modifier.skill_type_id(),
-                    group_id: modifier.group_id(),
-                    modifying_attribute_id: modifier.modifying_attribute_id(),
-                    modified_attribute_id: modifier.modified_attribute_id(),
-                },
-                effects,
-            );
+        let modifiers = type_dogma_effect
+            .modifiers()
+            .filter(|modifiers| !modifiers.is_empty());
+
+        if let Some(modifiers) = modifiers {
+            for modifier in modifiers {
+                if matches!(
+                    modifier.domain(),
+                    eve::ModifierDomain::Target | eve::ModifierDomain::TargetID
+                ) {
+                    has_outgoing = true;
+                }
+                self.push_modifier(
+                    origin,
+                    effect_id,
+                    category,
+                    is_rig,
+                    skip_ship_domain,
+                    DogmaModifier {
+                        domain: modifier.domain(),
+                        func: modifier.func(),
+                        operation: modifier.operation(),
+                        skill_type_id: modifier.skill_type_id(),
+                        group_id: modifier.group_id(),
+                        modifying_attribute_id: modifier.modifying_attribute_id(),
+                        modified_attribute_id: modifier.modified_attribute_id(),
+                    },
+                    effects,
+                );
+            }
+        }
+
+        if has_outgoing {
+            self.has_outgoing_effects = true;
         }
     }
 

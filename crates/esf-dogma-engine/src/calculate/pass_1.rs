@@ -8,7 +8,7 @@ use super::attribute_ids::{
 use super::item::{Attribute, Item};
 use super::outgoing::effect_buff_value;
 use super::{CATEGORY_SHIP, CATEGORY_SKILL, GROUP_SHIP_MODIFIERS, Info, Objects, Projected};
-use crate::fit::{DamageProfile, Fit, Mutation, ReactiveHardener, Security, Spool};
+use crate::fit::{DamageProfile, Fit, Mutation, ReactiveHardener, Security, Slot, Spool};
 use crate::projection::ProjectedBuff;
 
 pub struct PassOne {}
@@ -257,21 +257,74 @@ impl PassOne {
         });
 
         objects.items.reserve(fit.items.len());
-        for fit_item in &fit.items {
-            let r#type = info.get_type(fit_item.type_id);
-            let mut item = Item::new_fit(fit_item, r#type);
+        let mut reusable_items: Vec<(i32, usize)> = Vec::new();
+        let mut reusable_charges: Vec<(i32, usize)> = Vec::new();
+        for (fit_index, fit_item) in fit.items.iter().enumerate() {
+            if fit_item.slot == Slot::Cargo {
+                objects.items.push(Item::new_fit_ids(fit_item, 0, 0));
+                continue;
+            }
 
-            if item.is_calculated() {
-                match &fit_item.mutation {
-                    Some(mutation) => item.set_mutated_attributes(info, mutation, r#type),
-                    None => {
-                        if let Some(r#type) = r#type {
-                            item.set_attributes_from_type(r#type);
+            /* Reuse already-decoded base attributes from an earlier identical
+             * unmutated, unspooled item in the same fit (e.g. grouped guns,
+             * damage mods, rigs) to skip redundant flatbuffer reads and
+             * sde_decimal conversions. */
+            let reusable_idx = fit_item.mutation.is_none().then(|| {
+                reusable_items
+                    .iter()
+                    .find(|&&(type_id, _)| type_id == fit_item.type_id)
+                    .map(|&(_, idx)| idx)
+            });
+
+            let mut item = if let Some(Some(prev_idx)) = reusable_idx {
+                let prev = &objects.items[prev_idx];
+                let mut item = Item::new_fit_ids(fit_item, prev.group_id, prev.category_id);
+                if item.is_calculated() {
+                    item.attributes = prev.attributes.clone_base();
+                }
+                item
+            } else {
+                let r#type = info.get_type(fit_item.type_id);
+                let mut item = Item::new_fit(fit_item, r#type);
+                if item.is_calculated() {
+                    match &fit_item.mutation {
+                        Some(mutation) => item.set_mutated_attributes(info, mutation, r#type),
+                        None => {
+                            if let Some(r#type) = r#type {
+                                item.set_attributes_from_type(r#type);
+                            }
                         }
                     }
+                    let system_modifier = attr_system_modifier_id
+                        .and_then(|attribute_id| item.attributes.get(attribute_id))
+                        .map(|attribute| attribute.base_value);
+                    if let (Some(modifier), Some(attribute_id)) =
+                        (system_modifier, attr_security_modifier_id)
+                    {
+                        item.set_attribute(attribute_id, modifier);
+                    }
+                    if fit_item.mutation.is_none() && fit_item.spool.is_none() {
+                        reusable_items.push((fit_item.type_id, fit_index));
+                    }
                 }
+                item
+            };
+
+            if item.is_calculated() {
                 if let Some(charge) = item.charge.as_mut() {
-                    charge.set_attributes(info)
+                    let charge_type_id = charge.type_id;
+                    if let Some(&(_, prev_idx)) = reusable_charges
+                        .iter()
+                        .find(|&&(type_id, _)| type_id == charge_type_id)
+                    {
+                        let prev_charge = objects.items[prev_idx].charge.as_deref().unwrap();
+                        charge.group_id = prev_charge.group_id;
+                        charge.category_id = prev_charge.category_id;
+                        charge.attributes = prev_charge.attributes.clone_base();
+                    } else {
+                        charge.set_attributes(info);
+                        reusable_charges.push((charge_type_id, fit_index));
+                    }
                 }
 
                 /* Set as the final value, so it replaces the maximum dogma
@@ -280,15 +333,6 @@ impl PassOne {
                     (fit_item.spool, attr_spool_multiplier_bonus_id)
                 {
                     item.add_attribute(attribute_id, bonus, bonus);
-                }
-
-                let system_modifier = attr_system_modifier_id
-                    .and_then(|attribute_id| item.attributes.get(attribute_id))
-                    .map(|attribute| attribute.base_value);
-                if let (Some(modifier), Some(attribute_id)) =
-                    (system_modifier, attr_security_modifier_id)
-                {
-                    item.set_attribute(attribute_id, modifier);
                 }
             }
 
