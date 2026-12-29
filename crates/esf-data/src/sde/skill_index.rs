@@ -409,17 +409,22 @@ impl SkillIndex {
             out.extend_from_slice(&self.always_when_piloted);
         }
 
-        for &(attr_id, skill_id) in &self.by_ship_attr {
-            if ship_has_attribute(attr_id) {
-                out.push(skill_id);
-            }
-        }
-        if piloted {
-            for &(attr_id, skill_id) in &self.by_ship_attr_piloted {
-                if ship_has_attribute(attr_id) {
+        let mut push_ship_attr_matches = |table: &[(i32, i32)]| {
+            let mut last_attr = i32::MIN;
+            let mut last_has = false;
+            for &(attr_id, skill_id) in table {
+                if attr_id != last_attr {
+                    last_attr = attr_id;
+                    last_has = ship_has_attribute(attr_id);
+                }
+                if last_has {
                     out.push(skill_id);
                 }
             }
+        };
+        push_ship_attr_matches(&self.by_ship_attr);
+        if piloted {
+            push_ship_attr_matches(&self.by_ship_attr_piloted);
         }
 
         for &group_id in ship_groups {
@@ -451,12 +456,20 @@ impl SkillIndex {
         out.dedup();
     }
 
+    /// All skill type ids in the SDE in ascending order.
+    #[inline]
+    pub fn skill_ids(&self) -> &[i32] {
+        &self.skill_ids
+    }
+
     /// Whether `type_id` is a skill in the SDE.
+    #[inline]
     pub fn is_skill(&self, type_id: i32) -> bool {
         self.skill_ids.binary_search(&type_id).is_ok()
     }
 
     /// Direct `(skill_type_id, required_level)` prerequisites of a skill.
+    #[inline]
     pub fn direct_prereqs(&self, skill_id: i32) -> Option<&[(i32, u8)]> {
         let index = self.skill_ids.binary_search(&skill_id).ok()?;
         let (start, len) = self.prereq_spans[index];
@@ -465,6 +478,7 @@ impl SkillIndex {
     }
 
     /// Pre-decoded attributes and effect ids for `skill_id`.
+    #[inline]
     pub fn skill_data(&self, skill_id: i32) -> Option<SkillData<'_>> {
         let index = self.skill_ids.binary_search(&skill_id).ok()?;
         let meta = self.skill_meta[index];

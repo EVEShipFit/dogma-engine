@@ -277,12 +277,30 @@ fn kind(info: &impl Info, fit: &Fit, found: &mut Vec<Violation>) {
         });
     }
 
-    for type_id in fit.character.skills.keys() {
-        if !is_skill(info, *type_id) {
-            found.push(Violation {
-                target: Target::Ship,
-                rule: Rule::NotASkill { type_id: *type_id },
-            });
+    if let Some(skill_index) = info.skill_index() {
+        let valid_skills = skill_index.skill_ids();
+        let mut cursor = 0usize;
+        for &type_id in fit.character.skills.keys() {
+            while cursor < valid_skills.len() && valid_skills[cursor] < type_id {
+                cursor += 1;
+            }
+            if cursor < valid_skills.len() && valid_skills[cursor] == type_id {
+                cursor += 1;
+            } else {
+                found.push(Violation {
+                    target: Target::Ship,
+                    rule: Rule::NotASkill { type_id },
+                });
+            }
+        }
+    } else {
+        for &type_id in fit.character.skills.keys() {
+            if !is_skill(info, type_id) {
+                found.push(Violation {
+                    target: Target::Ship,
+                    rule: Rule::NotASkill { type_id },
+                });
+            }
         }
     }
 }
@@ -320,6 +338,17 @@ impl<'a, I: Info> Context<'a, I> {
         let ship_category_id = ship_type.map_or(0, |r#type| r#type.category_id());
 
         let mut fitted = Vec::with_capacity(fit.items.len().min(32));
+        /* Reuse type metadata for duplicate non-cargo items (e.g. grouped guns
+         * or damage mods) instead of repeating flatbuffer lookups. */
+        struct SeenType {
+            type_id: i32,
+            group_id: i32,
+            category_id: i32,
+            rack: Option<SlotKind>,
+            hardpoint: Option<SlotKind>,
+            slots_known: bool,
+        }
+        let mut seen_types: Vec<SeenType> = Vec::with_capacity(fit.items.len().min(32));
         let items = fit
             .items
             .iter()
@@ -342,6 +371,14 @@ impl<'a, I: Info> Context<'a, I> {
                  * category; avoid flatbuffer lookups for them here. */
                 let (group_id, category_id, rack, hardpoint) = if fit_item.slot == Slot::Cargo {
                     (0, 0, None, None)
+                } else if let Some(seen) = seen_types.iter().find(|seen| {
+                    seen.type_id == fit_item.type_id && (!is_fitted || seen.slots_known)
+                }) {
+                    if is_fitted {
+                        (seen.group_id, seen.category_id, seen.rack, seen.hardpoint)
+                    } else {
+                        (seen.group_id, seen.category_id, None, None)
+                    }
                 } else {
                     let r#type = info.get_type(fit_item.type_id);
                     let (rack, hardpoint) = if is_fitted {
@@ -349,12 +386,17 @@ impl<'a, I: Info> Context<'a, I> {
                     } else {
                         (None, None)
                     };
-                    (
-                        r#type.map_or(0, |r#type| r#type.group_id()),
-                        r#type.map_or(0, |r#type| r#type.category_id()),
+                    let group_id = r#type.map_or(0, |r#type| r#type.group_id());
+                    let category_id = r#type.map_or(0, |r#type| r#type.category_id());
+                    seen_types.push(SeenType {
+                        type_id: fit_item.type_id,
+                        group_id,
+                        category_id,
                         rack,
                         hardpoint,
-                    )
+                        slots_known: is_fitted,
+                    });
+                    (group_id, category_id, rack, hardpoint)
                 };
                 Item {
                     index,

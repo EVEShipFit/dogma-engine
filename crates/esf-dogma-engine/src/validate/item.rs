@@ -1,8 +1,8 @@
 use esf_data::Info;
 
 use super::{
-    CATEGORY_STRUCTURE, CATEGORY_STRUCTURE_MODULE, Context, GroupLimit, Item, Rule, SlotKind,
-    Violation,
+    CATEGORY_FIGHTER, CATEGORY_STRUCTURE, CATEGORY_STRUCTURE_MODULE, Context, GroupLimit, Item,
+    Rule, SlotKind, Violation,
 };
 use crate::fit::State;
 
@@ -192,9 +192,16 @@ fn capital_item<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 }
 
 fn standup<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
-    let markers = STANDUP_FIGHTERS.map(|name| context.attribute_id(name));
-
     let structure = context.ship_category_id() == CATEGORY_STRUCTURE;
+    let has_fighters = context
+        .items
+        .iter()
+        .any(|item| item.is_on_hull() && item.category_id == CATEGORY_FIGHTER);
+    let markers = if has_fighters {
+        STANDUP_FIGHTERS.map(|name| context.attribute_id(name))
+    } else {
+        [None; STANDUP_FIGHTERS.len()]
+    };
 
     for item in &context.items {
         if !item.is_on_hull() {
@@ -202,10 +209,11 @@ fn standup<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
         }
 
         let standup = item.category_id == CATEGORY_STRUCTURE_MODULE
-            || markers
-                .into_iter()
-                .flatten()
-                .any(|attribute_id| context.amount(item.result, attribute_id) != 0.0);
+            || (item.category_id == CATEGORY_FIGHTER
+                && markers
+                    .into_iter()
+                    .flatten()
+                    .any(|attribute_id| context.amount(item.result, attribute_id) != 0.0));
 
         match (structure, standup) {
             (false, true) => found.push(item.violation(Rule::StructureItem)),
