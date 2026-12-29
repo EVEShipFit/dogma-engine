@@ -296,6 +296,12 @@ impl Item {
             .collect()
     }
 
+    fn owns_attribute(&self, attribute_id: i32) -> bool {
+        self.attributes
+            .get(&attribute_id)
+            .is_some_and(|attribute| attribute.owned)
+    }
+
     fn add_effect(
         &mut self,
         info: &impl Info,
@@ -306,7 +312,7 @@ impl Item {
     ) {
         let attr = info.get_dogma_attribute(attribute_id);
         let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
-            Attribute::new(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
+            Attribute::unowned(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
         });
 
         /* EVE attributes (positive ids) deduplicate incoming modifiers per
@@ -572,7 +578,7 @@ impl Pass for PassTwo {
                             ..
                         }
                     ) && effect.target == Object::Ship
-                        && !target.attributes.contains_key(&effect.target_attribute_id)
+                        && !target.owns_attribute(effect.target_attribute_id)
                     {
                         continue;
                     }
@@ -587,7 +593,7 @@ impl Pass for PassTwo {
                 }
                 Modifier::LocationModifier() => {
                     for_each_in_location(objects, effect.target, |target, item| {
-                        if item.attributes.contains_key(&effect.target_attribute_id) {
+                        if item.owns_attribute(effect.target_attribute_id) {
                             item.add_effect(
                                 info,
                                 target,
@@ -636,7 +642,7 @@ impl Pass for PassTwo {
                     {
                         if skills.contains(&skill_type_id)
                             && (location_only || item.is_owner_modifiable())
-                            && item.attributes.contains_key(&effect.target_attribute_id)
+                            && item.owns_attribute(effect.target_attribute_id)
                         {
                             item.add_effect(
                                 info,
@@ -649,7 +655,7 @@ impl Pass for PassTwo {
 
                         if let Some(charge) = &mut item.charge
                             && charge_skills.contains(&skill_type_id)
-                            && charge.attributes.contains_key(&effect.target_attribute_id)
+                            && charge.owns_attribute(effect.target_attribute_id)
                         {
                             charge.add_effect(
                                 info,
