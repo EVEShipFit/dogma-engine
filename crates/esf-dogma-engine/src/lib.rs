@@ -30,8 +30,8 @@ mod projection;
 mod validate;
 
 pub use calculate::{
-    AttributeValue, Calculation, EffectOperator, ItemResult, Options, Source, SourceRef, beacon,
-    calculate,
+    AttributeMap, AttributeValue, Calculation, EffectOperator, ItemResult, Options, Source,
+    SourceRef, beacon, calculate,
 };
 pub use fit::{
     Character, Charge, DamageProfile, Environment, Fit, FitItem, Mutation, ReactiveHardener,

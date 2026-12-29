@@ -138,8 +138,8 @@ fn ship_restricted<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>
     let ship_type_id = context.fit.ship.type_id;
     let ship_group_id = context.ship_group_id();
 
-    /* Scan only the BTreeMap range covering the restriction attribute ids:
-     * one tree seek per fitted module instead of up to 33 separate lookups. */
+    /* Scan only the attribute range covering the restriction attribute ids:
+     * one range seek per fitted module instead of up to 33 separate lookups. */
     for item in context.fitted_items() {
         let mut restricted = false;
         let mut allowed = false;

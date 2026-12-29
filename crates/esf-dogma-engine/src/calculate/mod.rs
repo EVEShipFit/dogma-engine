@@ -22,7 +22,7 @@ use item::{Effect, Item, NO_SOURCES, Object};
 
 pub use item::EffectOperator;
 pub use outgoing::beacon;
-pub use output::{AttributeValue, Calculation, ItemResult, Source, SourceRef};
+pub use output::{AttributeMap, AttributeValue, Calculation, ItemResult, Source, SourceRef};
 
 /// What [`calculate()`] reports on top of the values.
 #[cfg_attr(feature = "typescript", derive(Tsify))]
