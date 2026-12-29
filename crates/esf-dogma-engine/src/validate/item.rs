@@ -88,11 +88,14 @@ fn rig_size<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
         return;
     };
 
-    for item in &context.items {
+    for item in context.fitted_items() {
+        if item.rack() != Some(SlotKind::Rig) {
+            continue;
+        }
         let Some(size) = context.value(item.result, attribute_id) else {
             continue;
         };
-        if item.rack() == Some(SlotKind::Rig) && size != ship {
+        if size != ship {
             found.push(item.violation(Rule::RigSize {
                 ship: ship as u8,
                 item: size as u8,
@@ -102,36 +105,56 @@ fn rig_size<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 }
 
 fn ship_restricted<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
-    let type_limits = SHIP_TYPES.map(|name| context.attribute_id(name));
-    let group_limits = SHIP_GROUPS.map(|name| context.attribute_id(name));
+    let mut type_limits = [0i32; SHIP_TYPES.len()];
+    let mut type_len = 0usize;
+    let mut min_id = i32::MAX;
+    let mut max_id = i32::MIN;
+    for name in SHIP_TYPES {
+        if let Some(id) = context.attribute_id(name) {
+            type_limits[type_len] = id;
+            type_len += 1;
+            min_id = min_id.min(id);
+            max_id = max_id.max(id);
+        }
+    }
+    let type_limits = &type_limits[..type_len];
+
+    let mut group_limits = [0i32; SHIP_GROUPS.len()];
+    let mut group_len = 0usize;
+    for name in SHIP_GROUPS {
+        if let Some(id) = context.attribute_id(name) {
+            group_limits[group_len] = id;
+            group_len += 1;
+            min_id = min_id.min(id);
+            max_id = max_id.max(id);
+        }
+    }
+    let group_limits = &group_limits[..group_len];
+
+    if min_id > max_id {
+        return;
+    }
 
     let ship_type_id = context.fit.ship.type_id;
     let ship_group_id = context.ship_group_id();
 
-    for item in &context.items {
-        if !item.is_fitted() {
-            continue;
-        }
-
+    /* Scan only the BTreeMap range covering the restriction attribute ids:
+     * one tree seek per fitted module instead of up to 33 separate lookups. */
+    for item in context.fitted_items() {
         let mut restricted = false;
         let mut allowed = false;
-        for attribute_id in type_limits.into_iter().flatten() {
-            if let Some(value) = context.value(item.result, attribute_id) {
+        for (&attribute_id, attribute) in item.result.attributes.range(min_id..=max_id) {
+            if type_limits.contains(&attribute_id) {
                 restricted = true;
-                if value as i32 == ship_type_id {
+                if attribute.value as i32 == ship_type_id {
                     allowed = true;
                     break;
                 }
-            }
-        }
-        if !allowed {
-            for attribute_id in group_limits.into_iter().flatten() {
-                if let Some(value) = context.value(item.result, attribute_id) {
-                    restricted = true;
-                    if value as i32 == ship_group_id {
-                        allowed = true;
-                        break;
-                    }
+            } else if group_limits.contains(&attribute_id) {
+                restricted = true;
+                if attribute.value as i32 == ship_group_id {
+                    allowed = true;
+                    break;
                 }
             }
         }
@@ -157,9 +180,9 @@ fn capital_item<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
         return;
     }
 
-    for item in &context.items {
+    for item in context.fitted_items() {
         /* A capital rig is held apart by its rig size instead. */
-        if !item.is_fitted() || item.rack() == Some(SlotKind::Rig) {
+        if item.rack() == Some(SlotKind::Rig) {
             continue;
         }
         if context.amount(item.result, volume) > CAPITAL_VOLUME {
@@ -200,8 +223,8 @@ fn group_limits<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
             continue;
         };
 
-        for item in &context.items {
-            if !item.is_fitted() || !counts(item, limit) {
+        for item in context.fitted_items() {
+            if !counts(item, limit) {
                 continue;
             }
 
@@ -218,11 +241,8 @@ fn group_limits<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
             }
 
             let used = context
-                .items
-                .iter()
-                .filter(|other| {
-                    other.is_fitted() && other.group_id == item.group_id && counts(other, limit)
-                })
+                .fitted_items()
+                .filter(|other| other.group_id == item.group_id && counts(other, limit))
                 .count() as u32;
 
             let allowed = allowed as u32;
@@ -255,10 +275,7 @@ fn type_limit<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
         return;
     };
 
-    for item in &context.items {
-        if !item.is_fitted() {
-            continue;
-        }
+    for item in context.fitted_items() {
         let Some(allowed) = context.value(item.result, attribute_id) else {
             continue;
         };
@@ -268,9 +285,8 @@ fn type_limit<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
         }
 
         let used = context
-            .items
-            .iter()
-            .filter(|other| other.is_fitted() && other.fit.type_id == item.fit.type_id)
+            .fitted_items()
+            .filter(|other| other.fit.type_id == item.fit.type_id)
             .count() as u32;
 
         let allowed = allowed as u32;
@@ -286,13 +302,8 @@ fn type_limit<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 
 fn cloaking<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
     let active_cloaks = context
-        .items
-        .iter()
-        .filter(|item| {
-            item.is_fitted()
-                && item.group_id == GROUP_CLOAKING_DEVICE
-                && item.result.state >= State::Active
-        })
+        .fitted_items()
+        .filter(|item| item.group_id == GROUP_CLOAKING_DEVICE && item.result.state >= State::Active)
         .count();
 
     if active_cloaks == 0 {
@@ -308,18 +319,15 @@ fn cloaking<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
             .is_some_and(|attribute_id| context.amount(context.ship(), attribute_id) != 0.0);
 
     if disallowed {
-        for item in &context.items {
-            if item.is_fitted()
-                && item.group_id == GROUP_CLOAKING_DEVICE
-                && item.result.state >= State::Active
-            {
+        for item in context.fitted_items() {
+            if item.group_id == GROUP_CLOAKING_DEVICE && item.result.state >= State::Active {
                 found.push(item.violation(Rule::CannotCloak));
             }
         }
     }
 
-    for item in &context.items {
-        if !item.is_fitted() || item.result.state < State::Active {
+    for item in context.fitted_items() {
+        if item.result.state < State::Active {
             continue;
         }
         if item.group_id == GROUP_CLOAKING_DEVICE {
@@ -337,8 +345,8 @@ fn activation_blocked<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violati
         return;
     };
 
-    for item in &context.items {
-        if !item.is_fitted() || item.result.state < State::Active {
+    for item in context.fitted_items() {
+        if item.result.state < State::Active {
             continue;
         }
         if context.amount(item.result, attribute_id) > 0.0 {

@@ -100,23 +100,17 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
         return;
     };
 
-    if !objects
-        .ship
-        .attributes
-        .contains_key(attr_capacitor_peak_delta_id)
-    {
-        return;
-    }
-
-    let mut depletes_in = -1000.0;
-
-    let peak_delta = objects
+    let Some(peak_delta) = objects
         .ship
         .attributes
         .get(attr_capacitor_peak_delta_id)
-        .unwrap()
-        .value()
-        .unwrap();
+        .and_then(|attribute| attribute.value())
+    else {
+        return;
+    };
+
+    let mut depletes_in = -1000.0;
+
     let peak_delta_percentage = value_of(
         &objects.ship,
         info.attribute_name_to_id("capacitorPeakDeltaPercentage"),
@@ -147,26 +141,16 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 continue;
             }
 
-            if !item.attributes.contains_key(attr_capacitor_peak_load_id)
-                || !item.attributes.contains_key(attr_cycle_time_id)
-            {
+            let (Some(capacitor_peak_load), Some(duration)) = (
+                item.attributes
+                    .get(attr_capacitor_peak_load_id)
+                    .and_then(|attribute| attribute.value()),
+                item.attributes
+                    .get(attr_cycle_time_id)
+                    .and_then(|attribute| attribute.value()),
+            ) else {
                 continue;
-            }
-
-            let duration = item
-                .attributes
-                .get(attr_cycle_time_id)
-                .unwrap()
-                .value()
-                .unwrap();
-
-            /* Unlike capacitorNeed, peak load is net of capacitor a nosferatu brings in. */
-            let capacitor_peak_load = item
-                .attributes
-                .get(attr_capacitor_peak_load_id)
-                .unwrap()
-                .value()
-                .unwrap();
+            };
 
             if duration <= 0.0 {
                 instant |= capacitor_peak_load > 0.0;
@@ -256,12 +240,18 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
 
             /* Simulate the capacitor to find out when it depletes. */
             while capacitor > 0.0 && time_next < horizon {
-                capacitor = (1.0
-                    + (f64::sqrt(capacitor / capacitor_capacity) - 1.0)
-                        * f64::exp(5.0 * (time_last - time_next) / recharge_rate))
-                .powi(2)
-                    * capacitor_capacity;
-                capacitor -= projected_load * (time_next - time_last) / 1000.0;
+                if time_next > time_last {
+                    if capacitor < capacitor_capacity {
+                        capacitor = (1.0
+                            + (f64::sqrt(capacitor / capacitor_capacity) - 1.0)
+                                * f64::exp(5.0 * (time_last - time_next) / recharge_rate))
+                        .powi(2)
+                            * capacitor_capacity;
+                    }
+                    if projected_load != 0.0 {
+                        capacitor -= projected_load * (time_next - time_last) / 1000.0;
+                    }
+                }
 
                 time_last = time_next;
                 time_next = f64::INFINITY;
