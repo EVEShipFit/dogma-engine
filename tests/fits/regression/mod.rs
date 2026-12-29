@@ -41,6 +41,7 @@ mod skill_order;
 mod spool;
 mod stacking_per_operator;
 mod structure_bonus;
+mod structure_stacking;
 mod structure_stats;
 mod subsystem_online;
 mod tactical_modes;
