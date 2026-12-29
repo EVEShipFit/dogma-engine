@@ -326,11 +326,11 @@ impl Item {
             (from_char && !self.is_on_char() && !matches!(target, Object::Char | Object::Skill(_)))
                 .then_some(effect.modifier);
 
-        let mut attr = None;
+        let mut meta = None;
         let attribute = self.attributes.or_insert_with(attribute_id, || {
-            let dogma_attr = info.get_dogma_attribute(attribute_id);
-            attr = dogma_attr;
-            Attribute::unowned(dogma_attr.map_or(0.0, |attr| attr.default_value_f64()))
+            let dogma_attr = info.get_dogma_attribute_meta(attribute_id);
+            meta = dogma_attr;
+            Attribute::unowned(dogma_attr.map_or(0.0, |attr| attr.default_value))
         });
 
         /* Deduplicate incoming modifiers per operator by source attribute (and
@@ -361,9 +361,9 @@ impl Item {
 
         /* Penalties only count when an attribute is not stackable and when the item is not in an exempt category. */
         let penalty = !EXEMPT_PENALTY_CATEGORY_IDS.contains(&source_category_id)
-            && !attr
-                .or_else(|| info.get_dogma_attribute(attribute_id))
-                .is_some_and(|attr| attr.stackable());
+            && !meta
+                .or_else(|| info.get_dogma_attribute_meta(attribute_id))
+                .is_some_and(|attr| attr.stackable);
 
         attribute.effects.push(Effect {
             origin: effect.origin,

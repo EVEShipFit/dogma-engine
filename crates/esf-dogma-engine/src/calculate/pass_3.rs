@@ -293,14 +293,14 @@ impl Attribute {
          * off the same item. Both clamp the base value before modifiers run and
          * clamp the result again afterwards, with the cap applied before the
          * floor each time. */
-        let dogma_attribute = info.get_dogma_attribute(attribute_id);
+        let dogma_attribute = info.get_dogma_attribute_meta(attribute_id);
         let (cap, floor) = match dogma_attribute {
             Some(dogma_attribute) => (
-                (dogma_attribute.max_attribute_id() != 0).then(|| {
-                    owner.calculated_value(info, objects, dogma_attribute.max_attribute_id())
+                (dogma_attribute.max_attribute_id != 0).then(|| {
+                    owner.calculated_value(info, objects, dogma_attribute.max_attribute_id)
                 }),
-                (dogma_attribute.min_attribute_id() != 0).then(|| {
-                    owner.calculated_value(info, objects, dogma_attribute.min_attribute_id())
+                (dogma_attribute.min_attribute_id != 0).then(|| {
+                    owner.calculated_value(info, objects, dogma_attribute.min_attribute_id)
                 }),
             ),
             None => (None, None),
@@ -325,7 +325,7 @@ impl Attribute {
         }
 
         let high_is_good =
-            dogma_attribute.is_some_and(|dogma_attribute| dogma_attribute.high_is_good());
+            dogma_attribute.is_some_and(|dogma_attribute| dogma_attribute.high_is_good);
         let mut present_ops: u16 = 0;
         for effect in &self.effects {
             present_ops |= 1u16 << (effect.operator as u8);
@@ -608,8 +608,8 @@ impl Item {
         match self.attributes.get(attribute_id) {
             Some(attribute) => attribute.calculate_value(info, objects, self, attribute_id),
             None => info
-                .get_dogma_attribute(attribute_id)
-                .map_or(0.0, |dogma_attribute| dogma_attribute.default_value_f64()),
+                .get_dogma_attribute_meta(attribute_id)
+                .map_or(0.0, |dogma_attribute| dogma_attribute.default_value),
         }
     }
 
