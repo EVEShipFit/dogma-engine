@@ -84,6 +84,23 @@ impl Objects {
             reactive_hardener: None,
         }
     }
+
+    fn reset_for_buffs(&mut self) {
+        self.ship.reset_for_buffs();
+        if let Some(mode) = &mut self.mode {
+            mode.reset_for_buffs();
+        }
+        self.char.reset_for_buffs();
+        for item in &mut self.items {
+            item.reset_for_buffs();
+        }
+        for skill in &mut self.skills {
+            skill.reset_for_buffs();
+        }
+        for projected in &mut self.projected {
+            projected.item.reset_for_buffs();
+        }
+    }
 }
 
 /// One effect aimed at the fit, and the source it reads its strength off.
@@ -160,34 +177,37 @@ pub fn calculate(info: &impl Info, fit: &Fit, options: &Options) -> Calculation 
 }
 
 fn calculate_with_bursts(info: &impl Info, fit: &Fit, options: &Options) -> Calculation {
-    let (calculation, self_buffs) = calculate_once(info, fit, options);
-
-    /* A burst reaches the whole fleet, and the ship running it is part of that
-     * fleet; a ship-domain effect buff applies to the fit itself. How strong
-     * either is only shows once calculated, so the fit is done over with its
-     * own buffs handed back to it. */
-    if self_buffs.is_empty() {
-        return calculation;
-    }
-
-    let mut fit = fit.clone();
-    fit.incoming.buffs.extend(self_buffs);
-
-    calculate_once(info, &fit, options).0
-}
-
-fn calculate_once(
-    info: &impl Info,
-    fit: &Fit,
-    options: &Options,
-) -> (Calculation, Vec<ProjectedBuff>) {
     let mut objects = pass_1::PassOne::pass(info, fit);
     objects.sources = options.sources;
 
     pass_2::PassTwo::pass(info, &mut objects);
     pass_3::PassThree::pass(info, &mut objects);
-    pass_4::PassFour::pass(info, &mut objects);
 
-    let (outgoing, self_buffs) = outgoing::outgoing(info, &objects);
-    (Calculation::new(objects, outgoing), self_buffs)
+    let (mut outgoing, self_buffs) = outgoing::outgoing(info, &objects);
+
+    /* A burst reaches the whole fleet, and the ship running it is part of that
+     * fleet; a ship-domain effect buff applies to the fit itself. How strong
+     * either is only shows once calculated, so when self-buffs change the
+     * resolved buff set we reapply buff modifiers and recalculate Pass 3. */
+    if !self_buffs.is_empty() {
+        let mut combined = objects.buffs.clone();
+        combined.extend(self_buffs);
+        let resolved = pass_1::resolve(info, &combined);
+
+        let changed = resolved.len() != objects.buffs.len()
+            || resolved.iter().zip(&objects.buffs).any(|(left, right)| {
+                left.id != right.id || left.value.to_bits() != right.value.to_bits()
+            });
+
+        if changed {
+            objects.buffs = resolved;
+            objects.reset_for_buffs();
+            pass_2::apply_buffs(info, &mut objects);
+            pass_3::PassThree::pass(info, &mut objects);
+            outgoing = outgoing::outgoing(info, &objects).0;
+        }
+    }
+
+    pass_4::PassFour::pass(info, &mut objects);
+    Calculation::new(objects, outgoing)
 }

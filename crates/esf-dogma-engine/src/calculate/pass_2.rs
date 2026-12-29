@@ -558,138 +558,147 @@ impl Pass for PassTwo {
             );
         }
         collect_buff_effects(info, &objects.buffs, &mut effects);
+        apply_effects(info, objects, effects);
+    }
+}
 
-        let item_skills: Vec<_> = objects
-            .items
-            .iter()
-            .map(|item| {
-                let charge_skills = item.charge.as_ref().map(|charge| charge.required_skills());
-                (item.required_skills(), charge_skills.unwrap_or_default())
-            })
-            .collect();
+pub(super) fn apply_buffs(info: &impl Info, objects: &mut Objects) {
+    let mut effects = Vec::new();
+    collect_buff_effects(info, &objects.buffs, &mut effects);
+    apply_effects(info, objects, effects);
+}
 
-        /* Depending on the modifier, move the effects to the correct attribute. */
-        for mut effect in effects {
-            let (source_type_id, category_id, from_char) = match effect.origin {
-                Origin::Effect { source, .. } => {
-                    let source_item = objects.get(source).unwrap();
-                    let from_char = matches!(source, Object::Skill(_)) || source_item.is_implant();
-                    (source_item.type_id, source_item.category_id, from_char)
-                }
-                /* A buff has no object behind it: it is never a skill or
-                 * implant, and never exempt from the stacking penalty. */
-                Origin::Buff { .. } => (0, 0, false),
-            };
+fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effect>) {
+    let item_skills: Vec<_> = objects
+        .items
+        .iter()
+        .map(|item| {
+            let charge_skills = item.charge.as_ref().map(|charge| charge.required_skills());
+            (item.required_skills(), charge_skills.unwrap_or_default())
+        })
+        .collect();
 
-            /* Some skills apply on -1, indicating they should apply on anything that uses that skill. */
-            if let Modifier::OwnerRequiredSkillModifier(skill_type_id)
-            | Modifier::LocationRequiredSkillModifier(skill_type_id) = &mut effect.modifier
-                && *skill_type_id == -1
-            {
-                *skill_type_id = source_type_id;
+    /* Depending on the modifier, move the effects to the correct attribute. */
+    for mut effect in effects {
+        let (source_type_id, category_id, from_char) = match effect.origin {
+            Origin::Effect { source, .. } => {
+                let source_item = objects.get(source).unwrap();
+                let from_char = matches!(source, Object::Skill(_)) || source_item.is_implant();
+                (source_item.type_id, source_item.category_id, from_char)
             }
+            /* A buff has no object behind it: it is never a skill or
+             * implant, and never exempt from the stacking penalty. */
+            Origin::Buff { .. } => (0, 0, false),
+        };
 
-            match effect.modifier {
-                Modifier::ItemModifier => {
-                    let target = objects.get_mut(effect.target).unwrap();
+        /* Some skills apply on -1, indicating they should apply on anything that uses that skill. */
+        if let Modifier::OwnerRequiredSkillModifier(skill_type_id)
+        | Modifier::LocationRequiredSkillModifier(skill_type_id) = &mut effect.modifier
+            && *skill_type_id == -1
+        {
+            *skill_type_id = source_type_id;
+        }
 
-                    /* Skills broadcast their ship bonuses to the hull even when
-                     * the ship does not carry that attribute; only apply them
-                     * when the hull actually has it. */
-                    if matches!(
-                        effect.origin,
-                        Origin::Effect {
-                            source: Object::Skill(_),
-                            ..
-                        }
-                    ) && effect.target == Object::Ship
-                        && !target.owns_attribute(effect.target_attribute_id)
+        match effect.modifier {
+            Modifier::ItemModifier => {
+                let target = objects.get_mut(effect.target).unwrap();
+
+                /* Skills broadcast their ship bonuses to the hull even when
+                 * the ship does not carry that attribute; only apply them
+                 * when the hull actually has it. */
+                if matches!(
+                    effect.origin,
+                    Origin::Effect {
+                        source: Object::Skill(_),
+                        ..
+                    }
+                ) && effect.target == Object::Ship
+                    && !target.owns_attribute(effect.target_attribute_id)
+                {
+                    continue;
+                }
+
+                target.add_effect(
+                    info,
+                    effect.target,
+                    effect.target_attribute_id,
+                    category_id,
+                    from_char,
+                    &effect,
+                );
+            }
+            Modifier::LocationModifier => {
+                for_each_in_location(objects, effect.target, |target, item| {
+                    if item.owns_attribute(effect.target_attribute_id) {
+                        item.add_effect(
+                            info,
+                            target,
+                            effect.target_attribute_id,
+                            category_id,
+                            from_char,
+                            &effect,
+                        );
+                    }
+                });
+            }
+            Modifier::LocationGroupModifier(group_id) => {
+                for_each_in_location(objects, effect.target, |target, item| {
+                    if item.group_id == group_id {
+                        item.add_effect(
+                            info,
+                            target,
+                            effect.target_attribute_id,
+                            category_id,
+                            from_char,
+                            &effect,
+                        );
+                    }
+                });
+            }
+            Modifier::OwnerRequiredSkillModifier(skill_type_id)
+            | Modifier::LocationRequiredSkillModifier(skill_type_id) => {
+                let location_only =
+                    matches!(effect.modifier, Modifier::LocationRequiredSkillModifier(_));
+                let char_location = location_only && effect.target == Object::Char;
+                let in_location = |item: &Item| match char_location {
+                    true => item.is_on_char(),
+                    false => item.is_in_ship(),
+                };
+
+                for (index, (item, (skills, charge_skills))) in objects
+                    .items
+                    .iter_mut()
+                    .zip(&item_skills)
+                    .enumerate()
+                    .filter(|(_, (item, _))| !location_only || in_location(item))
+                {
+                    let index = index as u32;
+                    if skills.contains(skill_type_id)
+                        && (location_only || item.is_owner_modifiable())
+                        && item.owns_attribute(effect.target_attribute_id)
                     {
-                        continue;
+                        item.add_effect(
+                            info,
+                            Object::Item(index),
+                            effect.target_attribute_id,
+                            category_id,
+                            from_char,
+                            &effect,
+                        );
                     }
 
-                    target.add_effect(
-                        info,
-                        effect.target,
-                        effect.target_attribute_id,
-                        category_id,
-                        from_char,
-                        &effect,
-                    );
-                }
-                Modifier::LocationModifier => {
-                    for_each_in_location(objects, effect.target, |target, item| {
-                        if item.owns_attribute(effect.target_attribute_id) {
-                            item.add_effect(
-                                info,
-                                target,
-                                effect.target_attribute_id,
-                                category_id,
-                                from_char,
-                                &effect,
-                            );
-                        }
-                    });
-                }
-                Modifier::LocationGroupModifier(group_id) => {
-                    for_each_in_location(objects, effect.target, |target, item| {
-                        if item.group_id == group_id {
-                            item.add_effect(
-                                info,
-                                target,
-                                effect.target_attribute_id,
-                                category_id,
-                                from_char,
-                                &effect,
-                            );
-                        }
-                    });
-                }
-                Modifier::OwnerRequiredSkillModifier(skill_type_id)
-                | Modifier::LocationRequiredSkillModifier(skill_type_id) => {
-                    let location_only =
-                        matches!(effect.modifier, Modifier::LocationRequiredSkillModifier(_));
-                    let char_location = location_only && effect.target == Object::Char;
-                    let in_location = |item: &Item| match char_location {
-                        true => item.is_on_char(),
-                        false => item.is_in_ship(),
-                    };
-
-                    for (index, (item, (skills, charge_skills))) in objects
-                        .items
-                        .iter_mut()
-                        .zip(&item_skills)
-                        .enumerate()
-                        .filter(|(_, (item, _))| !location_only || in_location(item))
+                    if let Some(charge) = &mut item.charge
+                        && charge_skills.contains(skill_type_id)
+                        && charge.owns_attribute(effect.target_attribute_id)
                     {
-                        let index = index as u32;
-                        if skills.contains(skill_type_id)
-                            && (location_only || item.is_owner_modifiable())
-                            && item.owns_attribute(effect.target_attribute_id)
-                        {
-                            item.add_effect(
-                                info,
-                                Object::Item(index),
-                                effect.target_attribute_id,
-                                category_id,
-                                from_char,
-                                &effect,
-                            );
-                        }
-
-                        if let Some(charge) = &mut item.charge
-                            && charge_skills.contains(skill_type_id)
-                            && charge.owns_attribute(effect.target_attribute_id)
-                        {
-                            charge.add_effect(
-                                info,
-                                Object::Charge(index),
-                                effect.target_attribute_id,
-                                category_id,
-                                from_char,
-                                &effect,
-                            );
-                        }
+                        charge.add_effect(
+                            info,
+                            Object::Charge(index),
+                            effect.target_attribute_id,
+                            category_id,
+                            from_char,
+                            &effect,
+                        );
                     }
                 }
             }

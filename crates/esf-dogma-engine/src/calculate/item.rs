@@ -129,6 +129,7 @@ impl Origin {
 
 const FLAG_OWNED: u8 = 1 << 0;
 const FLAG_CALCULATED: u8 = 1 << 1;
+const FLAG_PINNED: u8 = 1 << 2;
 
 pub struct Attribute {
     pub id: i32,
@@ -225,6 +226,10 @@ impl AttributeMap {
             .iter()
             .map(|attribute| (attribute.id, attribute))
     }
+
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Attribute> {
+        self.entries.iter_mut()
+    }
 }
 
 impl IntoIterator for AttributeMap {
@@ -274,6 +279,17 @@ impl Attribute {
         }
     }
 
+    pub fn pinned(base_value: f64, value: f64) -> Attribute {
+        Attribute {
+            id: 0,
+            flags: Cell::new(FLAG_OWNED | FLAG_CALCULATED | FLAG_PINNED),
+            base_value,
+            value: Cell::new(value),
+            effects: Vec::new(),
+            sources: Cell::new(None),
+        }
+    }
+
     pub fn is_owned(&self) -> bool {
         self.flags.get() & FLAG_OWNED != 0
     }
@@ -289,6 +305,15 @@ impl Attribute {
 
     pub fn clear_value(&self) {
         self.flags.set(self.flags.get() & !FLAG_CALCULATED);
+    }
+
+    pub fn reset_for_recalculation(&mut self) {
+        self.effects
+            .retain(|effect| !matches!(effect.origin, Origin::Buff { .. }));
+        if self.flags.get() & FLAG_PINNED == 0 {
+            self.clear_value();
+            self.sources.set(None);
+        }
     }
 
     pub fn set_sources(&self, sources: Vec<Source>) {
@@ -402,6 +427,15 @@ impl Item {
 
     pub fn is_calculated(&self) -> bool {
         self.is_in_ship() || self.is_fighter() || self.is_on_char() || self.is_drone()
+    }
+
+    pub fn reset_for_buffs(&mut self) {
+        for attribute in self.attributes.iter_mut() {
+            attribute.reset_for_recalculation();
+        }
+        if let Some(charge) = &mut self.charge {
+            charge.reset_for_buffs();
+        }
     }
 
     pub fn new_charge(type_id: i32) -> Item {

@@ -442,7 +442,7 @@ impl FitTargets {
 /* Two sources of the same buff do not add up; the buff says whether the
  * highest or the lowest of them wins. Only the winner is kept: what lost is
  * still in `Fit::incoming` for whoever wants to know. */
-fn resolve(info: &impl Info, buffs: &[ProjectedBuff]) -> Vec<ProjectedBuff> {
+pub(super) fn resolve(info: &impl Info, buffs: &[ProjectedBuff]) -> Vec<ProjectedBuff> {
     let strongest = |buff: &ProjectedBuff| match info
         .get_dbuff_collection(buff.id)
         .map(|collection| collection.aggregate_mode())
