@@ -32,6 +32,7 @@ mod post_percent;
 mod precise_values;
 mod projection;
 mod quantity_with_x_in_name;
+mod reactivation_delay_reload;
 mod reactive_armor_hardener;
 mod reactive_shield_hardener;
 mod resource_rounding;

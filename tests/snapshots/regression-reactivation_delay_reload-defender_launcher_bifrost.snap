@@ -1,0 +1,70 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Bifrost
+ship/capacitorStablePercentage               = 99.229278
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 11.000000
+ship/passiveShieldEffectiveRechargeRate      = 6.287879
+ship/passiveShieldRechargeRate               = 3.320000
+ship/ehp                                     = 3713.218001
+ship/shieldThermalDamageEffectiveResonance   = 0.144000
+ship/shieldKineticDamageEffectiveResonance   = 0.144000
+ship/shieldExplosiveDamageEffectiveResonance = 0.120000
+ship/shieldEmDamageEffectiveResonance        = 0.120000
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.121875
+ship/armorKineticDamageEffectiveResonance    = 0.187500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.050000
+ship/shieldEhp                               = 1571.969697
+ship/hullEhp                                 = 977.611940
+ship/armorEhp                                = 1163.636364
+ship/shieldDamageEffectiveResonance          = 0.528000
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.584375
+ship/damagePerSecondWithReload               = 12.307692
+ship/damagePerSecondWithoutReload            = 160.000000
+ship/damageAlpha                             = 800.000000
+ship/powerFree                               = 56.000000
+ship/cpuFree                                 = 240.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDeltaPercentage            = 98.461538
+ship/capacitorPeakDelta                      = 4.923077
+ship/capacitorPeakLoad                       = 0.076923
+ship/capacitorPeakRecharge                   = 5.000000
+ship/alignTime                               = 5.649843
+ship/powerLoad                               = 2.000000
+ship/cpuLoad                                 = 10.000000
+ship/shieldEmDamageResonance                 = 0.480000
+ship/shieldExplosiveDamageResonance          = 0.480000
+ship/shieldKineticDamageResonance            = 0.576000
+ship/shieldThermalDamageResonance            = 0.576000
+
+high_4/type                         = Defender Launcher I
+high_4/state                        = active
+high_4/damageVolley                 = 800.000000
+high_4/speedWithReload              = 65000.000000
+high_4/speedOfReload                = 60000.000000
+high_4/damagePerSecondWithReload    = 12.307692
+high_4/damagePerSecondWithoutReload = 160.000000
+high_4/chargeAmount                 = 10.000000
+high_4/capacitorPeakLoad            = 0.076923
+high_4/cycleTime                    = 65000.000000
+high_4/moduleReactivationDelay      = 60000.000000
+high_4/charge/type                  = Defender Missile I
+
+ship                             = skill Minmatar Destroyer needs 5 has 0
+ship                             = skill Command Destroyers needs 1 has 0
+ship                             = skill Minmatar Frigate needs 3 has 0
+ship                             = skill Spaceship Command needs 5 has 0
+ship                             = skill Command Burst Specialist needs 4 has 0
+ship                             = skill Leadership needs 5 has 0
+high_4/Defender Launcher I       = skill Defender Missiles needs 1 has 0
+high_4/charge/Defender Missile I = skill Defender Missiles needs 1 has 0

@@ -1,0 +1,73 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Hound
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 18.000000
+ship/passiveShieldEffectiveRechargeRate      = 3.450980
+ship/passiveShieldRechargeRate               = 2.200000
+ship/ehp                                     = 2060.071123
+ship/shieldThermalDamageEffectiveResonance   = 0.175000
+ship/shieldKineticDamageEffectiveResonance   = 0.150000
+ship/shieldExplosiveDamageEffectiveResonance = 0.125000
+ship/shieldEmDamageEffectiveResonance        = 0.187500
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.142187
+ship/armorKineticDamageEffectiveResonance    = 0.187500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.075000
+ship/shieldEhp                               = 862.745098
+ship/hullEhp                                 = 522.388060
+ship/armorEhp                                = 674.937965
+ship/shieldDamageEffectiveResonance          = 0.637500
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.629687
+ship/damagePerSecondWithReload               = 34.117647
+ship/damagePerSecondWithoutReload            = 580.000000
+ship/damageAlpha                             = 5800.000000
+ship/powerFree                               = 29.000000
+ship/cpuFree                                 = 223.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDelta                      = 3.333333
+ship/capacitorPeakRecharge                   = 3.333333
+ship/alignTime                               = 8.875056
+ship/powerLoad                               = 11.000000
+ship/cpuLoad                                 = 87.000000
+ship/signatureRadius                         = 48.000000
+
+character/missileDamageMultiplier = 1.070000
+
+high_1/type                         = Bomb Launcher I
+high_1/state                        = active
+high_1/damageVolley                 = 5800.000000
+high_1/speedWithReload              = 170000.000000
+high_1/speedOfReload                = 160000.000000
+high_1/damagePerSecondWithReload    = 34.117647
+high_1/damagePerSecondWithoutReload = 580.000000
+high_1/chargeAmount                 = 2.000000
+high_1/charge/type                  = Concussion Bomb
+
+low_1/type  = C3-A 'Hivaa Saitsuo' Ballistic Control System
+low_1/state = online
+
+ship                                                = skill Minmatar Frigate needs 5 has 0
+ship                                                = skill Covert Ops needs 1 has 0
+ship                                                = skill Spaceship Command needs 3 has 0
+ship                                                = skill Electronics Upgrades needs 5 has 0
+ship                                                = skill CPU Management needs 2 has 0
+ship                                                = skill Power Grid Management needs 2 has 0
+high_1/Bomb Launcher I                              = skill Bomb Deployment needs 1 has 0
+high_1/Bomb Launcher I                              = skill Missile Bombardment needs 4 has 0
+high_1/Bomb Launcher I                              = skill Missile Launcher Operation needs 1 has 0
+high_1/charge/Concussion Bomb                       = skill Bomb Deployment needs 1 has 0
+high_1/charge/Concussion Bomb                       = skill Missile Bombardment needs 4 has 0
+high_1/charge/Concussion Bomb                       = skill Missile Launcher Operation needs 1 has 0
+low_1/C3-A 'Hivaa Saitsuo' Ballistic Control System = skill Weapon Upgrades needs 2 has 0
+low_1/C3-A 'Hivaa Saitsuo' Ballistic Control System = skill Drones needs 2 has 0
+low_1/C3-A 'Hivaa Saitsuo' Ballistic Control System = skill Gunnery needs 2 has 0
