@@ -155,7 +155,33 @@ impl Attribute {
         /* A modifier that reads the attribute it changes gets its base value. */
         self.value.set(Some(self.base_value));
 
-        let mut current_value = self.base_value;
+        /* An attribute can name two others as its cap and its floor, both read
+         * off the same item. Both clamp the base value before modifiers run and
+         * clamp the result again afterwards, with the cap applied before the
+         * floor each time. */
+        let dogma_attribute = info.get_dogma_attribute(attribute_id);
+        let (cap, floor) = match dogma_attribute {
+            Some(dogma_attribute) => (
+                (dogma_attribute.max_attribute_id() != 0).then(|| {
+                    owner.calculated_value(info, objects, dogma_attribute.max_attribute_id())
+                }),
+                (dogma_attribute.min_attribute_id() != 0).then(|| {
+                    owner.calculated_value(info, objects, dogma_attribute.min_attribute_id())
+                }),
+            ),
+            None => (None, None),
+        };
+        let clamp = |mut value: f64| {
+            if let Some(max) = cap {
+                value = value.min(max);
+            }
+            if let Some(min) = floor {
+                value = value.max(min);
+            }
+            value
+        };
+
+        let mut current_value = clamp(self.base_value);
         let mut sources = Vec::new();
 
         for operator in EffectOperator::iter() {
@@ -285,8 +311,7 @@ impl Attribute {
             /* Apply the operator on the values. */
             match operator {
                 EffectOperator::PreAssign | EffectOperator::PostAssign => {
-                    let high_is_good = info
-                        .get_dogma_attribute(attribute_id)
+                    let high_is_good = dogma_attribute
                         .is_some_and(|dogma_attribute| dogma_attribute.high_is_good());
 
                     current_value = if high_is_good {
@@ -354,18 +379,7 @@ impl Attribute {
             }
         }
 
-        /* An attribute can name two others as its floor and its cap, both read
-         * off the same item. */
-        if let Some(dogma_attribute) = info.get_dogma_attribute(attribute_id) {
-            if dogma_attribute.min_attribute_id() != 0 {
-                let min = owner.calculated_value(info, objects, dogma_attribute.min_attribute_id());
-                current_value = current_value.max(min);
-            }
-            if dogma_attribute.max_attribute_id() != 0 {
-                let max = owner.calculated_value(info, objects, dogma_attribute.max_attribute_id());
-                current_value = current_value.min(max);
-            }
-        }
+        current_value = clamp(current_value);
 
         if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
             current_value = round_two_decimals(current_value);
