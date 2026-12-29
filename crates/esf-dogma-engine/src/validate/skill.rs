@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use esf_data::Info;
+use esf_data::{Info, sde_decimal};
 
 use super::{CATEGORY_SHIP, Context, ItemResult, Rule, Target, Violation};
 use crate::fit::Slot;
@@ -16,15 +16,160 @@ const REQUIRED: [(&str, &str); 6] = [
     ("requiredSkill6", "requiredSkill6Level"),
 ];
 
-pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
-    let required: Vec<(i32, i32)> = REQUIRED
-        .iter()
-        .filter_map(|(skill, level)| {
-            Some((context.attribute_id(skill)?, context.attribute_id(level)?))
-        })
-        .collect();
+/// Up to six direct `(skill_type_id, required_level)` prerequisites of a skill.
+#[derive(Clone, Copy, Default)]
+struct DirectPrereqs {
+    entries: [(i32, u8); REQUIRED.len()],
+    len: u8,
+}
 
-    report(context, &required, context.ship(), Target::Ship, found);
+impl DirectPrereqs {
+    fn as_slice(&self) -> &[(i32, u8)] {
+        &self.entries[..usize::from(self.len)]
+    }
+}
+
+/// Reusable state across every item validated in one `validate()` call so
+/// skill prerequisite trees are read from the SDE once per skill type.
+struct SkillWalker {
+    required: [(i32, i32); REQUIRED.len()],
+    required_len: usize,
+    prereq_cache: HashMap<i32, DirectPrereqs>,
+    levels: HashMap<i32, u8>,
+    order: Vec<i32>,
+}
+
+impl SkillWalker {
+    fn new<I: Info>(context: &Context<'_, I>) -> SkillWalker {
+        let mut required = [(0, 0); REQUIRED.len()];
+        let mut required_len = 0;
+        for (skill, level) in REQUIRED {
+            if let (Some(skill_id), Some(level_id)) =
+                (context.attribute_id(skill), context.attribute_id(level))
+            {
+                required[required_len] = (skill_id, level_id);
+                required_len += 1;
+            }
+        }
+        SkillWalker {
+            required,
+            required_len,
+            prereq_cache: HashMap::new(),
+            levels: HashMap::new(),
+            order: Vec::new(),
+        }
+    }
+
+    fn required(&self) -> &[(i32, i32)] {
+        &self.required[..self.required_len]
+    }
+
+    fn direct_prereqs<I: Info>(&mut self, info: &I, type_id: i32) -> DirectPrereqs {
+        if let Some(&cached) = self.prereq_cache.get(&type_id) {
+            return cached;
+        }
+
+        let mut skill_ids = [None; REQUIRED.len()];
+        let mut skill_levels = [0u8; REQUIRED.len()];
+        let required = self.required();
+
+        if let Some(r#type) = info.get_type(type_id) {
+            if let Some(attributes) = r#type.dogma_attributes() {
+                for attribute in attributes {
+                    let attr_id = attribute.attribute_id();
+                    for (slot, &(skill_attr, level_attr)) in required.iter().enumerate() {
+                        if attr_id == skill_attr {
+                            skill_ids[slot] = Some(sde_decimal(attribute.value()) as i32);
+                        } else if attr_id == level_attr {
+                            skill_levels[slot] = sde_decimal(attribute.value()) as u8;
+                        }
+                    }
+                }
+            }
+            if let Some(attributes) = r#type.dogma_attributes_precise() {
+                for attribute in attributes {
+                    let attr_id = attribute.attribute_id();
+                    for (slot, &(skill_attr, level_attr)) in required.iter().enumerate() {
+                        if attr_id == skill_attr {
+                            skill_ids[slot] = Some(attribute.value() as i32);
+                        } else if attr_id == level_attr {
+                            skill_levels[slot] = attribute.value() as u8;
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut prereqs = DirectPrereqs::default();
+        for slot in 0..required.len() {
+            if let Some(prereq_id) = skill_ids[slot] {
+                prereqs.entries[usize::from(prereqs.len)] = (prereq_id, skill_levels[slot]);
+                prereqs.len += 1;
+            }
+        }
+
+        self.prereq_cache.insert(type_id, prereqs);
+        prereqs
+    }
+
+    fn report<I: Info>(
+        &mut self,
+        context: &Context<'_, I>,
+        result: &ItemResult,
+        target: Target,
+        found: &mut Vec<Violation>,
+    ) {
+        self.levels.clear();
+        self.order.clear();
+
+        for &(skill, level) in &self.required[..self.required_len] {
+            if let Some(type_id) = context.value(result, skill) {
+                let level = context.value(result, level).unwrap_or(0.0) as u8;
+                note(&mut self.levels, &mut self.order, type_id as i32, level);
+            }
+        }
+
+        /* `order` grows while it is walked; a skill is added once, so this ends
+         * even where skills point at one another. */
+        let mut next = 0;
+        while next < self.order.len() {
+            let type_id = self.order[next];
+            next += 1;
+
+            let prereqs = self.direct_prereqs(context.info, type_id);
+            for &(prerequisite, level) in prereqs.as_slice() {
+                note(&mut self.levels, &mut self.order, prerequisite, level);
+            }
+        }
+
+        for &type_id in &self.order {
+            let wanted = self.levels[&type_id];
+            let trained = context
+                .fit
+                .character
+                .skills
+                .get(&type_id)
+                .copied()
+                .unwrap_or(0);
+
+            if trained < wanted {
+                found.push(Violation {
+                    target,
+                    rule: Rule::Skill {
+                        type_id,
+                        required: wanted,
+                        level: trained,
+                    },
+                });
+            }
+        }
+    }
+}
+
+pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
+    let mut walker = SkillWalker::new(context);
+
+    walker.report(context, context.ship(), Target::Ship, found);
 
     /* An implant or booster without a pilot does nothing; it is `no_pilot` instead. */
     let piloted = context.ship_category_id() == CATEGORY_SHIP;
@@ -38,80 +183,13 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
         }
 
         let target = Target::Item { index: item.index };
-        report(context, &required, item.result, target, found);
+        walker.report(context, item.result, target, found);
 
         if let Some(charge) = &item.result.charge {
             let target = Target::Charge { index: item.index };
-            report(context, &required, charge, target, found);
+            walker.report(context, charge, target, found);
         }
     }
-}
-
-fn report<I: Info>(
-    context: &Context<'_, I>,
-    required: &[(i32, i32)],
-    result: &ItemResult,
-    target: Target,
-    found: &mut Vec<Violation>,
-) {
-    for (type_id, wanted) in wanted_skills(context, required, result) {
-        let trained = context
-            .fit
-            .character
-            .skills
-            .get(&type_id)
-            .copied()
-            .unwrap_or(0);
-
-        if trained < wanted {
-            found.push(Violation {
-                target,
-                rule: Rule::Skill {
-                    type_id,
-                    required: wanted,
-                    level: trained,
-                },
-            });
-        }
-    }
-}
-
-/// Check what skills are required, and walk the whole tree of skills depending
-/// on skills to find if any are missing.
-fn wanted_skills<I: Info>(
-    context: &Context<'_, I>,
-    required: &[(i32, i32)],
-    result: &ItemResult,
-) -> Vec<(i32, u8)> {
-    let mut levels: HashMap<i32, u8> = HashMap::new();
-    let mut order: Vec<i32> = Vec::new();
-
-    for (skill, level) in required {
-        if let Some(type_id) = context.value(result, *skill) {
-            let level = context.value(result, *level).unwrap_or(0.0) as u8;
-            note(&mut levels, &mut order, type_id as i32, level);
-        }
-    }
-
-    /* `order` grows while it is walked; a skill is added once, so this ends
-     * even where skills point at one another. */
-    let mut next = 0;
-    while next < order.len() {
-        let type_id = order[next];
-        next += 1;
-
-        for (skill, level) in required {
-            if let Some(prerequisite) = context.base_value(type_id, *skill) {
-                let level = context.base_value(type_id, *level).unwrap_or(0.0) as u8;
-                note(&mut levels, &mut order, prerequisite as i32, level);
-            }
-        }
-    }
-
-    order
-        .into_iter()
-        .map(|type_id| (type_id, levels[&type_id]))
-        .collect()
 }
 
 /// Keep the highest level asked of a skill, in the order it was first met.

@@ -43,6 +43,10 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
         report(context, found, slot, attribute_name, used);
     }
 
+    let implantness_id = context.attribute_id("implantness");
+    let boosterness_id = context.attribute_id("boosterness");
+    let subsystem_slot_id = context.attribute_id("subSystemSlot");
+
     for item in &context.items {
         if let Some(rack) = item
             .rack
@@ -69,10 +73,10 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
         if holds_one(item.fit.slot) && shares_slot(context, item) {
             found.push(item.violation(Rule::SlotTaken));
         }
-        if let Some(expected) = wrong_slot_index(context, item) {
+        if let Some(expected) = wrong_slot_index(context, item, implantness_id, boosterness_id) {
             found.push(item.violation(Rule::WrongSlotIndex { expected }));
         }
-        if subsystem_taken(context, item) {
+        if subsystem_taken(context, item, subsystem_slot_id) {
             found.push(item.violation(Rule::SubsystemTaken));
         }
         if matches!(item.fit.slot, Slot::Implant(_) | Slot::Booster(_))
@@ -123,26 +127,34 @@ fn shares_slot<I: Info>(context: &Context<'_, I>, item: &Item<'_>) -> bool {
 
 /// An implant and a booster sit in a numbered slot of their own, which the
 /// item names itself.
-fn wrong_slot_index<I: Info>(context: &Context<'_, I>, item: &Item<'_>) -> Option<u16> {
-    let (attribute_name, index) = match item.fit.slot {
-        Slot::Implant(index) => ("implantness", u16::from(index)),
-        Slot::Booster(index) => ("boosterness", index),
+fn wrong_slot_index<I: Info>(
+    context: &Context<'_, I>,
+    item: &Item<'_>,
+    implantness_id: Option<i32>,
+    boosterness_id: Option<i32>,
+) -> Option<u16> {
+    let (attribute_id, index) = match item.fit.slot {
+        Slot::Implant(index) => (implantness_id?, u16::from(index)),
+        Slot::Booster(index) => (boosterness_id?, index),
         _ => return None,
     };
 
-    let attribute_id = context.attribute_id(attribute_name)?;
     let expected = context.value(item.result, attribute_id)? as u16;
 
     (expected != index).then_some(expected)
 }
 
 /// Every subsystem covers one part of the ship, and only one may.
-fn subsystem_taken<I: Info>(context: &Context<'_, I>, item: &Item<'_>) -> bool {
+fn subsystem_taken<I: Info>(
+    context: &Context<'_, I>,
+    item: &Item<'_>,
+    subsystem_slot_id: Option<i32>,
+) -> bool {
     if !matches!(item.fit.slot, Slot::Subsystem(_)) {
         return false;
     }
 
-    let Some(attribute_id) = context.attribute_id("subSystemSlot") else {
+    let Some(attribute_id) = subsystem_slot_id else {
         return false;
     };
     let Some(part) = context.value(item.result, attribute_id) else {
