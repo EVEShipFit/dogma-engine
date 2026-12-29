@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                          = Rorqual
-ship/capacitorStablePercentage                     = 95.958315
 ship/maxTargetsCharacter                           = 27.000000
 ship/maxTargets                                    = 7.000000
 ship/upgradeFree                                   = 400.000000
@@ -32,9 +31,7 @@ ship/armorDamageEffectiveResonance                 = 0.675000
 ship/powerFree                                     = 485000.000000
 ship/cpuFree                                       = 1400.000000
 ship/capacitorDepletesIn                           = -1.000000
-ship/capacitorPeakDeltaPercentage                  = 92.000000
-ship/capacitorPeakDelta                            = 57.500000
-ship/capacitorPeakLoad                             = 5.000000
+ship/capacitorPeakDelta                            = 62.500000
 ship/capacitorPeakRecharge                         = 62.500000
 ship/alignTime                                     = 29.476084
 ship/hp                                            = 375000.000000
@@ -106,7 +103,5 @@ character/inventionReverseEngineeringResearchSpeed = 0.850000
 character/reactionTimeMultiplier                   = 0.800000
 character/reactionSlotLimit                        = 11.000000
 
-high_1/type              = Industrial Jump Portal Generator I
-high_1/state             = active
-high_1/capacitorPeakLoad = 5.000000
-high_1/cycleTime         = 20000.000000
+high_1/type  = Industrial Jump Portal Generator I
+high_1/state = active

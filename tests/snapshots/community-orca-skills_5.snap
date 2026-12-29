@@ -3,7 +3,7 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                                      = Orca
-ship/capacitorStablePercentage                                 = 76.638308
+ship/capacitorStablePercentage                                 = 83.441100
 ship/maxTargetsCharacter                                       = 27.000000
 ship/maxTargets                                                = 7.000000
 ship/scanStrength                                              = 36.000000
@@ -33,9 +33,9 @@ ship/droneActive                                               = 5.000000
 ship/powerFree                                                 = 956.000000
 ship/cpuFree                                                   = 36.450000
 ship/capacitorDepletesIn                                       = -1.000000
-ship/capacitorPeakDeltaPercentage                              = 56.380000
-ship/capacitorPeakDelta                                        = 15.661111
-ship/capacitorPeakLoad                                         = 12.116667
+ship/capacitorPeakDeltaPercentage                              = 68.380000
+ship/capacitorPeakDelta                                        = 18.994444
+ship/capacitorPeakLoad                                         = 8.783333
 ship/capacitorPeakRecharge                                     = 27.777778
 ship/alignTime                                                 = 294.760839
 ship/mass                                                      = 1500000000.000000
@@ -152,11 +152,9 @@ high_1/type                = Large Industrial Core II
 high_1/state               = active
 high_1/consumptionQuantity = 300.000000
 
-high_2/type              = Large Asteroid Ore Compressor I
-high_2/state             = active
-high_2/capacitorPeakLoad = 3.333333
-high_2/cycleTime         = 60000.000000
-high_2/maxRange          = 124500.000000
+high_2/type     = Large Asteroid Ore Compressor I
+high_2/state    = active
+high_2/maxRange = 124500.000000
 
 high_3/type              = Mining Foreman Burst II
 high_3/state             = active

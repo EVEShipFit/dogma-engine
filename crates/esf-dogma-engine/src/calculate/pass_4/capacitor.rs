@@ -1,11 +1,32 @@
 use esf_data::Info;
 
 use super::super::Objects;
+use super::super::item::Item;
+
+const EFFECT_POWER_BOOSTER: i32 = 48;
+
+struct Reload {
+    max_charges: u64,
+    reload_time: f64,
+    cycles_since_reload: u64,
+}
 
 struct Module {
     capacitor_need: f64,
     duration: f64,
     time_next: f64,
+    reload: Option<Reload>,
+}
+
+fn value_of(item: &Item, attribute_id: Option<i32>) -> Option<f64> {
+    attribute_id.and_then(|id| item.attributes.get(&id)?.value.get())
+}
+
+fn has_effect(info: &impl Info, type_id: i32, effect_id: i32) -> bool {
+    info.get_dogma_effects(type_id)
+        .into_iter()
+        .flatten()
+        .any(|effect| effect.effect_id() == effect_id)
 }
 
 pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) {
@@ -54,8 +75,14 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
             .unwrap();
         let attr_recharge_rate = objects.ship.attributes.get(&attr_recharge_rate_id).unwrap();
 
+        let attr_cap_injection_id = info.attribute_name_to_id("capacitorInjectionAmount");
+        let attr_charge_amount_id = info.attribute_name_to_id("chargeAmount");
+        let attr_charge_rate_id = info.attribute_name_to_id("chargeRate");
+        let attr_reload_time_id = info.attribute_name_to_id("reloadTime");
+
         /* Find all modules consuming or bringing in capacitor. */
         let mut modules = Vec::new();
+        let mut module_load = 0.0;
         let mut instant = false;
         for item in &objects.items {
             if !item.is_module() || !item.state.is_active() {
@@ -86,7 +113,46 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 .unwrap();
 
             if duration <= 0.0 {
-                instant |= capacitor_peak_load != 0.0;
+                instant |= capacitor_peak_load > 0.0;
+                continue;
+            }
+
+            module_load += capacitor_peak_load * item.quantity as f64;
+
+            /* A capacitor booster injects its full charge bonus every cycle, then
+             * pauses for reloadTime once its clip empties. */
+            if has_effect(info, item.type_id, EFFECT_POWER_BOOSTER) {
+                let injection = item
+                    .charge
+                    .is_some()
+                    .then(|| value_of(item, attr_cap_injection_id))
+                    .flatten()
+                    .unwrap_or(0.0);
+                let charges = value_of(item, attr_charge_amount_id).unwrap_or(0.0);
+                let max_charges = match value_of(item, attr_charge_rate_id) {
+                    Some(rate) if rate.is_finite() && rate > 0.0 => (charges / rate).floor(),
+                    _ => charges,
+                };
+
+                if injection.is_finite()
+                    && injection > 0.0
+                    && max_charges.is_finite()
+                    && max_charges >= 1.0
+                {
+                    let reload_time = value_of(item, attr_reload_time_id).unwrap_or(0.0);
+                    let reload = (reload_time.is_finite() && reload_time > 0.0).then_some(Reload {
+                        max_charges: max_charges as u64,
+                        reload_time,
+                        cycles_since_reload: 0,
+                    });
+
+                    modules.push(Module {
+                        capacitor_need: -injection * item.quantity as f64,
+                        duration,
+                        time_next: 0.0,
+                        reload,
+                    });
+                }
                 continue;
             }
 
@@ -94,15 +160,12 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 capacitor_need: capacitor_peak_load * duration / 1000.0 * item.quantity as f64,
                 duration,
                 time_next: 0.0,
+                reload: None,
             });
         }
 
         /* What is aimed at the fit drains it without a cycle of its own, so
          * it is whatever the fit's own modules do not account for. */
-        let module_load: f64 = modules
-            .iter()
-            .map(|module| module.capacitor_need / module.duration * 1000.0)
-            .sum();
         let projected_load = objects
             .ship
             .attributes
@@ -135,8 +198,15 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
 
                 for module in &mut modules {
                     if module.time_next <= time_last {
-                        module.time_next += module.duration;
                         capacitor -= module.capacitor_need;
+                        module.time_next += module.duration;
+                        if let Some(reload) = &mut module.reload {
+                            reload.cycles_since_reload += 1;
+                            if reload.cycles_since_reload >= reload.max_charges {
+                                module.time_next += reload.reload_time;
+                                reload.cycles_since_reload = 0;
+                            }
+                        }
                     }
 
                     /* Find the next module that would use capacitor. */
