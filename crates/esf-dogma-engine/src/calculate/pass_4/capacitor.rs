@@ -42,6 +42,7 @@ fn has_effect(info: &impl Info, type_id: i32, effect_id: i32) -> bool {
  * to a remote target (remote capacitor transmitters). */
 fn per_cycle_capacitor_need(
     item: &Item,
+    effects: &[super::super::item::Effect],
     attr_capacitor_peak_load_id: i32,
     attr_power_transfer_amount_id: Option<i32>,
     capacitor_peak_load: f64,
@@ -52,7 +53,7 @@ fn per_cycle_capacitor_need(
         item.attributes
             .get(attr_capacitor_peak_load_id)
             .is_some_and(|attribute| {
-                attribute.effects.iter().any(|effect| {
+                attribute.effects(effects).any(|effect| {
                     effect.operator == EffectOperator::ModSub
                         && matches!(
                             effect.origin,
@@ -213,6 +214,7 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
 
             let per_cycle_need = per_cycle_capacitor_need(
                 item,
+                &objects.effects,
                 attr_capacitor_peak_load_id,
                 attr_power_transfer_amount_id,
                 capacitor_peak_load,

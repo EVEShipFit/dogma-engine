@@ -7,7 +7,8 @@ use super::attribute_ids::{
     ATTRIBUTE_UPGRADE_LOAD_ID,
 };
 use super::item::{
-    Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Modifier, Object, Origin,
+    Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Modifier, NO_EFFECT,
+    Object, Origin, PackedObject,
 };
 use super::{CATEGORY_SHIP, Info, Objects, Pass};
 use crate::fit::Slot;
@@ -113,7 +114,7 @@ fn collect_projected_effects(
         effects.push(Pass2Effect {
             origin: Origin::Effect {
                 effect_id,
-                source: origin,
+                source: PackedObject::from_object(origin),
                 source_category: category,
                 attribute_id: modifier.modifying_attribute_id(),
             },
@@ -143,41 +144,49 @@ fn get_resistance(item: &Item, effect: &eve::DogmaEffect) -> Option<NonZeroI32> 
 fn for_each_in_location(
     objects: &mut Objects,
     location: Object,
-    mut apply: impl FnMut(Object, &mut Item),
+    ship_items: &[u32],
+    char_items: &[u32],
+    mut apply: impl FnMut(Object, &mut Item, &mut Vec<Effect>),
 ) {
+    let arena = &mut objects.effects;
     match location {
         Object::Ship => {
-            apply(Object::Ship, &mut objects.ship);
+            apply(Object::Ship, &mut objects.ship, arena);
 
-            for (index, item) in objects.items.iter_mut().enumerate() {
-                if !item.is_in_ship() {
-                    continue;
-                }
-
-                let index = index as u32;
-                apply(Object::Item(index), item);
+            for &index in ship_items {
+                let item = &mut objects.items[index as usize];
+                apply(Object::Item(index), item, arena);
 
                 if let Some(charge) = &mut item.charge {
-                    apply(Object::Charge(index), charge);
+                    apply(Object::Charge(index), charge, arena);
                 }
             }
         }
         Object::Char => {
-            apply(Object::Char, &mut objects.char);
+            apply(Object::Char, &mut objects.char, arena);
             for (index, skill) in objects.skills.iter_mut().enumerate() {
-                apply(Object::Skill(index as u32), skill);
+                apply(Object::Skill(index as u32), skill, arena);
             }
-            for (index, item) in objects.items.iter_mut().enumerate() {
-                if item.is_on_char() {
-                    apply(Object::Item(index as u32), item);
-                }
+            for &index in char_items {
+                let item = &mut objects.items[index as usize];
+                apply(Object::Item(index), item, arena);
             }
         }
-        Object::Mode
-        | Object::Item(_)
-        | Object::Charge(_)
-        | Object::Skill(_)
-        | Object::Projected(_) => apply(location, objects.get_mut(location).unwrap()),
+        Object::Mode => {
+            if let Some(mode) = objects.mode.as_mut() {
+                apply(location, mode, arena);
+            }
+        }
+        Object::Item(index) => apply(location, &mut objects.items[index as usize], arena),
+        Object::Charge(index) => {
+            if let Some(charge) = objects.items[index as usize].charge.as_deref_mut() {
+                apply(location, charge, arena);
+            }
+        }
+        Object::Skill(index) => apply(location, &mut objects.skills[index as usize], arena),
+        Object::Projected(index) => {
+            apply(location, &mut objects.projected[index as usize].item, arena)
+        }
     }
 }
 
@@ -218,7 +227,7 @@ fn get_effect_operator(operation: eve::ModifierOperation) -> Option<EffectOperat
  * on whom and with what operation, and the buff itself holds the strength. It
  * lands on the ship, the same as a modifier with the ship domain. */
 fn collect_buff_effects(info: &impl Info, buffs: &[ProjectedBuff], effects: &mut Vec<Pass2Effect>) {
-    for buff in buffs {
+    for (buff_index, buff) in buffs.iter().enumerate() {
         let Some(collection) = info.get_dbuff_collection(buff.id) else {
             continue;
         };
@@ -238,8 +247,7 @@ fn collect_buff_effects(info: &impl Info, buffs: &[ProjectedBuff], effects: &mut
 
             effects.push(Pass2Effect {
                 origin: Origin::Buff {
-                    buff_id: buff.id,
-                    value: buff.value,
+                    index: buff_index as u32,
                 },
                 modifier: effect_modifier,
                 operator,
@@ -266,14 +274,9 @@ fn same_modifier_source(left: Origin, right: Origin) -> bool {
                 ..
             },
         ) => left_source == right_source && left_attribute == right_attribute,
-        (
-            Origin::Buff {
-                buff_id: left_id, ..
-            },
-            Origin::Buff {
-                buff_id: right_id, ..
-            },
-        ) => left_id == right_id,
+        (Origin::Buff { index: left_index }, Origin::Buff { index: right_index }) => {
+            left_index == right_index
+        }
         _ => false,
     }
 }
@@ -308,9 +311,11 @@ impl Item {
             .is_some_and(Attribute::is_owned)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn add_effect(
         &mut self,
         info: &impl Info,
+        arena: &mut Vec<Effect>,
         target: Object,
         attribute_id: i32,
         source_category_id: i32,
@@ -336,27 +341,34 @@ impl Item {
         /* Deduplicate incoming modifiers per operator by source attribute (and
          * target selector for skills and implants), so the same entry applies
          * at most once. When two effects on the same source share a key, keep
-         * the one that runs at the lowest item state. */
-        if let Some(existing) = attribute.effects.iter_mut().find(|existing| {
-            existing.operator == effect.operator
+         * the one that runs at the lowest item state. Walking to the end also
+         * yields the tail index for O(1) append in insertion order. */
+        let mut prev = NO_EFFECT;
+        let mut cur = attribute.effects_head();
+        while cur != NO_EFFECT {
+            let existing = &mut arena[cur as usize];
+            if existing.operator == effect.operator
                 && existing.selector == selector
                 && same_modifier_source(existing.origin, effect.origin)
-        }) {
-            if let (
-                Origin::Effect {
-                    source_category: existing_category,
-                    ..
-                },
-                Origin::Effect {
-                    source_category: new_category,
-                    ..
-                },
-            ) = (existing.origin, effect.origin)
-                && new_category.min_state() < existing_category.min_state()
             {
-                existing.origin = effect.origin;
+                if let (
+                    Origin::Effect {
+                        source_category: existing_category,
+                        ..
+                    },
+                    Origin::Effect {
+                        source_category: new_category,
+                        ..
+                    },
+                ) = (existing.origin, effect.origin)
+                    && new_category.min_state() < existing_category.min_state()
+                {
+                    existing.origin = effect.origin;
+                }
+                return;
             }
-            return;
+            prev = cur;
+            cur = existing.next;
         }
 
         /* Penalties only count when an attribute is not stackable and when the item is not in an exempt category. */
@@ -365,18 +377,27 @@ impl Item {
                 .or_else(|| info.get_dogma_attribute_meta(attribute_id))
                 .is_some_and(|attr| attr.stackable);
 
-        attribute.effects.push(Effect {
+        let target_packed = PackedObject::from_object(target);
+        let new_index = arena.len() as u32;
+        assert!(new_index < NO_EFFECT, "effect arena overflow");
+        arena.push(Effect {
             origin: effect.origin,
             operator: effect.operator,
             selector,
             penalty,
             /* A stack bonuses others once per item, but itself only once. */
             quantity: match effect.origin {
-                Origin::Effect { source, .. } if source == target => 1,
+                Origin::Effect { source, .. } if source == target_packed => 1,
                 _ => effect.source_quantity,
             },
             resistance: effect.resistance,
+            next: NO_EFFECT,
         });
+        if prev == NO_EFFECT {
+            attribute.set_effects_head(new_index);
+        } else {
+            arena[prev as usize].next = new_index;
+        }
     }
 
     fn collect_effects(
@@ -470,7 +491,7 @@ impl Item {
                 effects.push(Pass2Effect {
                     origin: Origin::Effect {
                         effect_id: dogma_effect.effect_id(),
-                        source: origin,
+                        source: PackedObject::from_object(origin),
                         source_category,
                         attribute_id: modifier.modifying_attribute_id(),
                     },
@@ -505,7 +526,7 @@ impl Item {
 
 impl Pass for PassTwo {
     fn pass(info: &impl Info, objects: &mut Objects) {
-        let mut effects = Vec::new();
+        let mut effects = Vec::with_capacity(256);
 
         /* Collect all the effects in a single list. */
         objects
@@ -557,8 +578,12 @@ impl Pass for PassTwo {
                 &mut effects,
             );
         }
-        collect_buff_effects(info, &objects.buffs, &mut effects);
+        objects.effects.reserve(effects.len());
         apply_effects(info, objects, effects);
+        objects.base_effects_len = objects.effects.len() as u32;
+        if !objects.buffs.is_empty() {
+            apply_buffs(info, objects);
+        }
     }
 }
 
@@ -569,19 +594,39 @@ pub(super) fn apply_buffs(info: &impl Info, objects: &mut Objects) {
 }
 
 fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effect>) {
-    let item_skills: Vec<_> = objects
-        .items
-        .iter()
-        .map(|item| {
+    let mut ship_items: Vec<u32> = Vec::new();
+    let mut char_items: Vec<u32> = Vec::new();
+    let mut owner_items: Vec<u32> = Vec::new();
+    let mut item_skills: Vec<(RequiredSkills, RequiredSkills)> =
+        Vec::with_capacity(objects.items.len());
+
+    for (index, item) in objects.items.iter().enumerate() {
+        let index = index as u32;
+        let in_ship = item.is_in_ship();
+        let on_char = item.is_on_char();
+        let owner_mod = item.is_owner_modifiable();
+        if in_ship {
+            ship_items.push(index);
+        }
+        if on_char {
+            char_items.push(index);
+        }
+        if owner_mod || item.charge.is_some() {
+            owner_items.push(index);
+        }
+        if in_ship || on_char || owner_mod || item.charge.is_some() {
             let charge_skills = item.charge.as_ref().map(|charge| charge.required_skills());
-            (item.required_skills(), charge_skills.unwrap_or_default())
-        })
-        .collect();
+            item_skills.push((item.required_skills(), charge_skills.unwrap_or_default()));
+        } else {
+            item_skills.push((RequiredSkills::default(), RequiredSkills::default()));
+        }
+    }
 
     /* Depending on the modifier, move the effects to the correct attribute. */
     for mut effect in effects {
         let (source_type_id, category_id, from_char) = match effect.origin {
             Origin::Effect { source, .. } => {
+                let source = source.to_object();
                 let source_item = objects.get(source).unwrap();
                 let from_char = matches!(source, Object::Skill(_)) || source_item.is_implant();
                 (source_item.type_id, source_item.category_id, from_char)
@@ -601,25 +646,23 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
 
         match effect.modifier {
             Modifier::ItemModifier => {
-                let target = objects.get_mut(effect.target).unwrap();
+                let is_skill_to_ship = matches!(
+                    effect.origin,
+                    Origin::Effect { source, .. } if matches!(source.to_object(), Object::Skill(_))
+                ) && effect.target == Object::Ship;
+
+                let (target, arena) = objects.get_mut_with_effects(effect.target);
 
                 /* Skills broadcast their ship bonuses to the hull even when
                  * the ship does not carry that attribute; only apply them
                  * when the hull actually has it. */
-                if matches!(
-                    effect.origin,
-                    Origin::Effect {
-                        source: Object::Skill(_),
-                        ..
-                    }
-                ) && effect.target == Object::Ship
-                    && !target.owns_attribute(effect.target_attribute_id)
-                {
+                if is_skill_to_ship && !target.owns_attribute(effect.target_attribute_id) {
                     continue;
                 }
 
                 target.add_effect(
                     info,
+                    arena,
                     effect.target,
                     effect.target_attribute_id,
                     category_id,
@@ -628,57 +671,70 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                 );
             }
             Modifier::LocationModifier => {
-                for_each_in_location(objects, effect.target, |target, item| {
-                    if item.owns_attribute(effect.target_attribute_id) {
-                        item.add_effect(
-                            info,
-                            target,
-                            effect.target_attribute_id,
-                            category_id,
-                            from_char,
-                            &effect,
-                        );
-                    }
-                });
+                for_each_in_location(
+                    objects,
+                    effect.target,
+                    &ship_items,
+                    &char_items,
+                    |target, item, arena| {
+                        if item.owns_attribute(effect.target_attribute_id) {
+                            item.add_effect(
+                                info,
+                                arena,
+                                target,
+                                effect.target_attribute_id,
+                                category_id,
+                                from_char,
+                                &effect,
+                            );
+                        }
+                    },
+                );
             }
             Modifier::LocationGroupModifier(group_id) => {
-                for_each_in_location(objects, effect.target, |target, item| {
-                    if item.group_id == group_id {
-                        item.add_effect(
-                            info,
-                            target,
-                            effect.target_attribute_id,
-                            category_id,
-                            from_char,
-                            &effect,
-                        );
-                    }
-                });
+                for_each_in_location(
+                    objects,
+                    effect.target,
+                    &ship_items,
+                    &char_items,
+                    |target, item, arena| {
+                        if item.group_id == group_id {
+                            item.add_effect(
+                                info,
+                                arena,
+                                target,
+                                effect.target_attribute_id,
+                                category_id,
+                                from_char,
+                                &effect,
+                            );
+                        }
+                    },
+                );
             }
             Modifier::OwnerRequiredSkillModifier(skill_type_id)
             | Modifier::LocationRequiredSkillModifier(skill_type_id) => {
                 let location_only =
                     matches!(effect.modifier, Modifier::LocationRequiredSkillModifier(_));
-                let char_location = location_only && effect.target == Object::Char;
-                let in_location = |item: &Item| match char_location {
-                    true => item.is_on_char(),
-                    false => item.is_in_ship(),
+                let indices: &[u32] = if !location_only {
+                    &owner_items
+                } else if effect.target == Object::Char {
+                    &char_items
+                } else {
+                    &ship_items
                 };
 
-                for (index, (item, (skills, charge_skills))) in objects
-                    .items
-                    .iter_mut()
-                    .zip(&item_skills)
-                    .enumerate()
-                    .filter(|(_, (item, _))| !location_only || in_location(item))
-                {
-                    let index = index as u32;
+                let arena = &mut objects.effects;
+                for &index in indices {
+                    let item = &mut objects.items[index as usize];
+                    let (skills, charge_skills) = &item_skills[index as usize];
                     if skills.contains(skill_type_id)
                         && (location_only || item.is_owner_modifiable())
                         && item.owns_attribute(effect.target_attribute_id)
                     {
                         item.add_effect(
                             info,
+                            arena,
                             Object::Item(index),
                             effect.target_attribute_id,
                             category_id,
@@ -693,6 +749,7 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                     {
                         charge.add_effect(
                             info,
+                            arena,
                             Object::Charge(index),
                             effect.target_attribute_id,
                             category_id,

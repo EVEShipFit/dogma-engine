@@ -41,8 +41,63 @@ impl Item {
     fn set_attributes_from_type(&mut self, r#type: eve::Type<'_>) {
         self.group_id = r#type.group_id();
         self.category_id = r#type.category_id();
-        self.set_dogma_attributes_from_type(r#type);
-        self.set_type_properties_from_type(r#type);
+
+        /* Collect the type-level properties in ascending attribute id order
+         * (4, 38, 161, 162) so they can be merged during the dogma_attributes
+         * pass without mid-vector shifts. Type properties win over dogma
+         * attributes with the same id. */
+        let mut props = [(0i32, 0.0f64); 4];
+        let mut prop_len = 0usize;
+        if let Some(mass) = r#type.mass_f64() {
+            props[prop_len] = (ATTRIBUTE_MASS_ID, mass);
+            prop_len += 1;
+        }
+        if let Some(capacity) = r#type.capacity_f64() {
+            props[prop_len] = (ATTRIBUTE_CAPACITY_ID, capacity);
+            prop_len += 1;
+        }
+        if let Some(volume) = r#type.volume_f64() {
+            props[prop_len] = (ATTRIBUTE_VOLUME_ID, volume);
+            prop_len += 1;
+        }
+        if let Some(radius) = r#type.radius_f64() {
+            props[prop_len] = (ATTRIBUTE_RADIUS_ID, radius);
+            prop_len += 1;
+        }
+        let props = &props[..prop_len];
+
+        let mut prop_idx = 0usize;
+        if let Some(dogma_attributes) = r#type.dogma_attributes() {
+            self.attributes
+                .reserve(dogma_attributes.len() + props.len());
+            for dogma_attribute in dogma_attributes {
+                let id = dogma_attribute.attribute_id();
+                while prop_idx < props.len() && props[prop_idx].0 < id {
+                    self.set_attribute(props[prop_idx].0, props[prop_idx].1);
+                    prop_idx += 1;
+                }
+                if prop_idx < props.len() && props[prop_idx].0 == id {
+                    self.set_attribute(props[prop_idx].0, props[prop_idx].1);
+                    prop_idx += 1;
+                } else {
+                    self.set_attribute(id, sde_decimal(dogma_attribute.value()));
+                }
+            }
+        } else {
+            self.attributes.reserve(props.len());
+        }
+        for &(id, value) in &props[prop_idx..] {
+            self.set_attribute(id, value);
+        }
+
+        if let Some(dogma_attributes) = r#type.dogma_attributes_precise() {
+            for dogma_attribute in dogma_attributes {
+                let id = dogma_attribute.attribute_id();
+                if !props.iter().any(|&(prop_id, _)| prop_id == id) {
+                    self.set_attribute(id, dogma_attribute.value());
+                }
+            }
+        }
     }
 
     /* The mutated type holds only what sets it apart from its bases, like its
@@ -85,22 +140,6 @@ impl Item {
             for dogma_attribute in dogma_attributes {
                 self.set_attribute(dogma_attribute.attribute_id(), dogma_attribute.value());
             }
-        }
-    }
-
-    /* Some attributes of items come from the Type information. */
-    fn set_type_properties_from_type(&mut self, r#type: eve::Type<'_>) {
-        if let Some(mass) = r#type.mass_f64() {
-            self.set_attribute(ATTRIBUTE_MASS_ID, mass);
-        }
-        if let Some(capacity) = r#type.capacity_f64() {
-            self.set_attribute(ATTRIBUTE_CAPACITY_ID, capacity);
-        }
-        if let Some(volume) = r#type.volume_f64() {
-            self.set_attribute(ATTRIBUTE_VOLUME_ID, volume);
-        }
-        if let Some(radius) = r#type.radius_f64() {
-            self.set_attribute(ATTRIBUTE_RADIUS_ID, radius);
         }
     }
 
