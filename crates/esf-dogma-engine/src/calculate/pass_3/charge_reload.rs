@@ -3,6 +3,7 @@ use esf_data::Info;
 use super::super::Objects;
 use super::super::attribute_ids::{ATTRIBUTE_CAPACITY_ID, ATTRIBUTE_VOLUME_ID};
 use super::super::item::Item;
+use super::Scratch;
 
 const EFFECT_POWER_BOOSTER: i32 = 48;
 
@@ -13,7 +14,7 @@ const EFFECT_POWER_BOOSTER: i32 = 48;
  * loaded charge does not fit, and waits moduleReactivationDelay after every
  * shot in place of amortized reloadTime whenever reactivation delay exceeds
  * reloadTime. */
-pub fn calculate(info: &impl Info, objects: &Objects) {
+pub fn calculate(info: &impl Info, objects: &Objects, scratch: &Scratch) {
     let attr_charge_amount = info.attribute_name_to_id("chargeAmount");
     let attr_speed_of_reload = info.attribute_name_to_id("speedOfReload");
     let attr_reload_time = info.attribute_name_to_id("reloadTime");
@@ -41,8 +42,8 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
             continue;
         }
 
-        let capacity = item.calculated_value(info, objects, ATTRIBUTE_CAPACITY_ID);
-        let volume = charge.calculated_value(info, objects, ATTRIBUTE_VOLUME_ID);
+        let capacity = item.calculated_value(info, objects, scratch, ATTRIBUTE_CAPACITY_ID);
+        let volume = charge.calculated_value(info, objects, scratch, ATTRIBUTE_VOLUME_ID);
         let charges =
             if capacity.is_finite() && volume.is_finite() && capacity > 0.0 && volume > 0.0 {
                 (capacity / volume).floor()
@@ -53,7 +54,7 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
 
         let charge_rate = attr_charge_rate
             .filter(|&id| item.attributes.contains_key(id))
-            .map(|id| item.calculated_value(info, objects, id));
+            .map(|id| item.calculated_value(info, objects, scratch, id));
         let cycles = match charge_rate {
             Some(rate) if rate.is_finite() && rate > 0.0 => (charges / rate).floor(),
             _ => charges,
@@ -70,11 +71,11 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
             && item.attributes.contains_key(reload_time_id)
             && attr_speed_of_reload.is_some_and(|id| item.attributes.contains_key(id))
         {
-            let reload_time = item.calculated_value(info, objects, reload_time_id);
+            let reload_time = item.calculated_value(info, objects, scratch, reload_time_id);
             if reload_time.is_finite() && reload_time >= 0.0 {
                 let reactivation_delay = attr_reactivation_delay
                     .filter(|&id| item.attributes.contains_key(id))
-                    .map(|id| item.calculated_value(info, objects, id))
+                    .map(|id| item.calculated_value(info, objects, scratch, id))
                     .filter(|delay| delay.is_finite());
                 let delay = match reactivation_delay {
                     Some(delay) if delay > reload_time => delay,
