@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use super::eve;
 use crate::Error;
-use crate::fold::fold_case;
+use crate::fold::{fold_case_into, with_folded_case};
 
 /// Names folded to compare case-insensitively, sorted, published first, then lowest id.
 struct NameIndex {
@@ -13,20 +13,53 @@ struct NameIndex {
 }
 
 impl NameIndex {
-    fn new<'a>(names: impl Iterator<Item = (&'a str, bool, i32)>) -> NameIndex {
-        let mut sorted: Vec<(String, bool, i32)> = names
-            .map(|(name, published, id)| (fold_case(name), !published, id))
-            .collect();
-        sorted.sort_unstable();
+    fn new<'a>(names: impl Iterator<Item = (&'a str, bool, i32)> + Clone) -> NameIndex {
+        let mut count = 0usize;
+        let mut raw_len = 0usize;
+        for (name, _, _) in names.clone() {
+            count += 1;
+            raw_len += name.len();
+        }
+        /* Non-ASCII simple folding rarely changes byte length; add a small slack. */
+        let mut raw = String::with_capacity(raw_len + (raw_len >> 6));
+        /* Pack `!published` into bit 31 of `end` so each entry is 12 bytes. */
+        const UNPUBLISHED_BIT: u32 = 1 << 31;
+        const END_MASK: u32 = !UNPUBLISHED_BIT;
+        let mut spans: Vec<(u32, u32, i32)> = Vec::with_capacity(count);
 
-        let mut folded = String::with_capacity(sorted.iter().map(|(name, _, _)| name.len()).sum());
-        let entries = sorted
-            .into_iter()
-            .map(|(name, _, id)| {
-                folded.push_str(&name);
-                (folded.len() as u32, id)
-            })
-            .collect();
+        for (name, published, id) in names {
+            let start = raw.len() as u32;
+            fold_case_into(name, &mut raw);
+            let end = raw.len() as u32;
+            debug_assert!(end & UNPUBLISHED_BIT == 0);
+            let end_and_pub = end | if published { 0 } else { UNPUBLISHED_BIT };
+            spans.push((start, end_and_pub, id));
+        }
+
+        spans.sort_unstable_by(|a, b| {
+            raw[a.0 as usize..(a.1 & END_MASK) as usize]
+                .cmp(&raw[b.0 as usize..(b.1 & END_MASK) as usize])
+                .then((a.1 & UNPUBLISHED_BIT).cmp(&(b.1 & UNPUBLISHED_BIT)))
+                .then(a.2.cmp(&b.2))
+        });
+        /* `find()` returns the first match (published first, then lowest id),
+         * so duplicate folded names after the winner are never returned. */
+        spans.dedup_by(|a, b| {
+            raw[a.0 as usize..(a.1 & END_MASK) as usize]
+                == raw[b.0 as usize..(b.1 & END_MASK) as usize]
+        });
+
+        let total_len: usize = spans
+            .iter()
+            .map(|&(start, end_and_pub, _)| ((end_and_pub & END_MASK) - start) as usize)
+            .sum();
+        let mut folded = String::with_capacity(total_len);
+        let mut entries = Vec::with_capacity(spans.len());
+        for (start, end_and_pub, id) in spans {
+            let end = end_and_pub & END_MASK;
+            folded.push_str(&raw[start as usize..end as usize]);
+            entries.push((folded.len() as u32, id));
+        }
         NameIndex { folded, entries }
     }
 
@@ -38,17 +71,18 @@ impl NameIndex {
     }
 
     fn find(&self, name: &str) -> Option<i32> {
-        let wanted = fold_case(name);
-        let (mut low, mut high) = (0, self.entries.len());
-        while low < high {
-            let middle = low + (high - low) / 2;
-            if self.name(middle) < wanted.as_str() {
-                low = middle + 1;
-            } else {
-                high = middle;
+        with_folded_case(name, |wanted| {
+            let (mut low, mut high) = (0, self.entries.len());
+            while low < high {
+                let middle = low + (high - low) / 2;
+                if self.name(middle) < wanted {
+                    low = middle + 1;
+                } else {
+                    high = middle;
+                }
             }
-        }
-        (low < self.entries.len() && self.name(low) == wanted).then(|| self.entries[low].1)
+            (low < self.entries.len() && self.name(low) == wanted).then(|| self.entries[low].1)
+        })
     }
 }
 
@@ -121,25 +155,33 @@ struct TypeIndex {
 }
 
 impl TypeIndex {
-    fn new(ids: impl Iterator<Item = i32>) -> TypeIndex {
-        let mut dense = Vec::new();
-        let mut sparse = Vec::new();
-        for (position, id) in ids.enumerate() {
+    fn new(ids: impl Iterator<Item = i32> + Clone) -> TypeIndex {
+        let mut max_dense: Option<usize> = None;
+        let mut sparse_count = 0usize;
+        for id in ids.clone() {
             if (0..DENSE_TYPE_ID_LIMIT).contains(&id) {
                 let offset = id as usize;
-                if dense.len() <= offset {
-                    dense.resize(offset + 1, u32::MAX);
-                }
-                dense[offset] = position as u32;
+                max_dense = Some(max_dense.map_or(offset, |max| max.max(offset)));
+            } else {
+                sparse_count += 1;
+            }
+        }
+
+        let mut dense = match max_dense {
+            Some(max) => vec![u32::MAX; max + 1],
+            None => Vec::new(),
+        };
+        let mut sparse = Vec::with_capacity(sparse_count);
+        for (position, id) in ids.enumerate() {
+            if (0..DENSE_TYPE_ID_LIMIT).contains(&id) {
+                dense[id as usize] = position as u32;
             } else {
                 sparse.push((id, position as u32));
             }
         }
-        dense.shrink_to_fit();
         if !sparse.is_sorted_by_key(|&(id, _)| id) {
             sparse.sort_unstable_by_key(|&(id, _)| id);
         }
-        sparse.shrink_to_fit();
         TypeIndex { dense, sparse }
     }
 
@@ -164,17 +206,28 @@ struct IdIndex {
 
 impl IdIndex {
     fn new(ids: impl Iterator<Item = i32> + Clone) -> IdIndex {
-        let first = ids.clone().min().unwrap_or(0);
-        let mut positions = Vec::new();
-        for (position, id) in ids.enumerate() {
-            let offset = id.abs_diff(first) as usize;
-            if positions.len() <= offset {
-                positions.resize(offset + 1, u32::MAX);
-            }
-            positions[offset] = position as u32;
+        let mut min_id = i32::MAX;
+        let mut max_id = i32::MIN;
+        for id in ids.clone() {
+            min_id = min_id.min(id);
+            max_id = max_id.max(id);
         }
-        positions.shrink_to_fit();
-        IdIndex { first, positions }
+        if min_id > max_id {
+            return IdIndex {
+                first: 0,
+                positions: Vec::new(),
+            };
+        }
+
+        let span = max_id.abs_diff(min_id) as usize + 1;
+        let mut positions = vec![u32::MAX; span];
+        for (position, id) in ids.enumerate() {
+            positions[id.abs_diff(min_id) as usize] = position as u32;
+        }
+        IdIndex {
+            first: min_id,
+            positions,
+        }
     }
 
     fn get(&self, id: i32) -> Option<usize> {
@@ -337,7 +390,10 @@ impl Sde {
         self.type_names
             .get_or_init(|| {
                 NameIndex::new(
-                    self.types()
+                    self.root()
+                        .types()
+                        .into_iter()
+                        .flatten()
                         .map(|r#type| (r#type.name(), r#type.published(), r#type.id())),
                 )
             })

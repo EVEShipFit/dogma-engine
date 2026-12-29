@@ -9,6 +9,38 @@ pub struct Names {
     bytes: Vec<u8>,
 }
 
+enum Lowered {
+    Stack { buf: [u8; 128], len: u8 },
+    Heap(String),
+}
+
+impl Lowered {
+    fn new(name: &str) -> Self {
+        if name.is_ascii() && name.len() <= 128 {
+            let mut buf = [0u8; 128];
+            let slice = &mut buf[..name.len()];
+            slice.copy_from_slice(name.as_bytes());
+            slice.make_ascii_lowercase();
+            Self::Stack {
+                buf,
+                len: name.len() as u8,
+            }
+        } else {
+            Self::Heap(name.to_lowercase())
+        }
+    }
+
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Stack { buf, len } => {
+                // SAFETY: ASCII bytes are valid UTF-8.
+                unsafe { std::str::from_utf8_unchecked(&buf[..usize::from(*len)]) }
+            }
+            Self::Heap(text) => text.as_str(),
+        }
+    }
+}
+
 impl Names {
     /// Check the bytes are a valid names file.
     ///
@@ -37,13 +69,14 @@ impl Names {
         let root = self.root();
         let names = root.names();
         let type_ids = root.type_ids();
-        let wanted = name.to_lowercase();
+        let wanted = Lowered::new(name);
+        let wanted_str = wanted.as_str();
 
         let mut low = 0;
         let mut high = names.len();
         while low < high {
             let middle = low + (high - low) / 2;
-            if names.get(middle) < wanted.as_str() {
+            if names.get(middle) < wanted_str {
                 low = middle + 1;
             } else {
                 high = middle;
@@ -51,7 +84,7 @@ impl Names {
         }
 
         (low..names.len())
-            .take_while(move |index| names.get(*index) == wanted)
+            .take_while(move |index| names.get(*index) == wanted.as_str())
             .map(move |index| type_ids.get(index))
     }
 }
