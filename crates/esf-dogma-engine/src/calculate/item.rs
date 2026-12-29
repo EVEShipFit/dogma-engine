@@ -7,8 +7,10 @@ use strum_macros::EnumIter;
 #[cfg(feature = "typescript")]
 use tsify::Tsify;
 
+use esf_data::eve;
+
 use super::output::Source;
-use super::{CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, Info, is_module_category};
+use super::{CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, is_module_category};
 use crate::fit::{FitItem, Slot, State};
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -147,7 +149,6 @@ pub struct Item {
     pub state: ItemState,
     pub max_state: ItemState,
     pub attributes: BTreeMap<i32, Attribute>,
-    pub effects: Vec<i32>,
     pub fighter_abilities: Option<BTreeSet<i32>>,
     pub booster_side_effects: BTreeSet<i32>,
 }
@@ -280,17 +281,16 @@ impl Item {
             state: ItemState::Active,
             max_state: ItemState::Active,
             attributes: BTreeMap::new(),
-            effects: Vec::new(),
             fighter_abilities: None,
             booster_side_effects: BTreeSet::new(),
         }
     }
 
-    pub fn new_fit(info: &impl Info, fit_item: &FitItem) -> Item {
+    pub fn new_fit(fit_item: &FitItem, r#type: Option<eve::Type<'_>>) -> Item {
         let mut item = Item {
             type_id: fit_item.type_id,
-            group_id: 0,
-            category_id: 0,
+            group_id: r#type.map_or(0, |r#type| r#type.group_id()),
+            category_id: r#type.map_or(0, |r#type| r#type.category_id()),
             slot: Some(fit_item.slot),
             quantity: fit_item.quantity,
             charge: fit_item
@@ -300,11 +300,9 @@ impl Item {
             state: fit_item.state.into(),
             max_state: ItemState::Passive,
             attributes: BTreeMap::new(),
-            effects: Vec::new(),
             fighter_abilities: fit_item.fighter_abilities.clone(),
             booster_side_effects: fit_item.booster_side_effects.clone(),
         };
-        item.set_type_ids(info);
 
         match item.slot {
             Some(Slot::DroneBay | Slot::FighterTube(_)) if item.is_calculated() => {
@@ -340,7 +338,6 @@ impl Item {
             state: ItemState::Active,
             max_state: ItemState::Active,
             attributes: BTreeMap::new(),
-            effects: Vec::new(),
             fighter_abilities: None,
             booster_side_effects: BTreeSet::new(),
         }

@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use esf_data::eve;
 
 use super::attribute_ids::{
@@ -277,13 +275,28 @@ fn same_modifier_source(left: Origin, right: Origin) -> bool {
     }
 }
 
+#[derive(Default)]
+struct RequiredSkills {
+    ids: [i32; ATTRIBUTE_SKILLS.len()],
+    len: u8,
+}
+
+impl RequiredSkills {
+    fn contains(&self, skill_id: i32) -> bool {
+        self.ids[..usize::from(self.len)].contains(&skill_id)
+    }
+}
+
 impl Item {
-    fn required_skills(&self) -> BTreeSet<i32> {
-        ATTRIBUTE_SKILLS
-            .iter()
-            .filter_map(|attribute_skill_id| self.attributes.get(attribute_skill_id))
-            .map(|attribute| attribute.base_value as i32)
-            .collect()
+    fn required_skills(&self) -> RequiredSkills {
+        let mut required = RequiredSkills::default();
+        for attribute_skill_id in &ATTRIBUTE_SKILLS {
+            if let Some(attribute) = self.attributes.get(attribute_skill_id) {
+                required.ids[usize::from(required.len)] = attribute.base_value as i32;
+                required.len += 1;
+            }
+        }
+        required
     }
 
     fn owns_attribute(&self, attribute_id: i32) -> bool {
@@ -310,9 +323,11 @@ impl Item {
             (from_char && !self.is_on_char() && !matches!(target, Object::Char | Object::Skill(_)))
                 .then_some(effect.modifier);
 
-        let attr = info.get_dogma_attribute(attribute_id);
+        let mut attr = None;
         let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
-            Attribute::unowned(attr.map_or(0.0, |attr| attr.default_value_f64()))
+            let dogma_attr = info.get_dogma_attribute(attribute_id);
+            attr = dogma_attr;
+            Attribute::unowned(dogma_attr.map_or(0.0, |attr| attr.default_value_f64()))
         });
 
         /* Deduplicate incoming modifiers per operator by source attribute (and
@@ -341,9 +356,11 @@ impl Item {
             return;
         }
 
-        /* Penalties are only count when an attribute is not stackable and when the item is not in the exempt category. */
-        let stackable = attr.is_some_and(|attr| attr.stackable());
-        let penalty = !stackable && !EXEMPT_PENALTY_CATEGORY_IDS.contains(&source_category_id);
+        /* Penalties only count when an attribute is not stackable and when the item is not in an exempt category. */
+        let penalty = !EXEMPT_PENALTY_CATEGORY_IDS.contains(&source_category_id)
+            && !attr
+                .or_else(|| info.get_dogma_attribute(attribute_id))
+                .is_some_and(|attr| attr.stackable());
 
         attribute.effects.push(Effect {
             origin: effect.origin,
@@ -402,12 +419,10 @@ impl Item {
                 continue;
             }
 
-            let modifiers = type_dogma_effect
+            let Some(modifiers) = type_dogma_effect
                 .modifiers()
-                .filter(|modifiers| !modifiers.is_empty());
-
-            let Some(modifiers) = modifiers else {
-                self.effects.push(dogma_effect.effect_id());
+                .filter(|modifiers| !modifiers.is_empty())
+            else {
                 continue;
             };
 
@@ -643,7 +658,7 @@ impl Pass for PassTwo {
                         .enumerate()
                         .filter(|(_, (item, _))| !location_only || in_location(item))
                     {
-                        if skills.contains(&skill_type_id)
+                        if skills.contains(skill_type_id)
                             && (location_only || item.is_owner_modifiable())
                             && item.owns_attribute(effect.target_attribute_id)
                         {
@@ -658,7 +673,7 @@ impl Pass for PassTwo {
                         }
 
                         if let Some(charge) = &mut item.charge
-                            && charge_skills.contains(&skill_type_id)
+                            && charge_skills.contains(skill_type_id)
                             && charge.owns_attribute(effect.target_attribute_id)
                         {
                             charge.add_effect(
