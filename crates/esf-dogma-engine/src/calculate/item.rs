@@ -84,10 +84,22 @@ pub enum Origin {
     Buff { buff_id: i32, value: f64 },
 }
 
+/* Variant names mirror the dogma modifier names used by EVE. */
+#[allow(clippy::enum_variant_names)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Modifier {
+    LocationRequiredSkillModifier(i32),
+    LocationGroupModifier(i32),
+    LocationModifier,
+    OwnerRequiredSkillModifier(i32),
+    ItemModifier,
+}
+
 #[derive(Debug)]
 pub struct Effect {
     pub origin: Origin,
     pub operator: EffectOperator,
+    pub selector: Option<Modifier>,
     pub penalty: bool,
     pub quantity: u32,
     pub resistance: Option<i32>,

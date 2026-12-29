@@ -7,7 +7,7 @@ use super::attribute_ids::{
     ATTRIBUTE_UPGRADE_LOAD_ID,
 };
 use super::item::{
-    Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Object, Origin,
+    Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Modifier, Object, Origin,
 };
 use super::{CATEGORY_SHIP, Info, Objects, Pass};
 use crate::fit::Slot;
@@ -19,17 +19,6 @@ use crate::projection::ProjectedBuff;
 const EXEMPT_PENALTY_CATEGORY_IDS: [i32; 5] = [6, 8, 16, 20, 32];
 
 pub struct PassTwo {}
-
-/* Variant names mirror the dogma modifier names used by EVE. */
-#[allow(clippy::enum_variant_names)]
-#[derive(Debug)]
-enum Modifier {
-    LocationRequiredSkillModifier(i32),
-    LocationGroupModifier(i32),
-    LocationModifier(),
-    OwnerRequiredSkillModifier(i32),
-    ItemModifier(),
-}
 
 #[derive(Debug)]
 struct Pass2Effect {
@@ -52,8 +41,8 @@ fn get_modifier_func(
             Some(Modifier::LocationRequiredSkillModifier(skill_type_id))
         }
         eve::ModifierFunc::LocationGroupModifier => Some(Modifier::LocationGroupModifier(group_id)),
-        eve::ModifierFunc::LocationModifier => Some(Modifier::LocationModifier()),
-        eve::ModifierFunc::ItemModifier => Some(Modifier::ItemModifier()),
+        eve::ModifierFunc::LocationModifier => Some(Modifier::LocationModifier),
+        eve::ModifierFunc::ItemModifier => Some(Modifier::ItemModifier),
         eve::ModifierFunc::OwnerRequiredSkillModifier => {
             Some(Modifier::OwnerRequiredSkillModifier(skill_type_id))
         }
@@ -309,23 +298,33 @@ impl Item {
         target: Object,
         attribute_id: i32,
         source_category_id: i32,
+        from_char: bool,
         effect: &Pass2Effect,
     ) {
+        /* Skill and implant modifiers targeting items outside skills/implants
+         * deduplicate per modifier selector (e.g. per required skill or group)
+         * rather than collapsing distinct selectors that read the same source
+         * attribute. */
+        let selector = (from_char && !self.is_implant() && !matches!(target, Object::Skill(_)))
+            .then_some(effect.modifier);
+
         let attr = info.get_dogma_attribute(attribute_id);
         let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
             Attribute::unowned(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
         });
 
         /* EVE attributes (positive ids) deduplicate incoming modifiers per
-         * operator by source attribute, so the same source attribute and
-         * operator applies at most once. When two effects on the same source
-         * share both, keep the one that runs at the lowest item state.
+         * operator by source attribute (and target selector for skills and
+         * implants), so the same entry applies at most once. When two effects
+         * on the same source share a key, keep the one that runs at the lowest
+         * item state.
          * Synthetic attributes added by sde-patched (negative ids) encode
          * formulas as modifier sequences and may legitimately repeat a
          * constant (e.g. alignTime dividing by thousand twice). */
         if attribute_id > 0
             && let Some(existing) = attribute.effects.iter_mut().find(|existing| {
                 existing.operator == effect.operator
+                    && existing.selector == selector
                     && same_modifier_source(existing.origin, effect.origin)
             })
         {
@@ -353,6 +352,7 @@ impl Item {
         attribute.effects.push(Effect {
             origin: effect.origin,
             operator: effect.operator,
+            selector,
             penalty,
             /* A stack bonuses others once per item, but itself only once. */
             quantity: match effect.origin {
@@ -554,19 +554,28 @@ impl Pass for PassTwo {
             .collect();
 
         /* Depending on the modifier, move the effects to the correct attribute. */
-        for effect in effects {
-            let (source_type_id, category_id) = match effect.origin {
+        for mut effect in effects {
+            let (source_type_id, category_id, from_char) = match effect.origin {
                 Origin::Effect { source, .. } => {
-                    let source = objects.get(source).unwrap();
-                    (source.type_id, source.category_id)
+                    let source_item = objects.get(source).unwrap();
+                    let from_char = matches!(source, Object::Skill(_)) || source_item.is_implant();
+                    (source_item.type_id, source_item.category_id, from_char)
                 }
-                /* A buff has no object behind it: it is never a skill, and
-                 * never exempt from the stacking penalty. */
-                Origin::Buff { .. } => (0, 0),
+                /* A buff has no object behind it: it is never a skill or
+                 * implant, and never exempt from the stacking penalty. */
+                Origin::Buff { .. } => (0, 0, false),
             };
 
+            /* Some skills apply on -1, indicating they should apply on anything that uses that skill. */
+            if let Modifier::OwnerRequiredSkillModifier(skill_type_id)
+            | Modifier::LocationRequiredSkillModifier(skill_type_id) = &mut effect.modifier
+                && *skill_type_id == -1
+            {
+                *skill_type_id = source_type_id;
+            }
+
             match effect.modifier {
-                Modifier::ItemModifier() => {
+                Modifier::ItemModifier => {
                     let target = objects.get_mut(effect.target).unwrap();
 
                     /* Skills broadcast their ship bonuses to the hull even when
@@ -589,10 +598,11 @@ impl Pass for PassTwo {
                         effect.target,
                         effect.target_attribute_id,
                         category_id,
+                        from_char,
                         &effect,
                     );
                 }
-                Modifier::LocationModifier() => {
+                Modifier::LocationModifier => {
                     for_each_in_location(objects, effect.target, |target, item| {
                         if item.owns_attribute(effect.target_attribute_id) {
                             item.add_effect(
@@ -600,6 +610,7 @@ impl Pass for PassTwo {
                                 target,
                                 effect.target_attribute_id,
                                 category_id,
+                                from_char,
                                 &effect,
                             );
                         }
@@ -613,6 +624,7 @@ impl Pass for PassTwo {
                                 target,
                                 effect.target_attribute_id,
                                 category_id,
+                                from_char,
                                 &effect,
                             );
                         }
@@ -620,12 +632,6 @@ impl Pass for PassTwo {
                 }
                 Modifier::OwnerRequiredSkillModifier(skill_type_id)
                 | Modifier::LocationRequiredSkillModifier(skill_type_id) => {
-                    /* Some skills apply on -1, indicating they should apply on anything that uses that skill. */
-                    let skill_type_id = if skill_type_id == -1 {
-                        source_type_id
-                    } else {
-                        skill_type_id
-                    };
                     let location_only =
                         matches!(effect.modifier, Modifier::LocationRequiredSkillModifier(_));
                     let char_location = location_only && effect.target == Object::Char;
@@ -650,6 +656,7 @@ impl Pass for PassTwo {
                                 Object::Item(index),
                                 effect.target_attribute_id,
                                 category_id,
+                                from_char,
                                 &effect,
                             );
                         }
@@ -663,6 +670,7 @@ impl Pass for PassTwo {
                                 Object::Charge(index),
                                 effect.target_attribute_id,
                                 category_id,
+                                from_char,
                                 &effect,
                             );
                         }
