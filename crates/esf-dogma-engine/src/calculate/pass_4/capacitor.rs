@@ -4,6 +4,10 @@ use super::super::Objects;
 use super::super::item::Item;
 
 const EFFECT_POWER_BOOSTER: i32 = 48;
+/* Margin below peak recharge where discrete module ticks can still drain the capacitor dry. */
+const SIMULATE_PEAK_DELTA_PERCENTAGE: f64 = 5.0;
+/* A near-peak fit that survives a full hour of discrete ticks is treated as stable. */
+const CAP_STABLE_TIME_MS: f64 = 3_600_000.0;
 
 struct Reload {
     max_charges: u64,
@@ -61,13 +65,22 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
 
     let mut depletes_in = -1000.0;
 
-    let attr_capacitor_peak_delta = objects
+    let peak_delta = objects
         .ship
         .attributes
         .get(&attr_capacitor_peak_delta_id)
+        .unwrap()
+        .value
+        .get()
         .unwrap();
+    let peak_delta_percentage = value_of(
+        &objects.ship,
+        info.attribute_name_to_id("capacitorPeakDeltaPercentage"),
+    );
+    let near_peak = peak_delta >= 0.0
+        && peak_delta_percentage.is_some_and(|pct| pct < SIMULATE_PEAK_DELTA_PERCENTAGE);
 
-    if attr_capacitor_peak_delta.value.get().unwrap() < 0.0 {
+    if peak_delta < 0.0 || near_peak {
         let attr_capacitor_capacity = objects
             .ship
             .attributes
@@ -184,8 +197,13 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
             let mut time_last = 0.0;
             let mut time_next = 0.0;
 
+            let horizon = match near_peak {
+                true => CAP_STABLE_TIME_MS,
+                false => f64::INFINITY,
+            };
+
             /* Simulate the capacitor to find out when it depletes. */
-            while capacitor > 0.0 {
+            while capacitor > 0.0 && time_next < horizon {
                 capacitor = (1.0
                     + (f64::sqrt(capacitor / capacitor_capacity) - 1.0)
                         * f64::exp(5.0 * (time_last - time_next) / recharge_rate))
@@ -225,7 +243,9 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 }
             }
 
-            depletes_in = time_last;
+            if capacitor <= 0.0 {
+                depletes_in = time_last;
+            }
         }
     }
 
@@ -253,10 +273,18 @@ pub fn attribute_capacitor_stable_percentage(info: &impl Info, objects: &mut Obj
         return;
     };
 
+    let depletes = value_of(
+        &objects.ship,
+        info.attribute_name_to_id("capacitorDepletesIn"),
+    )
+    .is_some_and(|seconds| seconds >= 0.0);
+
     /* Recharge is fastest at a quarter full, so a fit with no headroom left
      * settles exactly there; solving recharge against drain gives the rest.
-     * More capacitor comes in than goes out above 100%, so it stays full. */
-    let stable_percentage = if peak_delta_percentage < 0.0 {
+     * More capacitor comes in than goes out above 100%, so it stays full.
+     * Near peak recharge, discrete module ticks can still drain the capacitor
+     * dry even when average recharge matches or exceeds average load. */
+    let stable_percentage = if peak_delta_percentage < 0.0 || depletes {
         0.0
     } else {
         let level = (1.0 + f64::sqrt(peak_delta_percentage / 100.0)) / 2.0;

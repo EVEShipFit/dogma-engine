@@ -1,0 +1,59 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Kestrel
+ship/capacitorStablePercentage               = 0.000000
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 11.000000
+ship/passiveShieldEffectiveRechargeRate      = 2.758621
+ship/passiveShieldRechargeRate               = 2.000000
+ship/ehp                                     = 1805.188616
+ship/shieldThermalDamageEffectiveResonance   = 0.200000
+ship/shieldKineticDamageEffectiveResonance   = 0.150000
+ship/shieldExplosiveDamageEffectiveResonance = 0.125000
+ship/shieldEmDamageEffectiveResonance        = 0.250000
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.137500
+ship/armorKineticDamageEffectiveResonance    = 0.187500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.125000
+ship/shieldEhp                               = 689.655172
+ship/hullEhp                                 = 597.014925
+ship/armorEhp                                = 518.518519
+ship/shieldDamageEffectiveResonance          = 0.725000
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.675000
+ship/powerFree                               = 42.000000
+ship/cpuFree                                 = 106.000000
+ship/capacitorDepletesIn                     = 2800.000000
+ship/capacitorPeakDeltaPercentage            = 0.000000
+ship/capacitorPeakLoad                       = 5.000000
+ship/capacitorPeakRecharge                   = 5.000000
+ship/alignTime                               = 5.045432
+ship/powerLoad                               = 3.000000
+ship/cpuLoad                                 = 74.000000
+ship/maxLockedTargets                        = 11.000000
+
+high_1-2/type              = Auto Targeting System II
+high_1-2/state             = active
+high_1-2/capacitorPeakLoad = 2.000000
+high_1-2/cycleTime         = 5000.000000
+
+medium_1/type              = PL-0 Scoped Cargo Scanner
+medium_1/state             = active
+medium_1/capacitorPeakLoad = 1.000000
+medium_1/cycleTime         = 4000.000000
+
+ship                               = skill Caldari Frigate needs 1 has 0
+ship                               = skill Spaceship Command needs 1 has 0
+high_1/Auto Targeting System II    = skill Target Management needs 4 has 0
+high_1/Auto Targeting System II    = skill CPU Management needs 1 has 0
+high_2/Auto Targeting System II    = skill Target Management needs 4 has 0
+high_2/Auto Targeting System II    = skill CPU Management needs 1 has 0
+medium_1/PL-0 Scoped Cargo Scanner = skill CPU Management needs 1 has 0
