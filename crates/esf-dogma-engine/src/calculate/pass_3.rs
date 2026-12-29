@@ -81,7 +81,8 @@ struct CharGroup {
 struct Values {
     char_groups: Vec<CharGroup>,
     unpenalized: Vec<(f64, u32)>,
-    /* Paired with the index into the recorded sources, to fill in the penalty once sorted. */
+    /* Penalized factors (`< 1.0` in `negative`, `>= 1.0` in `positive`),
+     * paired with the index into the recorded sources to fill in the penalty once sorted. */
     positive: Vec<(f64, Option<usize>)>,
     negative: Vec<(f64, Option<usize>)>,
 }
@@ -223,26 +224,47 @@ fn apply_post_percent(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
     value
 }
 
-fn apply_penalized(
-    mut current_value: f64,
-    values: &mut [(f64, Option<usize>)],
+fn accumulate_penalized(
+    mut combined: f64,
+    factors: &mut [(f64, Option<usize>)],
+    ascending: bool,
     sources: &mut [Source],
 ) -> f64 {
-    /* The highest absolute value goes first. */
-    values.sort_by(|x, y| y.0.abs().partial_cmp(&x.0.abs()).unwrap());
+    /* Strongest modifier goes first: smallest factor for penalties (`< 1.0`),
+     * largest factor for bonuses (`>= 1.0`). */
+    if ascending {
+        factors.sort_by(|x, y| x.0.total_cmp(&y.0));
+    } else {
+        factors.sort_by(|x, y| y.0.total_cmp(&x.0));
+    }
 
-    for (position, (value, source_index)) in values.iter().enumerate() {
+    for (position, &(factor, source_index)) in factors.iter().enumerate() {
         let denominator = PENALTY_DENOMINATORS.get(position).copied();
         if let Some(denominator) = denominator {
-            current_value *= 1.0 + value / denominator;
+            combined *= 1.0 + (factor - 1.0) / denominator;
         }
 
         if let Some(source_index) = source_index {
-            sources[*source_index].penalty = Some(denominator.map_or(0.0, |d| 1.0 / d));
+            sources[source_index].penalty = Some(denominator.map_or(0.0, |d| 1.0 / d));
         }
     }
 
-    current_value
+    combined
+}
+
+fn apply_penalized(
+    current_value: f64,
+    negative: &mut [(f64, Option<usize>)],
+    positive: &mut [(f64, Option<usize>)],
+    sources: &mut [Source],
+) -> f64 {
+    if negative.is_empty() && positive.is_empty() {
+        return current_value;
+    }
+
+    let combined = accumulate_penalized(1.0, negative, true, sources);
+    let combined = accumulate_penalized(combined, positive, false, sources);
+    current_value * combined
 }
 
 impl Attribute {
@@ -354,15 +376,13 @@ impl Attribute {
                     continue;
                 }
 
-                let penalized_value = if effect.penalty {
+                let penalized_factor = if effect.penalty {
                     match operator {
-                        EffectOperator::PreMul | EffectOperator::PostMul => {
-                            Some(source_value - 1.0)
-                        }
+                        EffectOperator::PreMul | EffectOperator::PostMul => Some(source_value),
                         EffectOperator::PreDiv | EffectOperator::PostDiv => {
-                            Some(1.0 / source_value - 1.0)
+                            Some(1.0 / source_value)
                         }
-                        EffectOperator::PostPercent => Some(source_value / 100.0),
+                        EffectOperator::PostPercent => Some((100.0 + source_value) / 100.0),
                         EffectOperator::PreAssign
                         | EffectOperator::ModAdd
                         | EffectOperator::ModSub
@@ -372,7 +392,7 @@ impl Attribute {
                     None
                 };
 
-                let Some(source_value) = penalized_value else {
+                let Some(factor) = penalized_factor else {
                     if let Some(selector) = effect.selector {
                         if effect.quantity > 0 {
                             let source = objects.sources.then(|| to_source(effect.quantity, None));
@@ -399,8 +419,8 @@ impl Attribute {
                     continue;
                 };
 
-                /* Check whether stacking penalty counts; negative and positive values have their own penalty. */
-                let bucket = if source_value < 0.0 {
+                /* Check whether stacking penalty counts; penalties (`< 1.0`) and bonuses (`>= 1.0`) have their own penalty. */
+                let bucket = if factor < 1.0 {
                     &mut values.negative
                 } else {
                     &mut values.positive
@@ -411,7 +431,7 @@ impl Attribute {
                         sources.push(to_source(1, None));
                         sources.len() - 1
                     });
-                    bucket.push((source_value, source_index));
+                    bucket.push((factor, source_index));
                 }
                 let dropped = effect.quantity - kept;
                 if dropped > 0 && objects.sources {
@@ -477,10 +497,12 @@ impl Attribute {
                         current_value *= group.value;
                     }
                     current_value = apply_unpenalized_mul(current_value, &values.unpenalized);
-                    current_value =
-                        apply_penalized(current_value, &mut values.positive, &mut sources);
-                    current_value =
-                        apply_penalized(current_value, &mut values.negative, &mut sources);
+                    current_value = apply_penalized(
+                        current_value,
+                        &mut values.negative,
+                        &mut values.positive,
+                        &mut sources,
+                    );
                 }
 
                 EffectOperator::PreDiv | EffectOperator::PostDiv => {
@@ -488,10 +510,12 @@ impl Attribute {
                         current_value /= group.value;
                     }
                     current_value = apply_unpenalized_div(current_value, &values.unpenalized);
-                    current_value =
-                        apply_penalized(current_value, &mut values.positive, &mut sources);
-                    current_value =
-                        apply_penalized(current_value, &mut values.negative, &mut sources);
+                    current_value = apply_penalized(
+                        current_value,
+                        &mut values.negative,
+                        &mut values.positive,
+                        &mut sources,
+                    );
                 }
 
                 EffectOperator::PostPercent => {
@@ -499,10 +523,12 @@ impl Attribute {
                         current_value = current_value * (100.0 + group.value) / 100.0;
                     }
                     current_value = apply_post_percent(current_value, &values.unpenalized);
-                    current_value =
-                        apply_penalized(current_value, &mut values.positive, &mut sources);
-                    current_value =
-                        apply_penalized(current_value, &mut values.negative, &mut sources);
+                    current_value = apply_penalized(
+                        current_value,
+                        &mut values.negative,
+                        &mut values.positive,
+                        &mut sources,
+                    );
                 }
 
                 EffectOperator::ModAdd => {
@@ -594,8 +620,8 @@ mod tests {
     use super::*;
 
     fn stack(count: usize) -> f64 {
-        let mut values = vec![(0.1, None); count];
-        apply_penalized(1.0, &mut values, &mut [])
+        let mut positive = vec![(1.1, None); count];
+        apply_penalized(1.0, &mut [], &mut positive, &mut [])
     }
 
     #[test]
@@ -612,7 +638,8 @@ mod tests {
             assert!((denominator - expected).abs() <= 1e-15 * expected);
         }
 
-        let mut values: Vec<(f64, Option<usize>)> = (0..9).map(|i| (0.1, Some(i))).collect();
+        let factor = (100.0 + 10.0) / 100.0;
+        let mut positive: Vec<(f64, Option<usize>)> = (0..9).map(|i| (factor, Some(i))).collect();
         let mut sources: Vec<Source> = (0..9)
             .map(|_| Source {
                 from: SourceRef::Ship,
@@ -626,10 +653,10 @@ mod tests {
             })
             .collect();
 
-        let result = apply_penalized(1.0, &mut values, &mut sources);
+        let result = apply_penalized(1.0, &mut [], &mut positive, &mut sources);
         let expected = PENALTY_DENOMINATORS
             .iter()
-            .fold(1.0, |acc, &d| acc * (1.0 + 0.1 / d));
+            .fold(1.0, |acc, &d| acc * (1.0 + (factor - 1.0) / d));
         assert_eq!(result, expected);
 
         for (i, &denominator) in PENALTY_DENOMINATORS.iter().enumerate() {
