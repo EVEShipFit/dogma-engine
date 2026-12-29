@@ -7,6 +7,8 @@ mod pass_2;
 mod pass_3;
 mod pass_4;
 
+use std::cell::RefCell;
+
 use serde::Deserialize;
 
 #[cfg(feature = "typescript")]
@@ -16,7 +18,7 @@ use crate::fit::Fit;
 use crate::projection::{ProjectedBuff, Projection};
 use crate::validate::validate;
 use esf_data::Info;
-use item::{Effect, Item, Object};
+use item::{Effect, Item, NO_SOURCES, Object};
 
 pub use item::EffectOperator;
 pub use outgoing::beacon;
@@ -47,7 +49,11 @@ pub(crate) struct Objects {
     /// Number of non-buff effects in `effects`; everything at or after this
     /// index is a buff effect that `reset_for_buffs` discards.
     pub base_effects_len: u32,
+    /// Pool of per-attribute source lists populated only when `sources` is true.
+    pub sources_pool: RefCell<Vec<Vec<Source>>>,
     pub sources: bool,
+    pub has_reactive_armor: bool,
+    pub has_reactive_shield: bool,
     pub reactive_hardener: Option<[f64; 4]>,
 }
 
@@ -89,9 +95,24 @@ impl Objects {
             buffs: Vec::new(),
             effects: Vec::new(),
             base_effects_len: 0,
+            sources_pool: RefCell::new(Vec::new()),
             sources: false,
+            has_reactive_armor: false,
+            has_reactive_shield: false,
             reactive_hardener: None,
         }
+    }
+
+    pub(super) fn store_sources(&self, existing_index: u32, sources: Vec<Source>) -> u32 {
+        let mut pool = self.sources_pool.borrow_mut();
+        if existing_index != NO_SOURCES {
+            pool[existing_index as usize] = sources;
+            return existing_index;
+        }
+        let index = pool.len() as u32;
+        assert!(index < NO_SOURCES, "sources pool overflow");
+        pool.push(sources);
+        index
     }
 
     fn reset_for_buffs(&mut self) {
@@ -112,6 +133,7 @@ impl Objects {
             projected.item.reset_for_buffs(effects, base_len);
         }
         self.effects.truncate(base_len as usize);
+        self.sources_pool.get_mut().clear();
     }
 }
 

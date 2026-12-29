@@ -11,7 +11,6 @@ use tsify::Tsify;
 
 use esf_data::eve;
 
-use super::output::Source;
 use super::{CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, is_module_category};
 use crate::fit::{FitItem, Slot, State};
 
@@ -85,7 +84,7 @@ const OBJECT_TAG_PROJECTED: u32 = 6 << 29;
 const OBJECT_TAG_MASK: u32 = 7 << 29;
 
 /// Compact 4-byte encoding of [`Object`] for storage inside [`Origin`].
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PackedObject(u32);
 
 impl PackedObject {
@@ -163,6 +162,9 @@ pub enum Modifier {
 /// Sentinel indicating the end of an attribute's intrusive effect list.
 pub const NO_EFFECT: u32 = (1 << 29) - 1;
 
+/// Sentinel indicating an attribute has no recorded sources in `Objects::sources_pool`.
+pub const NO_SOURCES: u32 = u32::MAX;
+
 #[derive(Debug)]
 pub struct Effect {
     pub origin: Origin,
@@ -203,12 +205,10 @@ pub struct Attribute {
     /// Low 29 bits hold the head index into `Objects::effects` (or `NO_EFFECT`);
     /// top 3 bits hold `FLAG_OWNED`, `FLAG_CALCULATED`, and `FLAG_PINNED`.
     head_and_flags: Cell<u32>,
+    /// Index into `Objects::sources_pool`, or [`NO_SOURCES`] when empty.
+    sources_index: Cell<u32>,
     pub base_value: f64,
     value: Cell<f64>,
-    /* Boxed so the common `Options::sources == false` path pays 8 bytes
-     * inline instead of 24 bytes per attribute and makes no allocation. */
-    #[allow(clippy::box_collection)]
-    sources: Cell<Option<Box<Vec<Source>>>>,
 }
 
 impl fmt::Debug for Attribute {
@@ -350,9 +350,9 @@ impl Attribute {
         Attribute {
             id: 0,
             head_and_flags: Cell::new(FLAG_OWNED | NO_EFFECT),
+            sources_index: Cell::new(NO_SOURCES),
             base_value: value,
             value: Cell::new(0.0),
-            sources: Cell::new(None),
         }
     }
 
@@ -367,9 +367,9 @@ impl Attribute {
         Attribute {
             id: 0,
             head_and_flags: Cell::new(FLAG_OWNED | FLAG_CALCULATED | FLAG_PINNED | NO_EFFECT),
+            sources_index: Cell::new(NO_SOURCES),
             base_value,
             value: Cell::new(value),
-            sources: Cell::new(None),
         }
     }
 
@@ -434,22 +434,18 @@ impl Attribute {
         }
         if self.head_and_flags.get() & FLAG_PINNED == 0 {
             self.clear_value();
-            self.sources.set(None);
+            self.sources_index.set(NO_SOURCES);
         }
     }
 
-    pub fn set_sources(&self, sources: Vec<Source>) {
-        if !sources.is_empty() {
-            self.sources.set(Some(Box::new(sources)));
-        } else {
-            self.sources.set(None);
-        }
+    #[inline]
+    pub fn sources_index(&self) -> u32 {
+        self.sources_index.get()
     }
 
-    pub fn take_sources(self) -> Vec<Source> {
-        self.sources
-            .into_inner()
-            .map_or_else(Vec::new, |sources| *sources)
+    #[inline]
+    pub fn set_sources_index(&self, index: u32) {
+        self.sources_index.set(index);
     }
 }
 
@@ -672,6 +668,7 @@ mod tests {
     #[test]
     fn compact_internal_layouts() {
         assert_eq!(std::mem::size_of::<Attribute>(), 32);
+        assert!(!std::mem::needs_drop::<Attribute>());
         assert_eq!(std::mem::size_of::<Effect>(), 40);
     }
 

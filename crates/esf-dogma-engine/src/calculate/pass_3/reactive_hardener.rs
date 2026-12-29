@@ -12,7 +12,7 @@ use super::{PENALTY_DENOMINATORS, Scratch};
 /// A kind of reactive hardener: the effect that marks it, and the resonances
 /// it shifts.
 pub struct Kind {
-    effect_id: i32,
+    pub effect_id: i32,
     resonances: [&'static str; 4],
 }
 
@@ -286,16 +286,10 @@ pub fn simulate(info: &impl Info, objects: &Objects, scratch: &Scratch, kind: &K
         return;
     };
 
-    /* Check for an active module carrying this hardener effect before paying
-     * for five attribute name lookups. */
-    let has_candidate = objects.items.iter().any(|item| {
-        item.state.is_active()
-            && info
-                .get_dogma_effects(item.type_id)
-                .into_iter()
-                .flatten()
-                .any(|effect| effect.effect_id() == kind.effect_id)
-    });
+    /* Pass 2 already scanned every calculated item's dogma effects; skip the
+     * whole simulation immediately when no module carries this effect. */
+    let has_candidate = (kind.effect_id == ARMOR.effect_id && objects.has_reactive_armor)
+        || (kind.effect_id == SHIELD.effect_id && objects.has_reactive_shield);
     if !has_candidate {
         return;
     }
