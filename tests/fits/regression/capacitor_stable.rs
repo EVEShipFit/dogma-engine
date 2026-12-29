@@ -50,9 +50,28 @@ Rifter "Remote capacitor transmitter drain"
 2x Small Remote Capacitor Transmitter II
 "#;
 
+/* The overheated heavy nosferatu cycles at exactly twice the overheated remote
+ * capacitor transmitter's duration (7,823.72 ms vs 3,911.86 ms). Repeated
+ * floating-point addition drifts across 152 cycles, splitting the simultaneous
+ * drain and injection at 594.60 s and depleting one cycle early instead of at
+ * 598.51 s. */
+const HARMONIC_TICKS: &str = r#"%esf/1
+Dominix "Harmonic capacitor ticks"
+
+Civilian Small Remote Shield Booster !heat
+Tairei's Modified Heavy Energy Nosferatu !heat
+Medium 'Ditch' Energy Neutralizer !heat
+Medium Radiative Scoped Remote Capacitor Transmitter !heat
+
+Low-grade Talisman Beta
+Low-grade Talisman Epsilon
+Low-grade Talisman Omega
+"#;
+
 regression! {
     stable = STABLE, skills: all(0).with("Capacitor Systems Operation", 3).with("Capacitor Management", 3);
     near_peak_depletes = NEAR_PEAK_DEPLETES, skills: none();
     exact_initial_depletion = EXACT_INITIAL_DEPLETION, skills: all(5).with("Capacitor Management", 0);
     remote_capacitor_transmitter = REMOTE_CAPACITOR_TRANSMITTER, skills: all(5);
+    harmonic_ticks = HARMONIC_TICKS, skills: all(5);
 }
