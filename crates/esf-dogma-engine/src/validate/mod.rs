@@ -296,6 +296,9 @@ struct Context<'a, I> {
     ship_group_id: i32,
     ship_category_id: i32,
     items: Vec<Item<'a>>,
+    /// Indices into `items` of fitted rack items, avoiding repeated full-fit
+    /// scans over bays and cargo.
+    fitted: Vec<usize>,
 }
 
 /// One item of the fit: what was asked for, what it calculated to, and what
@@ -316,20 +319,49 @@ impl<'a, I: Info> Context<'a, I> {
         let ship_group_id = ship_type.map_or(0, |r#type| r#type.group_id());
         let ship_category_id = ship_type.map_or(0, |r#type| r#type.category_id());
 
+        let mut fitted = Vec::with_capacity(fit.items.len().min(32));
         let items = fit
             .items
             .iter()
             .zip(&calculation.items)
             .enumerate()
             .map(|(index, (fit_item, result))| {
-                let r#type = info.get_type(fit_item.type_id);
-                let (rack, hardpoint) = slots_of(r#type);
+                let is_fitted = matches!(
+                    fit_item.slot,
+                    Slot::High(_)
+                        | Slot::Medium(_)
+                        | Slot::Low(_)
+                        | Slot::Rig(_)
+                        | Slot::Subsystem(_)
+                        | Slot::Service(_)
+                );
+                if is_fitted {
+                    fitted.push(index);
+                }
+                /* Cargo items are never checked for rack, hardpoint, group or
+                 * category; avoid flatbuffer lookups for them here. */
+                let (group_id, category_id, rack, hardpoint) = if fit_item.slot == Slot::Cargo {
+                    (0, 0, None, None)
+                } else {
+                    let r#type = info.get_type(fit_item.type_id);
+                    let (rack, hardpoint) = if is_fitted {
+                        slots_of(r#type)
+                    } else {
+                        (None, None)
+                    };
+                    (
+                        r#type.map_or(0, |r#type| r#type.group_id()),
+                        r#type.map_or(0, |r#type| r#type.category_id()),
+                        rack,
+                        hardpoint,
+                    )
+                };
                 Item {
                     index,
                     fit: fit_item,
                     result,
-                    group_id: r#type.map_or(0, |r#type| r#type.group_id()),
-                    category_id: r#type.map_or(0, |r#type| r#type.category_id()),
+                    group_id,
+                    category_id,
                     rack,
                     hardpoint,
                 }
@@ -343,7 +375,12 @@ impl<'a, I: Info> Context<'a, I> {
             ship_group_id,
             ship_category_id,
             items,
+            fitted,
         }
+    }
+
+    fn fitted_items(&self) -> impl Iterator<Item = &Item<'a>> {
+        self.fitted.iter().map(|&index| &self.items[index])
     }
 
     fn attribute_id(&self, name: &str) -> Option<i32> {

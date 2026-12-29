@@ -35,8 +35,9 @@ struct SkillWalker {
     required: [(i32, i32); REQUIRED.len()],
     required_len: usize,
     prereq_cache: HashMap<i32, DirectPrereqs>,
-    levels: HashMap<i32, u8>,
-    order: Vec<i32>,
+    /// Transitive `(skill_type_id, max_required_level)` in first-seen order.
+    /// Small per item (~2-15 skills), so a flat Vec avoids HashMap hashing.
+    requirements: Vec<(i32, u8)>,
 }
 
 impl SkillWalker {
@@ -55,8 +56,7 @@ impl SkillWalker {
             required,
             required_len,
             prereq_cache: HashMap::new(),
-            levels: HashMap::new(),
-            order: Vec::new(),
+            requirements: Vec::with_capacity(16),
         }
     }
 
@@ -119,38 +119,36 @@ impl SkillWalker {
         target: Target,
         found: &mut Vec<Violation>,
     ) {
-        self.levels.clear();
-        self.order.clear();
+        self.requirements.clear();
 
         for &(skill, level) in &self.required[..self.required_len] {
             if let Some(type_id) = context.value(result, skill) {
                 let level = context.value(result, level).unwrap_or(0.0) as u8;
-                note(&mut self.levels, &mut self.order, type_id as i32, level);
+                note(&mut self.requirements, type_id as i32, level);
             }
         }
 
-        /* `order` grows while it is walked; a skill is added once, so this ends
-         * even where skills point at one another. */
+        /* `requirements` grows while it is walked; a skill is added once, so
+         * this ends even where skills point at one another. */
         let skill_index = context.info.skill_index();
         let mut next = 0;
-        while next < self.order.len() {
-            let type_id = self.order[next];
+        while next < self.requirements.len() {
+            let type_id = self.requirements[next].0;
             next += 1;
 
             if let Some(prereqs) = skill_index.and_then(|index| index.direct_prereqs(type_id)) {
                 for &(prerequisite, level) in prereqs {
-                    note(&mut self.levels, &mut self.order, prerequisite, level);
+                    note(&mut self.requirements, prerequisite, level);
                 }
             } else {
                 let prereqs = self.direct_prereqs(context.info, type_id);
                 for &(prerequisite, level) in prereqs.as_slice() {
-                    note(&mut self.levels, &mut self.order, prerequisite, level);
+                    note(&mut self.requirements, prerequisite, level);
                 }
             }
         }
 
-        for &type_id in &self.order {
-            let wanted = self.levels[&type_id];
+        for &(type_id, wanted) in &self.requirements {
             let trained = context
                 .fit
                 .character
@@ -200,12 +198,10 @@ pub(super) fn validate<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violat
 }
 
 /// Keep the highest level asked of a skill, in the order it was first met.
-fn note(levels: &mut HashMap<i32, u8>, order: &mut Vec<i32>, type_id: i32, level: u8) {
-    match levels.get_mut(&type_id) {
-        Some(known) => *known = (*known).max(level),
-        None => {
-            levels.insert(type_id, level);
-            order.push(type_id);
-        }
+fn note(requirements: &mut Vec<(i32, u8)>, type_id: i32, level: u8) {
+    if let Some((_, known)) = requirements.iter_mut().find(|(id, _)| *id == type_id) {
+        *known = (*known).max(level);
+    } else {
+        requirements.push((type_id, level));
     }
 }
