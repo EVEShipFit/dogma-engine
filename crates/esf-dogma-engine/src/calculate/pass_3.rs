@@ -1,9 +1,39 @@
-use strum::IntoEnumIterator;
+use std::cell::RefCell;
 
 use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
-use super::item::{Attribute, EffectOperator, Item, Modifier, Origin};
+use super::item::{Attribute, EffectOperator, Item, Modifier, NO_EFFECT, Origin};
 use super::output::{Source, SourceRef};
 use super::{Info, Objects, Pass};
+
+const OPERATORS: [EffectOperator; 9] = [
+    EffectOperator::PreAssign,
+    EffectOperator::PreMul,
+    EffectOperator::PreDiv,
+    EffectOperator::ModAdd,
+    EffectOperator::ModSub,
+    EffectOperator::PostMul,
+    EffectOperator::PostDiv,
+    EffectOperator::PostPercent,
+    EffectOperator::PostAssign,
+];
+
+/// Pool of reusable `Values` scratch buffers across recursive
+/// `Attribute::calculate_value` frames in Pass 3.
+#[derive(Default)]
+pub(super) struct Scratch {
+    values: RefCell<Vec<Values>>,
+}
+
+impl Scratch {
+    fn take(&self) -> Values {
+        self.values.borrow_mut().pop().unwrap_or_default()
+    }
+
+    fn put(&self, mut values: Values) {
+        values.clear();
+        self.values.borrow_mut().push(values);
+    }
+}
 
 /* Stacking penalty denominators: exp((i / 2.67)^2) for i in 0..8.
  * Hardcoded rather than computed via exp() or powi() so every native target
@@ -280,6 +310,7 @@ impl Attribute {
         &self,
         info: &impl Info,
         objects: &Objects,
+        scratch: &Scratch,
         owner: &Item,
         attribute_id: i32,
     ) -> f64 {
@@ -297,10 +328,10 @@ impl Attribute {
         let (cap, floor) = match dogma_attribute {
             Some(dogma_attribute) => (
                 (dogma_attribute.max_attribute_id != 0).then(|| {
-                    owner.calculated_value(info, objects, dogma_attribute.max_attribute_id)
+                    owner.calculated_value(info, objects, scratch, dogma_attribute.max_attribute_id)
                 }),
                 (dogma_attribute.min_attribute_id != 0).then(|| {
-                    owner.calculated_value(info, objects, dogma_attribute.min_attribute_id)
+                    owner.calculated_value(info, objects, scratch, dogma_attribute.min_attribute_id)
                 }),
             ),
             None => (None, None),
@@ -316,7 +347,88 @@ impl Attribute {
         };
 
         let mut current_value = clamp(self.base_value);
-        if !self.has_effects() {
+        let head = self.effects_head();
+        if head == NO_EFFECT {
+            if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
+                current_value = round_two_decimals(current_value);
+            }
+            self.set_value(current_value);
+            return current_value;
+        }
+
+        /* Fast path for the common single-effect case when sources are not requested:
+         * avoids borrowing/clearing scratch buffers or scanning operators. */
+        let first_effect = &objects.effects[head as usize];
+        if first_effect.next == NO_EFFECT && !objects.sources && first_effect.quantity <= 1 {
+            if first_effect.quantity == 1 {
+                let source_value = match first_effect.origin {
+                    Origin::Buff { index } => Some(objects.buffs[index as usize].value),
+                    Origin::Effect {
+                        source,
+                        source_category,
+                        attribute_id,
+                        ..
+                    } => objects.get(source.to_object()).and_then(|item| {
+                        if !source_category.runs_at(item.state) {
+                            return None;
+                        }
+                        let value = item.calculated_value(info, objects, scratch, attribute_id);
+                        Some(match first_effect.resistance {
+                            Some(resistance_id) => {
+                                value
+                                    * objects.ship.calculated_value(
+                                        info,
+                                        objects,
+                                        scratch,
+                                        resistance_id.get(),
+                                    )
+                            }
+                            None => value,
+                        })
+                    }),
+                };
+
+                if let Some(source_value) = source_value {
+                    if first_effect.penalty {
+                        match first_effect.operator {
+                            EffectOperator::PreMul | EffectOperator::PostMul => {
+                                current_value *= 1.0 + (source_value - 1.0);
+                            }
+                            EffectOperator::PreDiv | EffectOperator::PostDiv => {
+                                current_value *= 1.0 + (1.0 / source_value - 1.0);
+                            }
+                            EffectOperator::PostPercent => {
+                                let factor = (100.0 + source_value) / 100.0;
+                                current_value *= 1.0 + (factor - 1.0);
+                            }
+                            EffectOperator::PreAssign | EffectOperator::PostAssign => {
+                                current_value = source_value;
+                            }
+                            EffectOperator::ModAdd => current_value += source_value,
+                            EffectOperator::ModSub => current_value -= source_value,
+                        }
+                    } else {
+                        match first_effect.operator {
+                            EffectOperator::PreAssign | EffectOperator::PostAssign => {
+                                current_value = source_value;
+                            }
+                            EffectOperator::PreMul | EffectOperator::PostMul => {
+                                current_value *= source_value;
+                            }
+                            EffectOperator::PreDiv | EffectOperator::PostDiv => {
+                                current_value /= source_value;
+                            }
+                            EffectOperator::PostPercent => {
+                                current_value = current_value * (100.0 + source_value) / 100.0;
+                            }
+                            EffectOperator::ModAdd => current_value += source_value,
+                            EffectOperator::ModSub => current_value -= source_value,
+                        }
+                    }
+                }
+            }
+
+            current_value = clamp(current_value);
             if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
                 current_value = round_two_decimals(current_value);
             }
@@ -326,18 +438,41 @@ impl Attribute {
 
         let high_is_good =
             dogma_attribute.is_some_and(|dogma_attribute| dogma_attribute.high_is_good);
+        current_value = self.calculate_multi(info, objects, scratch, current_value, high_is_good);
+
+        current_value = clamp(current_value);
+
+        if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
+            current_value = round_two_decimals(current_value);
+        }
+
+        self.set_value(current_value);
+        current_value
+    }
+
+    #[inline(never)]
+    fn calculate_multi(
+        &self,
+        info: &impl Info,
+        objects: &Objects,
+        scratch: &Scratch,
+        mut current_value: f64,
+        high_is_good: bool,
+    ) -> f64 {
         let mut present_ops: u16 = 0;
         for effect in self.effects(&objects.effects) {
             present_ops |= 1u16 << (effect.operator as u8);
         }
 
         let mut sources = Vec::new();
-        let mut values = Values::default();
+        let mut values = scratch.take();
 
-        for operator in EffectOperator::iter() {
-            if present_ops & (1u16 << (operator as u8)) == 0 {
-                continue;
-            }
+        let mut remaining_ops = present_ops;
+        while remaining_ops != 0 {
+            let op_index = remaining_ops.trailing_zeros() as usize;
+            remaining_ops &= remaining_ops - 1;
+            let operator = OPERATORS[op_index];
+
             values.clear();
             let op_source_start = sources.len();
 
@@ -370,13 +505,14 @@ impl Attribute {
                             continue;
                         }
 
-                        let value = item.calculated_value(info, objects, attribute_id);
+                        let value = item.calculated_value(info, objects, scratch, attribute_id);
                         let value = match effect.resistance {
                             Some(resistance_id) => {
                                 value
                                     * objects.ship.calculated_value(
                                         info,
                                         objects,
+                                        scratch,
                                         resistance_id.get(),
                                     )
                             }
@@ -589,13 +725,8 @@ impl Attribute {
             }
         }
 
-        current_value = clamp(current_value);
+        scratch.put(values);
 
-        if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
-            current_value = round_two_decimals(current_value);
-        }
-
-        self.set_value(current_value);
         if objects.sources {
             self.set_sources(sources);
         }
@@ -606,40 +737,50 @@ impl Attribute {
 impl Item {
     /* Force an attribute, calculating it when pass 3 has not reached it yet,
      * and fall back to what the SDE says an attribute starts at. */
-    fn calculated_value(&self, info: &impl Info, objects: &Objects, attribute_id: i32) -> f64 {
+    fn calculated_value(
+        &self,
+        info: &impl Info,
+        objects: &Objects,
+        scratch: &Scratch,
+        attribute_id: i32,
+    ) -> f64 {
         match self.attributes.get(attribute_id) {
-            Some(attribute) => attribute.calculate_value(info, objects, self, attribute_id),
+            Some(attribute) => {
+                attribute.calculate_value(info, objects, scratch, self, attribute_id)
+            }
             None => info
                 .get_dogma_attribute_meta(attribute_id)
                 .map_or(0.0, |dogma_attribute| dogma_attribute.default_value),
         }
     }
 
-    fn calculate_values(&self, info: &impl Info, objects: &Objects) {
+    fn calculate_values(&self, info: &impl Info, objects: &Objects, scratch: &Scratch) {
         for (attribute_id, attribute) in self.attributes.iter() {
-            attribute.calculate_value(info, objects, self, attribute_id);
+            attribute.calculate_value(info, objects, scratch, self, attribute_id);
         }
     }
 }
 
 impl Pass for PassThree {
     fn pass(info: &impl Info, objects: &mut Objects) {
-        reactive_hardener::simulate(info, objects, &reactive_hardener::ARMOR);
-        reactive_hardener::simulate(info, objects, &reactive_hardener::SHIELD);
-        charge_reload::calculate(info, objects);
+        let scratch = Scratch::default();
+
+        reactive_hardener::simulate(info, objects, &scratch, &reactive_hardener::ARMOR);
+        reactive_hardener::simulate(info, objects, &scratch, &reactive_hardener::SHIELD);
+        charge_reload::calculate(info, objects, &scratch);
 
         /* Skills and projected items are not part of the calculation output;
          * any attribute an effect reads off them is calculated on demand by
          * `Item::calculated_value`. */
-        objects.ship.calculate_values(info, objects);
+        objects.ship.calculate_values(info, objects, &scratch);
         if let Some(mode) = &objects.mode {
-            mode.calculate_values(info, objects);
+            mode.calculate_values(info, objects, &scratch);
         }
-        objects.char.calculate_values(info, objects);
+        objects.char.calculate_values(info, objects, &scratch);
         for item in &objects.items {
-            item.calculate_values(info, objects);
+            item.calculate_values(info, objects, &scratch);
             if let Some(charge) = &item.charge {
-                charge.calculate_values(info, objects);
+                charge.calculate_values(info, objects, &scratch);
             }
         }
     }

@@ -369,11 +369,6 @@ impl Attribute {
     }
 
     #[inline]
-    pub fn has_effects(&self) -> bool {
-        self.effects_head() != NO_EFFECT
-    }
-
-    #[inline]
     pub fn effects<'a>(&self, arena: &'a [Effect]) -> EffectIter<'a> {
         EffectIter {
             arena,
