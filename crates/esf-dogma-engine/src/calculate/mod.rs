@@ -99,7 +99,7 @@ trait Pass {
 
 pub(crate) const CATEGORY_SHIP: i32 = 6;
 const CATEGORY_MODULE: i32 = 7;
-const CATEGORY_SKILL: i32 = 16;
+pub(super) const CATEGORY_SKILL: i32 = 16;
 pub(crate) const CATEGORY_DRONE: i32 = 18;
 pub(crate) const CATEGORY_IMPLANT: i32 = 20;
 const CATEGORY_DEPLOYABLE: i32 = 22;
@@ -108,7 +108,7 @@ pub(crate) const CATEGORY_FIGHTER: i32 = 87;
 pub(crate) const CATEGORY_STRUCTURE: i32 = 65;
 pub(crate) const CATEGORY_STRUCTURE_MODULE: i32 = 66;
 const GROUP_CONTAINERS: [i32; 4] = [12, 340, 448, 649];
-const GROUP_SHIP_MODIFIERS: i32 = 1306;
+pub(super) const GROUP_SHIP_MODIFIERS: i32 = 1306;
 
 /// Whether the type can be the hull of a fit: a ship, structure or container.
 /// A container is a type in the Cargo Container, Secure Cargo Container, Audit
