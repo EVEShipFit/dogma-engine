@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use super::eve;
+use super::{SkillIndex, eve};
 use crate::Error;
 use crate::fold::{fold_case_into, with_folded_case};
+use crate::info::DogmaAttributeMeta;
 
 /// Names folded to compare case-insensitively, sorted, published first, then lowest id.
 struct NameIndex {
@@ -253,6 +254,10 @@ pub struct Sde {
     type_names: OnceLock<NameIndex>,
     attribute_names: OnceLock<NameIndex>,
     base_mutaplasmids: OnceLock<HashMap<i32, Vec<i32>>>,
+    /// Built on first use: compact pre-decoded dogma attribute metadata.
+    attribute_meta: OnceLock<Vec<DogmaAttributeMeta>>,
+    /// Built on first use: inverted index of skill modifier targets and prerequisites.
+    skill_index: OnceLock<SkillIndex>,
 }
 
 impl Sde {
@@ -301,6 +306,8 @@ impl Sde {
             type_names: OnceLock::new(),
             attribute_names: OnceLock::new(),
             base_mutaplasmids: OnceLock::new(),
+            attribute_meta: OnceLock::new(),
+            skill_index: OnceLock::new(),
         })
     }
 
@@ -330,6 +337,31 @@ impl Sde {
     pub fn get_dogma_attribute(&self, attribute_id: i32) -> Option<eve::DogmaAttribute<'_>> {
         let position = self.attribute_positions.get(attribute_id)?;
         Some(self.root().dogma_attributes()?.get(position))
+    }
+
+    /// Pre-decoded metadata for an attribute by id.
+    pub fn get_dogma_attribute_meta(&self, attribute_id: i32) -> Option<DogmaAttributeMeta> {
+        let position = self.attribute_positions.get(attribute_id)?;
+        let meta = self.attribute_meta.get_or_init(|| {
+            self.root()
+                .dogma_attributes()
+                .into_iter()
+                .flatten()
+                .map(|attribute| DogmaAttributeMeta {
+                    default_value: attribute.default_value_f64(),
+                    min_attribute_id: attribute.min_attribute_id(),
+                    max_attribute_id: attribute.max_attribute_id(),
+                    high_is_good: attribute.high_is_good(),
+                    stackable: attribute.stackable(),
+                })
+                .collect()
+        });
+        meta.get(position).copied()
+    }
+
+    /// Pre-indexed skill modifier targets and prerequisites.
+    pub fn skill_index(&self) -> &SkillIndex {
+        self.skill_index.get_or_init(|| SkillIndex::new(self))
     }
 
     /// An effect by id.

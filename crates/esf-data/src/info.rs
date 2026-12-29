@@ -5,7 +5,22 @@ use std::collections::BTreeMap;
 
 use flatbuffers::Vector;
 
-use crate::sde::eve;
+use crate::sde::{SkillIndex, eve};
+
+/// Compact, pre-decoded metadata for a dogma attribute.
+#[derive(Debug, Clone, Copy)]
+pub struct DogmaAttributeMeta {
+    /// Default value as an exact `f64`.
+    pub default_value: f64,
+    /// Lower-bound attribute id on the same item, or `0` if none.
+    pub min_attribute_id: i32,
+    /// Upper-bound attribute id on the same item, or `0` if none.
+    pub max_attribute_id: i32,
+    /// Whether higher values are better.
+    pub high_is_good: bool,
+    /// Whether modifiers on this attribute are exempt from stacking penalties.
+    pub stackable: bool,
+}
 
 /// What the dogma engine looks up while calculating a fit.
 ///
@@ -40,6 +55,23 @@ pub trait Info {
     }
     /// An attribute by id.
     fn get_dogma_attribute(&self, attribute_id: i32) -> Option<eve::DogmaAttribute<'_>>;
+    /// Pre-decoded metadata for `attribute_id`, avoiding repeated flatbuffer
+    /// table reads and `f32` decimal conversions when cached by the backing
+    /// store.
+    fn get_dogma_attribute_meta(&self, attribute_id: i32) -> Option<DogmaAttributeMeta> {
+        let attribute = self.get_dogma_attribute(attribute_id)?;
+        Some(DogmaAttributeMeta {
+            default_value: attribute.default_value_f64(),
+            min_attribute_id: attribute.min_attribute_id(),
+            max_attribute_id: attribute.max_attribute_id(),
+            high_is_good: attribute.high_is_good(),
+            stackable: attribute.stackable(),
+        })
+    }
+    /// Pre-indexed skill modifier targets and prerequisites, if available.
+    fn skill_index(&self) -> Option<&SkillIndex> {
+        None
+    }
     /// The effects a type has.
     fn get_dogma_effects(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaEffect>>;
     /// An effect by id.

@@ -156,6 +156,9 @@ pub(crate) fn is_mode(info: &impl Info, type_id: i32) -> bool {
 
 /// Whether the type is a skill.
 pub(crate) fn is_skill(info: &impl Info, type_id: i32) -> bool {
+    if let Some(skill_index) = info.skill_index() {
+        return skill_index.is_skill(type_id);
+    }
     info.get_type(type_id)
         .is_some_and(|r#type| r#type.category_id() == CATEGORY_SKILL)
 }

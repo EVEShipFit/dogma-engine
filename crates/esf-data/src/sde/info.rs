@@ -2,10 +2,10 @@ use std::collections::BTreeMap;
 
 use flatbuffers::Vector;
 
-use super::{Names, Sde, eve};
+use super::{Names, Sde, SkillIndex, eve};
 use crate::Error;
 use crate::decimal::sde_decimal;
-use crate::info::{Info, InfoEsf, InfoExport, InfoName};
+use crate::info::{DogmaAttributeMeta, Info, InfoEsf, InfoExport, InfoName};
 
 /// [`InfoName`] answered from `sde.dat`, and from `names.dat` when given, to
 /// also match names in the other languages EVE supports.
@@ -40,6 +40,14 @@ impl Info for Sde {
 
     fn get_dogma_attribute(&self, attribute_id: i32) -> Option<eve::DogmaAttribute<'_>> {
         Sde::get_dogma_attribute(self, attribute_id)
+    }
+
+    fn get_dogma_attribute_meta(&self, attribute_id: i32) -> Option<DogmaAttributeMeta> {
+        Sde::get_dogma_attribute_meta(self, attribute_id)
+    }
+
+    fn skill_index(&self) -> Option<&SkillIndex> {
+        Some(Sde::skill_index(self))
     }
 
     fn get_dogma_effects(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaEffect>> {

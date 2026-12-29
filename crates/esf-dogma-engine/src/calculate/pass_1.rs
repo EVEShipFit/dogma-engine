@@ -261,22 +261,47 @@ impl PassOne {
          * and on a full-skill character ~80%+ of skills never touch the fit. */
         if !fit.character.skills.is_empty() {
             let targets = FitTargets::new(&objects);
-            for (skill_id, skill_level) in &fit.character.skills {
-                let Some(r#type) = info.get_type(*skill_id) else {
-                    continue;
-                };
-                if r#type.category_id() != CATEGORY_SKILL {
-                    continue;
+            if let Some(skill_index) = info.skill_index() {
+                let mut candidates = Vec::with_capacity(64);
+                skill_index.collect_affecting_skills(
+                    targets.piloted,
+                    &targets.ship_groups,
+                    &targets.ship_required_skills,
+                    &targets.char_required_skills,
+                    &targets.owner_required_skills,
+                    |attribute_id| objects.ship.attributes.contains_key(attribute_id),
+                    &mut candidates,
+                );
+                for skill_id in candidates {
+                    let Some(&skill_level) = fit.character.skills.get(&skill_id) else {
+                        continue;
+                    };
+                    let Some(r#type) = info.get_type(skill_id) else {
+                        continue;
+                    };
+                    let mut skill = Item::new_fake(skill_id);
+                    skill.set_attributes_from_type(r#type);
+                    skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, skill_level as f64);
+                    objects.skills.push(skill);
                 }
-                if !targets.skill_can_affect(info, *skill_id, r#type, &objects.ship) {
-                    continue;
+            } else {
+                for (skill_id, skill_level) in &fit.character.skills {
+                    let Some(r#type) = info.get_type(*skill_id) else {
+                        continue;
+                    };
+                    if r#type.category_id() != CATEGORY_SKILL {
+                        continue;
+                    }
+                    if !targets.skill_can_affect(info, *skill_id, r#type, &objects.ship) {
+                        continue;
+                    }
+                    let mut skill = Item::new_fake(*skill_id);
+
+                    skill.set_attributes_from_type(r#type);
+                    skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, *skill_level as f64);
+
+                    objects.skills.push(skill);
                 }
-                let mut skill = Item::new_fake(*skill_id);
-
-                skill.set_attributes_from_type(r#type);
-                skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, *skill_level as f64);
-
-                objects.skills.push(skill);
             }
         }
 

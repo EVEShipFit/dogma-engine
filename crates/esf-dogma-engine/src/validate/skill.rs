@@ -131,14 +131,21 @@ impl SkillWalker {
 
         /* `order` grows while it is walked; a skill is added once, so this ends
          * even where skills point at one another. */
+        let skill_index = context.info.skill_index();
         let mut next = 0;
         while next < self.order.len() {
             let type_id = self.order[next];
             next += 1;
 
-            let prereqs = self.direct_prereqs(context.info, type_id);
-            for &(prerequisite, level) in prereqs.as_slice() {
-                note(&mut self.levels, &mut self.order, prerequisite, level);
+            if let Some(prereqs) = skill_index.and_then(|index| index.direct_prereqs(type_id)) {
+                for &(prerequisite, level) in prereqs {
+                    note(&mut self.levels, &mut self.order, prerequisite, level);
+                }
+            } else {
+                let prereqs = self.direct_prereqs(context.info, type_id);
+                for &(prerequisite, level) in prereqs.as_slice() {
+                    note(&mut self.levels, &mut self.order, prerequisite, level);
+                }
             }
         }
 
