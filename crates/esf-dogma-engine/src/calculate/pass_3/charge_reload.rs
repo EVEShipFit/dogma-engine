@@ -9,12 +9,15 @@ const EFFECT_POWER_BOOSTER: i32 = 48;
 /* Dogma has no floor operator, so its chargeAmount and speedOfReload modifiers
  * divide capacity by charge volume as a float and divide by raw capacity when
  * unloaded. EVE loads whole charges (floor(capacity / volume)), fires whole
- * cycles per clip, and produces zero reload DPS or capacitor injection when a
- * loaded charge does not fit. */
+ * cycles per clip, produces zero reload DPS or capacitor injection when a
+ * loaded charge does not fit, and waits moduleReactivationDelay after every
+ * shot in place of amortized reloadTime whenever reactivation delay exceeds
+ * reloadTime. */
 pub fn calculate(info: &impl Info, objects: &Objects) {
     let attr_charge_amount = info.attribute_name_to_id("chargeAmount");
     let attr_speed_of_reload = info.attribute_name_to_id("speedOfReload");
     let attr_reload_time = info.attribute_name_to_id("reloadTime");
+    let attr_reactivation_delay = info.attribute_name_to_id("moduleReactivationDelay");
     let attr_charge_rate = info.attribute_name_to_id("chargeRate");
     let attr_dps_with_reload = info.attribute_name_to_id("damagePerSecondWithReload");
     let attr_cap_injection = info.attribute_name_to_id("capacitorInjectionAmount");
@@ -69,7 +72,15 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
         {
             let reload_time = item.calculated_value(info, objects, reload_time_id);
             if reload_time.is_finite() && reload_time >= 0.0 {
-                pin(item, attr_speed_of_reload, reload_time / cycles);
+                let reactivation_delay = attr_reactivation_delay
+                    .filter(|id| item.attributes.contains_key(id))
+                    .map(|id| item.calculated_value(info, objects, id))
+                    .filter(|delay| delay.is_finite());
+                let delay = match reactivation_delay {
+                    Some(delay) if delay > reload_time => delay,
+                    _ => reload_time / cycles,
+                };
+                pin(item, attr_speed_of_reload, delay);
             }
         }
     }
