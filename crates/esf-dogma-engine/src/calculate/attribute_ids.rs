@@ -18,6 +18,8 @@ pub const ATTRIBUTE_WARFARE_BUFFS: [(i32, i32); 4] =
     [(2468, 2469), (2470, 2471), (2472, 2473), (2536, 2537)];
 /** AttributeIDs for requiredSkill1, requiredSkill2, .. */
 pub const ATTRIBUTE_SKILLS: [i32; 6] = [182, 183, 184, 1285, 1289, 1290];
+/** AttributeIDs for requiredSkill1Level, requiredSkill2Level, .. */
+pub const ATTRIBUTE_SKILL_LEVELS: [i32; 6] = [277, 278, 279, 1286, 1287, 1288];
 /** Power and CPU attributes rounded to 2 decimal places after calculation. */
 pub const ATTRIBUTE_ROUND_TWO_DECIMALS: [i32; 6] = [
     ATTRIBUTE_POWER_OUTPUT_ID,

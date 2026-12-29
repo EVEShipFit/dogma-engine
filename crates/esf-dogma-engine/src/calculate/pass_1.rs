@@ -2,7 +2,8 @@ use esf_data::{eve, sde_decimal};
 
 use super::attribute_ids::{
     ATTRIBUTE_CAPACITY_ID, ATTRIBUTE_MASS_ID, ATTRIBUTE_PILOT_SECURITY_STATUS_ID,
-    ATTRIBUTE_RADIUS_ID, ATTRIBUTE_SKILL_LEVEL_ID, ATTRIBUTE_VOLUME_ID,
+    ATTRIBUTE_RADIUS_ID, ATTRIBUTE_SKILL_LEVEL_ID, ATTRIBUTE_SKILL_LEVELS, ATTRIBUTE_SKILLS,
+    ATTRIBUTE_VOLUME_ID,
 };
 use super::item::{Attribute, Item};
 use super::outgoing::effect_buff_value;
@@ -39,10 +40,15 @@ impl Item {
 
     /* The mutated type holds only what sets it apart from its bases, like its
      * skill requirements; the rest of the dogma attributes come from the base,
-     * while type-level properties belong to the mutated type itself. */
+     * while type-level properties belong to the mutated type itself. Strip the
+     * base's skill requirements before overlaying the mutated type so extra
+     * requiredSkill slots on the base do not leak through. */
     fn set_mutated_attributes(&mut self, info: &impl Info, mutation: &Mutation) {
         self.set_type_ids(info);
         self.set_dogma_attributes(info, mutation.base);
+        for attribute_id in ATTRIBUTE_SKILLS.into_iter().chain(ATTRIBUTE_SKILL_LEVELS) {
+            self.attributes.remove(&attribute_id);
+        }
         self.set_dogma_attributes(info, self.type_id);
         self.set_type_properties(info);
 
