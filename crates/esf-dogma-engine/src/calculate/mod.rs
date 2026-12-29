@@ -58,6 +58,7 @@ pub(crate) struct Objects {
 }
 
 impl Objects {
+    #[inline]
     fn get(&self, object: Object) -> Option<&Item> {
         match object {
             Object::Ship => Some(&self.ship),
@@ -70,6 +71,7 @@ impl Objects {
         }
     }
 
+    #[inline]
     fn get_mut_with_effects(&mut self, object: Object) -> (&mut Item, &mut Vec<Effect>) {
         let arena = &mut self.effects;
         let item = match object {

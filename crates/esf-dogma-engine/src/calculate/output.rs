@@ -74,6 +74,7 @@ impl AttributeMap {
     }
 
     /// Returns a reference to the attribute value for `attribute_id`, if present.
+    #[inline]
     pub fn get(&self, attribute_id: &i32) -> Option<&AttributeValue> {
         let index = self
             .entries
@@ -83,6 +84,7 @@ impl AttributeMap {
     }
 
     /// Returns a mutable reference to the attribute value for `attribute_id`, if present.
+    #[inline]
     pub fn get_mut(&mut self, attribute_id: &i32) -> Option<&mut AttributeValue> {
         let index = self
             .entries
@@ -92,6 +94,7 @@ impl AttributeMap {
     }
 
     /// Returns `true` if the map contains an entry for `attribute_id`.
+    #[inline]
     pub fn contains_key(&self, attribute_id: &i32) -> bool {
         self.entries
             .binary_search_by_key(attribute_id, |(id, _)| *id)

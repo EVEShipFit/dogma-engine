@@ -27,6 +27,8 @@ struct Pass2Effect {
     origin: Origin,
     modifier: Modifier,
     operator: EffectOperator,
+    exempt_penalty: bool,
+    from_char: bool,
     source_quantity: u32,
     target: Object,
     target_attribute_id: i32,
@@ -90,6 +92,7 @@ fn collect_projected_effects(
     effect_id: i32,
     effects: &mut Vec<Pass2Effect>,
 ) {
+    let exempt_penalty = EXEMPT_PENALTY_CATEGORY_IDS.contains(&item.category_id);
     if let Some((meta, modifiers)) = info.get_dogma_effect_meta(effect_id) {
         let category = get_effect_category(meta.effect_category);
         let resistance = get_resistance_id(item, meta.resistance_attribute_id);
@@ -99,6 +102,8 @@ fn collect_projected_effects(
                 effect_id,
                 category,
                 resistance,
+                item.type_id,
+                exempt_penalty,
                 item.quantity,
                 *modifier,
                 effects,
@@ -119,6 +124,8 @@ fn collect_projected_effects(
             effect_id,
             category,
             resistance,
+            item.type_id,
+            exempt_penalty,
             item.quantity,
             DogmaModifier {
                 domain: modifier.domain(),
@@ -134,11 +141,14 @@ fn collect_projected_effects(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_projected_modifier(
     origin: Object,
     effect_id: i32,
     category: EffectCategory,
     resistance: Option<NonZeroI32>,
+    source_type_id: i32,
+    exempt_penalty: bool,
     source_quantity: u32,
     modifier: DogmaModifier,
     effects: &mut Vec<Pass2Effect>,
@@ -146,8 +156,12 @@ fn push_projected_modifier(
     let Some(target) = get_projected_object(modifier.domain) else {
         return;
     };
-    let Some(effect_modifier) =
-        get_modifier_func(modifier.func, modifier.skill_type_id, modifier.group_id)
+    let skill_type_id = if modifier.skill_type_id == -1 {
+        source_type_id
+    } else {
+        modifier.skill_type_id
+    };
+    let Some(effect_modifier) = get_modifier_func(modifier.func, skill_type_id, modifier.group_id)
     else {
         return;
     };
@@ -164,6 +178,8 @@ fn push_projected_modifier(
         },
         modifier: effect_modifier,
         operator,
+        exempt_penalty,
+        from_char: false,
         source_quantity,
         target,
         target_attribute_id: modifier.modified_attribute_id,
@@ -294,6 +310,8 @@ fn collect_buff_effects(info: &impl Info, buffs: &[ProjectedBuff], effects: &mut
                 },
                 modifier: effect_modifier,
                 operator,
+                exempt_penalty: false,
+                from_char: false,
                 source_quantity: 1,
                 target: Object::Ship,
                 target_attribute_id: modifier.modified_attribute_id(),
@@ -348,38 +366,41 @@ impl Item {
         required
     }
 
-    fn owns_attribute(&self, attribute_id: i32) -> bool {
-        self.attributes
-            .get(attribute_id)
-            .is_some_and(Attribute::is_owned)
-    }
-
-    #[allow(clippy::too_many_arguments)]
     fn add_effect(
         &mut self,
         info: &impl Info,
         arena: &mut Vec<Effect>,
         target: Object,
-        attribute_id: i32,
-        source_category_id: i32,
-        from_char: bool,
         effect: &Pass2Effect,
+        require_owned: bool,
     ) {
+        let attribute_id = effect.target_attribute_id;
+        let is_on_char = self.is_on_char();
+        let mut meta = None;
+        let attribute = if require_owned {
+            let Some(attribute) = self.attributes.get_mut(attribute_id) else {
+                return;
+            };
+            if !attribute.is_owned() {
+                return;
+            }
+            attribute
+        } else {
+            self.attributes.or_insert_with(attribute_id, || {
+                let dogma_attr = info.get_dogma_attribute_meta(attribute_id);
+                meta = dogma_attr;
+                Attribute::unowned(dogma_attr.map_or(0.0, |attr| attr.default_value))
+            })
+        };
+
         /* Skill and implant modifiers targeting the ship or its items (modules,
          * charges, drones, fighters) are grouped per target selector in Pass 3,
          * so Pass 2 keeps distinct selectors separate rather than collapsing
          * them early. Character-domain targets (the character, skills,
          * implants, boosters) apply directly without selector grouping. */
         let selector =
-            (from_char && !self.is_on_char() && !matches!(target, Object::Char | Object::Skill(_)))
+            (effect.from_char && !is_on_char && !matches!(target, Object::Char | Object::Skill(_)))
                 .then_some(effect.modifier);
-
-        let mut meta = None;
-        let attribute = self.attributes.or_insert_with(attribute_id, || {
-            let dogma_attr = info.get_dogma_attribute_meta(attribute_id);
-            meta = dogma_attr;
-            Attribute::unowned(dogma_attr.map_or(0.0, |attr| attr.default_value))
-        });
 
         /* Deduplicate incoming modifiers per operator by source attribute (and
          * target selector for skills and implants), so the same entry applies
@@ -415,7 +436,7 @@ impl Item {
         }
 
         /* Penalties only count when an attribute is not stackable and when the item is not in an exempt category. */
-        let penalty = !EXEMPT_PENALTY_CATEGORY_IDS.contains(&source_category_id)
+        let penalty = !effect.exempt_penalty
             && !meta
                 .or_else(|| info.get_dogma_attribute_meta(attribute_id))
                 .is_some_and(|attr| attr.stackable);
@@ -450,6 +471,8 @@ impl Item {
         effect_id: i32,
         is_default: bool,
         is_rig: bool,
+        exempt_penalty: bool,
+        from_char: bool,
         skip_ship_domain: bool,
         meta: DogmaEffectMeta,
         modifiers: &[DogmaModifier],
@@ -493,6 +516,8 @@ impl Item {
                 effect_id,
                 category,
                 is_rig,
+                exempt_penalty,
+                from_char,
                 skip_ship_domain,
                 *modifier,
                 effects,
@@ -501,18 +526,27 @@ impl Item {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[inline]
     fn push_modifier(
         &self,
         origin: Object,
         effect_id: i32,
         category: EffectCategory,
         is_rig: bool,
+        exempt_penalty: bool,
+        from_char: bool,
         skip_ship_domain: bool,
         modifier: DogmaModifier,
         effects: &mut Vec<Pass2Effect>,
     ) {
+        /* Some skills apply on -1, indicating they should apply on anything that uses that skill. */
+        let skill_type_id = if modifier.skill_type_id == -1 {
+            self.type_id
+        } else {
+            modifier.skill_type_id
+        };
         let Some(effect_modifier) =
-            get_modifier_func(modifier.func, modifier.skill_type_id, modifier.group_id)
+            get_modifier_func(modifier.func, skill_type_id, modifier.group_id)
         else {
             return;
         };
@@ -554,6 +588,8 @@ impl Item {
             },
             modifier: effect_modifier,
             operator,
+            exempt_penalty,
+            from_char,
             source_quantity: self.quantity,
             target,
             target_attribute_id: modifier.modified_attribute_id,
@@ -598,6 +634,8 @@ impl Item {
                         effect_id,
                         false,
                         false,
+                        true,
+                        true,
                         skip_ship_domain,
                         meta,
                         modifiers,
@@ -609,6 +647,8 @@ impl Item {
                         effect_id,
                         false,
                         false,
+                        true,
+                        true,
                         skip_ship_domain,
                         type_dogma_effect,
                         effects,
@@ -628,6 +668,8 @@ impl Item {
         effect_id: i32,
         is_default: bool,
         is_rig: bool,
+        exempt_penalty: bool,
+        from_char: bool,
         skip_ship_domain: bool,
         type_dogma_effect: eve::DogmaEffect<'_>,
         effects: &mut Vec<Pass2Effect>,
@@ -681,6 +723,8 @@ impl Item {
                     effect_id,
                     category,
                     is_rig,
+                    exempt_penalty,
+                    from_char,
                     skip_ship_domain,
                     DogmaModifier {
                         domain: modifier.domain(),
@@ -710,6 +754,8 @@ impl Item {
         reactive_flags: Option<&mut (bool, bool)>,
     ) {
         let is_rig = matches!(self.slot, Some(Slot::Rig(_)));
+        let exempt_penalty = EXEMPT_PENALTY_CATEGORY_IDS.contains(&self.category_id);
+        let from_char = matches!(origin, Object::Skill(_)) || self.is_implant();
         let mut reactive_flags = reactive_flags;
 
         for dogma_effect in info.get_dogma_effects(self.type_id).into_iter().flatten() {
@@ -727,6 +773,8 @@ impl Item {
                     effect_id,
                     dogma_effect.is_default(),
                     is_rig,
+                    exempt_penalty,
+                    from_char,
                     skip_ship_domain,
                     meta,
                     modifiers,
@@ -738,6 +786,8 @@ impl Item {
                     effect_id,
                     dogma_effect.is_default(),
                     is_rig,
+                    exempt_penalty,
+                    from_char,
                     skip_ship_domain,
                     type_dogma_effect,
                     effects,
@@ -751,7 +801,7 @@ impl Item {
 
 impl Pass for PassTwo {
     fn pass(info: &impl Info, objects: &mut Objects) {
-        let mut effects = Vec::with_capacity(256);
+        let mut effects = Vec::with_capacity(256 + objects.skills.len() * 2);
 
         /* Collect all the effects in a single list. */
         objects
@@ -1013,52 +1063,19 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
     }
 
     /* Depending on the modifier, move the effects to the correct attribute. */
-    for mut effect in effects {
-        let (source_type_id, category_id, from_char) = match effect.origin {
-            Origin::Effect { source, .. } => {
-                let source = source.to_object();
-                let source_item = objects.get(source).unwrap();
-                let from_char = matches!(source, Object::Skill(_)) || source_item.is_implant();
-                (source_item.type_id, source_item.category_id, from_char)
-            }
-            /* A buff has no object behind it: it is never a skill or
-             * implant, and never exempt from the stacking penalty. */
-            Origin::Buff { .. } => (0, 0, false),
-        };
-
-        /* Some skills apply on -1, indicating they should apply on anything that uses that skill. */
-        if let Modifier::OwnerRequiredSkillModifier(skill_type_id)
-        | Modifier::LocationRequiredSkillModifier(skill_type_id) = &mut effect.modifier
-            && *skill_type_id == -1
-        {
-            *skill_type_id = source_type_id;
-        }
-
+    for effect in effects {
         match effect.modifier {
             Modifier::ItemModifier => {
+                /* Skills broadcast their ship bonuses to the hull even when
+                 * the ship does not carry that attribute; only apply them
+                 * when the hull actually has it. */
                 let is_skill_to_ship = matches!(
                     effect.origin,
                     Origin::Effect { source, .. } if matches!(source.to_object(), Object::Skill(_))
                 ) && effect.target == Object::Ship;
 
                 let (target, arena) = objects.get_mut_with_effects(effect.target);
-
-                /* Skills broadcast their ship bonuses to the hull even when
-                 * the ship does not carry that attribute; only apply them
-                 * when the hull actually has it. */
-                if is_skill_to_ship && !target.owns_attribute(effect.target_attribute_id) {
-                    continue;
-                }
-
-                target.add_effect(
-                    info,
-                    arena,
-                    effect.target,
-                    effect.target_attribute_id,
-                    category_id,
-                    from_char,
-                    &effect,
-                );
+                target.add_effect(info, arena, effect.target, &effect, is_skill_to_ship);
             }
             Modifier::LocationModifier => {
                 for_each_in_location(
@@ -1067,17 +1084,7 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                     &ship_items,
                     &char_items,
                     |target, item, arena| {
-                        if item.owns_attribute(effect.target_attribute_id) {
-                            item.add_effect(
-                                info,
-                                arena,
-                                target,
-                                effect.target_attribute_id,
-                                category_id,
-                                from_char,
-                                &effect,
-                            );
-                        }
+                        item.add_effect(info, arena, target, &effect, true);
                     },
                 );
             }
@@ -1086,30 +1093,14 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                     for &(_, packed) in matching_targets(&ship_by_group, group_id) {
                         let target = packed.to_object();
                         let (item, arena) = objects.get_mut_with_effects(target);
-                        item.add_effect(
-                            info,
-                            arena,
-                            target,
-                            effect.target_attribute_id,
-                            category_id,
-                            from_char,
-                            &effect,
-                        );
+                        item.add_effect(info, arena, target, &effect, false);
                     }
                 }
                 Object::Char => {
                     for &(_, packed) in matching_targets(&char_by_group, group_id) {
                         let target = packed.to_object();
                         let (item, arena) = objects.get_mut_with_effects(target);
-                        item.add_effect(
-                            info,
-                            arena,
-                            target,
-                            effect.target_attribute_id,
-                            category_id,
-                            from_char,
-                            &effect,
-                        );
+                        item.add_effect(info, arena, target, &effect, false);
                     }
                 }
                 other => {
@@ -1120,15 +1111,7 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                         &char_items,
                         |target, item, arena| {
                             if item.group_id == group_id {
-                                item.add_effect(
-                                    info,
-                                    arena,
-                                    target,
-                                    effect.target_attribute_id,
-                                    category_id,
-                                    from_char,
-                                    &effect,
-                                );
+                                item.add_effect(info, arena, target, &effect, false);
                             }
                         },
                     );
@@ -1148,17 +1131,7 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                 for &(_, packed) in matching_targets(table, skill_type_id) {
                     let target = packed.to_object();
                     let (item, arena) = objects.get_mut_with_effects(target);
-                    if item.owns_attribute(effect.target_attribute_id) {
-                        item.add_effect(
-                            info,
-                            arena,
-                            target,
-                            effect.target_attribute_id,
-                            category_id,
-                            from_char,
-                            &effect,
-                        );
-                    }
+                    item.add_effect(info, arena, target, &effect, true);
                 }
             }
         }

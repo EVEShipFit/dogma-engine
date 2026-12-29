@@ -25,12 +25,13 @@ pub(super) struct Scratch {
 }
 
 impl Scratch {
+    #[inline]
     fn take(&self) -> Values {
         self.values.borrow_mut().pop().unwrap_or_default()
     }
 
-    fn put(&self, mut values: Values) {
-        values.clear();
+    #[inline]
+    fn put(&self, values: Values) {
         self.values.borrow_mut().push(values);
     }
 }
@@ -501,11 +502,17 @@ impl Attribute {
         high_is_good: bool,
     ) -> f64 {
         let mut present_ops: u16 = 0;
+        let mut effect_count: usize = 0;
         for effect in self.effects(&objects.effects) {
             present_ops |= 1u16 << (effect.operator as u8);
+            effect_count += 1;
         }
 
-        let mut sources = Vec::new();
+        let mut sources = if objects.sources {
+            Vec::with_capacity(effect_count)
+        } else {
+            Vec::new()
+        };
         let mut values = scratch.take();
 
         let mut remaining_ops = present_ops;
