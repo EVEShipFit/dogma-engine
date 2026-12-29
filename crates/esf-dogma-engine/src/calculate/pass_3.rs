@@ -316,7 +316,7 @@ impl Attribute {
         };
 
         let mut current_value = clamp(self.base_value);
-        if self.effects.is_empty() {
+        if !self.has_effects() {
             if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
                 current_value = round_two_decimals(current_value);
             }
@@ -327,7 +327,7 @@ impl Attribute {
         let high_is_good =
             dogma_attribute.is_some_and(|dogma_attribute| dogma_attribute.high_is_good);
         let mut present_ops: u16 = 0;
-        for effect in &self.effects {
+        for effect in self.effects(&objects.effects) {
             present_ops |= 1u16 << (effect.operator as u8);
         }
 
@@ -342,7 +342,7 @@ impl Attribute {
             let op_source_start = sources.len();
 
             /* Collect all the values for this operator. */
-            for effect in &self.effects {
+            for effect in self.effects(&objects.effects) {
                 if effect.operator != operator {
                     continue;
                 }
@@ -350,8 +350,9 @@ impl Attribute {
                 /* A buff has already won, so it always applies, and it carries
                  * its own strength rather than reading one off an object. */
                 let (from, source_type_id, source_value, applied) = match effect.origin {
-                    Origin::Buff { buff_id, value } => {
-                        (SourceRef::Buff { id: buff_id }, 0, value, true)
+                    Origin::Buff { index } => {
+                        let buff = objects.buffs[index as usize];
+                        (SourceRef::Buff { id: buff.id }, 0, buff.value, true)
                     }
                     Origin::Effect {
                         source,
@@ -359,6 +360,7 @@ impl Attribute {
                         attribute_id,
                         ..
                     } => {
+                        let source = source.to_object();
                         let Some(item) = objects.get(source) else {
                             continue;
                         };

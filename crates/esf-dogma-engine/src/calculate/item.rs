@@ -63,7 +63,7 @@ pub enum EffectOperator {
     PostAssign,
 }
 
-#[derive(Debug, Copy, Clone, PartialEq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Object {
     Ship,
     Mode,
@@ -74,18 +74,79 @@ pub enum Object {
     Projected(u32),
 }
 
+const OBJECT_INDEX_MASK: u32 = (1 << 29) - 1;
+const OBJECT_TAG_SHIP: u32 = 0 << 29;
+const OBJECT_TAG_MODE: u32 = 1 << 29;
+const OBJECT_TAG_CHAR: u32 = 2 << 29;
+const OBJECT_TAG_ITEM: u32 = 3 << 29;
+const OBJECT_TAG_CHARGE: u32 = 4 << 29;
+const OBJECT_TAG_SKILL: u32 = 5 << 29;
+const OBJECT_TAG_PROJECTED: u32 = 6 << 29;
+const OBJECT_TAG_MASK: u32 = 7 << 29;
+
+/// Compact 4-byte encoding of [`Object`] for storage inside [`Origin`].
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub struct PackedObject(u32);
+
+impl PackedObject {
+    pub fn from_object(object: Object) -> Self {
+        let raw = match object {
+            Object::Ship => OBJECT_TAG_SHIP,
+            Object::Mode => OBJECT_TAG_MODE,
+            Object::Char => OBJECT_TAG_CHAR,
+            Object::Item(index) => {
+                debug_assert!(index <= OBJECT_INDEX_MASK);
+                OBJECT_TAG_ITEM | index
+            }
+            Object::Charge(index) => {
+                debug_assert!(index <= OBJECT_INDEX_MASK);
+                OBJECT_TAG_CHARGE | index
+            }
+            Object::Skill(index) => {
+                debug_assert!(index <= OBJECT_INDEX_MASK);
+                OBJECT_TAG_SKILL | index
+            }
+            Object::Projected(index) => {
+                debug_assert!(index <= OBJECT_INDEX_MASK);
+                OBJECT_TAG_PROJECTED | index
+            }
+        };
+        PackedObject(raw)
+    }
+
+    pub fn to_object(self) -> Object {
+        let index = self.0 & OBJECT_INDEX_MASK;
+        match self.0 & OBJECT_TAG_MASK {
+            OBJECT_TAG_SHIP => Object::Ship,
+            OBJECT_TAG_MODE => Object::Mode,
+            OBJECT_TAG_CHAR => Object::Char,
+            OBJECT_TAG_ITEM => Object::Item(index),
+            OBJECT_TAG_CHARGE => Object::Charge(index),
+            OBJECT_TAG_SKILL => Object::Skill(index),
+            OBJECT_TAG_PROJECTED => Object::Projected(index),
+            _ => unreachable!("invalid packed object tag"),
+        }
+    }
+}
+
+impl fmt::Debug for PackedObject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.to_object().fmt(f)
+    }
+}
+
 /// Where a modifier comes from, and where its strength is read.
-#[derive(Debug, Copy, Clone, PartialEq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum Origin {
     /// A dogma effect on an object, reading its strength off an attribute there.
     Effect {
         effect_id: i32,
-        source: Object,
+        source: PackedObject,
         source_category: EffectCategory,
         attribute_id: i32,
     },
-    /// A buff, which carries its own strength and has already won.
-    Buff { buff_id: i32, value: f64 },
+    /// A buff in `Objects::buffs`, by index.
+    Buff { index: u32 },
 }
 
 /* Variant names mirror the dogma modifier names used by EVE. */
@@ -99,6 +160,9 @@ pub enum Modifier {
     ItemModifier,
 }
 
+/// Sentinel indicating the end of an attribute's intrusive effect list.
+pub const NO_EFFECT: u32 = (1 << 29) - 1;
+
 #[derive(Debug)]
 pub struct Effect {
     pub origin: Origin,
@@ -107,6 +171,8 @@ pub struct Effect {
     pub penalty: bool,
     pub quantity: u32,
     pub resistance: Option<NonZeroI32>,
+    /// Next effect index in `Objects::effects`, or [`NO_EFFECT`].
+    pub next: u32,
 }
 
 impl Origin {
@@ -127,16 +193,18 @@ impl Origin {
     }
 }
 
-const FLAG_OWNED: u8 = 1 << 0;
-const FLAG_CALCULATED: u8 = 1 << 1;
-const FLAG_PINNED: u8 = 1 << 2;
+const FLAG_OWNED: u32 = 1 << 29;
+const FLAG_CALCULATED: u32 = 1 << 30;
+const FLAG_PINNED: u32 = 1 << 31;
+const HEAD_MASK: u32 = NO_EFFECT;
 
 pub struct Attribute {
     pub id: i32,
-    flags: Cell<u8>,
+    /// Low 29 bits hold the head index into `Objects::effects` (or `NO_EFFECT`);
+    /// top 3 bits hold `FLAG_OWNED`, `FLAG_CALCULATED`, and `FLAG_PINNED`.
+    head_and_flags: Cell<u32>,
     pub base_value: f64,
     value: Cell<f64>,
-    pub effects: Vec<Effect>,
     /* Boxed so the common `Options::sources == false` path pays 8 bytes
      * inline instead of 24 bytes per attribute and makes no allocation. */
     #[allow(clippy::box_collection)]
@@ -149,7 +217,7 @@ impl fmt::Debug for Attribute {
             .field("id", &self.id)
             .field("base_value", &self.base_value)
             .field("value", &self.value())
-            .field("effects", &self.effects)
+            .field("effects_head", &self.effects_head())
             .field("owned", &self.is_owned())
             .finish()
     }
@@ -264,17 +332,16 @@ impl Attribute {
     pub fn new(value: f64) -> Attribute {
         Attribute {
             id: 0,
-            flags: Cell::new(FLAG_OWNED),
+            head_and_flags: Cell::new(FLAG_OWNED | NO_EFFECT),
             base_value: value,
             value: Cell::new(0.0),
-            effects: Vec::new(),
             sources: Cell::new(None),
         }
     }
 
     pub fn unowned(value: f64) -> Attribute {
         Attribute {
-            flags: Cell::new(0),
+            head_and_flags: Cell::new(NO_EFFECT),
             ..Attribute::new(value)
         }
     }
@@ -282,35 +349,78 @@ impl Attribute {
     pub fn pinned(base_value: f64, value: f64) -> Attribute {
         Attribute {
             id: 0,
-            flags: Cell::new(FLAG_OWNED | FLAG_CALCULATED | FLAG_PINNED),
+            head_and_flags: Cell::new(FLAG_OWNED | FLAG_CALCULATED | FLAG_PINNED | NO_EFFECT),
             base_value,
             value: Cell::new(value),
-            effects: Vec::new(),
             sources: Cell::new(None),
         }
     }
 
+    #[inline]
+    pub fn effects_head(&self) -> u32 {
+        self.head_and_flags.get() & HEAD_MASK
+    }
+
+    #[inline]
+    pub fn set_effects_head(&mut self, head: u32) {
+        debug_assert!(head <= NO_EFFECT);
+        let flags = self.head_and_flags.get() & !HEAD_MASK;
+        self.head_and_flags.set(flags | head);
+    }
+
+    #[inline]
+    pub fn has_effects(&self) -> bool {
+        self.effects_head() != NO_EFFECT
+    }
+
+    #[inline]
+    pub fn effects<'a>(&self, arena: &'a [Effect]) -> EffectIter<'a> {
+        EffectIter {
+            arena,
+            next: self.effects_head(),
+        }
+    }
+
+    #[inline]
     pub fn is_owned(&self) -> bool {
-        self.flags.get() & FLAG_OWNED != 0
+        self.head_and_flags.get() & FLAG_OWNED != 0
     }
 
+    #[inline]
     pub fn value(&self) -> Option<f64> {
-        (self.flags.get() & FLAG_CALCULATED != 0).then(|| self.value.get())
+        (self.head_and_flags.get() & FLAG_CALCULATED != 0).then(|| self.value.get())
     }
 
+    #[inline]
     pub fn set_value(&self, value: f64) {
         self.value.set(value);
-        self.flags.set(self.flags.get() | FLAG_CALCULATED);
+        self.head_and_flags
+            .set(self.head_and_flags.get() | FLAG_CALCULATED);
     }
 
+    #[inline]
     pub fn clear_value(&self) {
-        self.flags.set(self.flags.get() & !FLAG_CALCULATED);
+        self.head_and_flags
+            .set(self.head_and_flags.get() & !FLAG_CALCULATED);
     }
 
-    pub fn reset_for_recalculation(&mut self) {
-        self.effects
-            .retain(|effect| !matches!(effect.origin, Origin::Buff { .. }));
-        if self.flags.get() & FLAG_PINNED == 0 {
+    pub fn reset_for_recalculation(&mut self, arena: &mut [Effect], base_effects_len: u32) {
+        let mut head = self.effects_head();
+        if head != NO_EFFECT {
+            if head >= base_effects_len {
+                self.set_effects_head(NO_EFFECT);
+            } else {
+                while head != NO_EFFECT {
+                    let next = arena[head as usize].next;
+                    if next != NO_EFFECT && next >= base_effects_len {
+                        arena[head as usize].next = NO_EFFECT;
+                        break;
+                    }
+                    head = next;
+                }
+            }
+        }
+        if self.head_and_flags.get() & FLAG_PINNED == 0 {
             self.clear_value();
             self.sources.set(None);
         }
@@ -328,6 +438,25 @@ impl Attribute {
         self.sources
             .into_inner()
             .map_or_else(Vec::new, |sources| *sources)
+    }
+}
+
+pub struct EffectIter<'a> {
+    arena: &'a [Effect],
+    next: u32,
+}
+
+impl<'a> Iterator for EffectIter<'a> {
+    type Item = &'a Effect;
+
+    #[inline]
+    fn next(&mut self) -> Option<&'a Effect> {
+        if self.next == NO_EFFECT {
+            return None;
+        }
+        let effect = &self.arena[self.next as usize];
+        self.next = effect.next;
+        Some(effect)
     }
 }
 
@@ -429,12 +558,12 @@ impl Item {
         self.is_in_ship() || self.is_fighter() || self.is_on_char() || self.is_drone()
     }
 
-    pub fn reset_for_buffs(&mut self) {
+    pub fn reset_for_buffs(&mut self, arena: &mut [Effect], base_effects_len: u32) {
         for attribute in self.attributes.iter_mut() {
-            attribute.reset_for_recalculation();
+            attribute.reset_for_recalculation(arena, base_effects_len);
         }
         if let Some(charge) = &mut self.charge {
-            charge.reset_for_buffs();
+            charge.reset_for_buffs(arena, base_effects_len);
         }
     }
 
@@ -514,8 +643,14 @@ impl Item {
 
 #[cfg(test)]
 mod tests {
-    use super::EffectOperator;
+    use super::{Attribute, Effect, EffectOperator};
     use strum::IntoEnumIterator;
+
+    #[test]
+    fn compact_internal_layouts() {
+        assert_eq!(std::mem::size_of::<Attribute>(), 32);
+        assert_eq!(std::mem::size_of::<Effect>(), 40);
+    }
 
     #[test]
     fn effect_operator_iterates_in_application_order() {

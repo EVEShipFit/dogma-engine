@@ -16,7 +16,7 @@ use crate::fit::Fit;
 use crate::projection::{ProjectedBuff, Projection};
 use crate::validate::validate;
 use esf_data::Info;
-use item::{Item, Object};
+use item::{Effect, Item, Object};
 
 pub use item::EffectOperator;
 pub use outgoing::beacon;
@@ -42,6 +42,11 @@ pub(crate) struct Objects {
     pub char: Item,
     pub projected: Vec<Projected>,
     pub buffs: Vec<ProjectedBuff>,
+    /// Flat arena holding every modifier attached to attributes in Pass 2.
+    pub effects: Vec<Effect>,
+    /// Number of non-buff effects in `effects`; everything at or after this
+    /// index is a buff effect that `reset_for_buffs` discards.
+    pub base_effects_len: u32,
     pub sources: bool,
     pub reactive_hardener: Option<[f64; 4]>,
 }
@@ -59,16 +64,18 @@ impl Objects {
         }
     }
 
-    fn get_mut(&mut self, object: Object) -> Option<&mut Item> {
-        match object {
-            Object::Ship => Some(&mut self.ship),
-            Object::Mode => self.mode.as_mut(),
-            Object::Char => Some(&mut self.char),
-            Object::Projected(index) => Some(&mut self.projected[index as usize].item),
-            Object::Item(index) => Some(&mut self.items[index as usize]),
-            Object::Charge(index) => self.items[index as usize].charge.as_deref_mut(),
-            Object::Skill(index) => Some(&mut self.skills[index as usize]),
-        }
+    fn get_mut_with_effects(&mut self, object: Object) -> (&mut Item, &mut Vec<Effect>) {
+        let arena = &mut self.effects;
+        let item = match object {
+            Object::Ship => &mut self.ship,
+            Object::Mode => self.mode.as_mut().unwrap(),
+            Object::Char => &mut self.char,
+            Object::Projected(index) => &mut self.projected[index as usize].item,
+            Object::Item(index) => &mut self.items[index as usize],
+            Object::Charge(index) => self.items[index as usize].charge.as_deref_mut().unwrap(),
+            Object::Skill(index) => &mut self.skills[index as usize],
+        };
+        (item, arena)
     }
 
     pub fn new(ship_type_id: i32, mode_type_id: Option<i32>) -> Objects {
@@ -80,26 +87,31 @@ impl Objects {
             char: Item::new_fake(1373),
             projected: Vec::new(),
             buffs: Vec::new(),
+            effects: Vec::new(),
+            base_effects_len: 0,
             sources: false,
             reactive_hardener: None,
         }
     }
 
     fn reset_for_buffs(&mut self) {
-        self.ship.reset_for_buffs();
+        let base_len = self.base_effects_len;
+        let effects = &mut self.effects;
+        self.ship.reset_for_buffs(effects, base_len);
         if let Some(mode) = &mut self.mode {
-            mode.reset_for_buffs();
+            mode.reset_for_buffs(effects, base_len);
         }
-        self.char.reset_for_buffs();
+        self.char.reset_for_buffs(effects, base_len);
         for item in &mut self.items {
-            item.reset_for_buffs();
+            item.reset_for_buffs(effects, base_len);
         }
         for skill in &mut self.skills {
-            skill.reset_for_buffs();
+            skill.reset_for_buffs(effects, base_len);
         }
         for projected in &mut self.projected {
-            projected.item.reset_for_buffs();
+            projected.item.reset_for_buffs(effects, base_len);
         }
+        self.effects.truncate(base_len as usize);
     }
 }
 
