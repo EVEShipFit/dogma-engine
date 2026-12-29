@@ -293,6 +293,8 @@ struct Context<'a, I> {
     info: &'a I,
     fit: &'a Fit,
     calculation: &'a Calculation,
+    ship_group_id: i32,
+    ship_category_id: i32,
     items: Vec<Item<'a>>,
 }
 
@@ -310,23 +312,24 @@ struct Item<'a> {
 
 impl<'a, I: Info> Context<'a, I> {
     fn new(info: &'a I, fit: &'a Fit, calculation: &'a Calculation) -> Context<'a, I> {
+        let ship_type = info.get_type(fit.ship.type_id);
+        let ship_group_id = ship_type.map_or(0, |r#type| r#type.group_id());
+        let ship_category_id = ship_type.map_or(0, |r#type| r#type.category_id());
+
         let items = fit
             .items
             .iter()
             .zip(&calculation.items)
             .enumerate()
             .map(|(index, (fit_item, result))| {
-                let (rack, hardpoint) = slots_of(info, fit_item.type_id);
+                let r#type = info.get_type(fit_item.type_id);
+                let (rack, hardpoint) = slots_of(r#type);
                 Item {
                     index,
                     fit: fit_item,
                     result,
-                    group_id: info
-                        .get_type(fit_item.type_id)
-                        .map_or(0, |r#type| r#type.group_id()),
-                    category_id: info
-                        .get_type(fit_item.type_id)
-                        .map_or(0, |r#type| r#type.category_id()),
+                    group_id: r#type.map_or(0, |r#type| r#type.group_id()),
+                    category_id: r#type.map_or(0, |r#type| r#type.category_id()),
                     rack,
                     hardpoint,
                 }
@@ -337,6 +340,8 @@ impl<'a, I: Info> Context<'a, I> {
             info,
             fit,
             calculation,
+            ship_group_id,
+            ship_category_id,
             items,
         }
     }
@@ -359,47 +364,49 @@ impl<'a, I: Info> Context<'a, I> {
         self.value(result, attribute_id).unwrap_or(0.0)
     }
 
-    /// What an attribute starts at on a type the fit does not hold.
-    fn base_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
-        self.info.get_dogma_attribute_value(type_id, attribute_id)
-    }
-
     fn ship(&self) -> &ItemResult {
         &self.calculation.ship
     }
 
     fn ship_group_id(&self) -> i32 {
-        self.ship_type().map_or(0, |r#type| r#type.group_id())
+        self.ship_group_id
     }
 
     fn ship_category_id(&self) -> i32 {
-        self.ship_type().map_or(0, |r#type| r#type.category_id())
-    }
-
-    fn ship_type(&self) -> Option<eve::Type<'_>> {
-        self.info.get_type(self.fit.ship.type_id)
+        self.ship_category_id
     }
 }
 
+/* The effect ids EVE marks an item's rack and hardpoint with. */
+const EFFECT_LO_POWER: i32 = 11;
+const EFFECT_HI_POWER: i32 = 12;
+const EFFECT_MED_POWER: i32 = 13;
+const EFFECT_LAUNCHER_FITTED: i32 = 40;
+const EFFECT_TURRET_FITTED: i32 = 42;
+const EFFECT_RIG_SLOT: i32 = 2663;
+const EFFECT_SUBSYSTEM: i32 = 3772;
+const EFFECT_SERVICE_SLOT: i32 = 6306;
+
 /// The slot effects EVE marks an item with. An item carries at most one of
 /// each kind.
-fn slots_of(info: &impl Info, type_id: i32) -> (Option<SlotKind>, Option<SlotKind>) {
+fn slots_of(r#type: Option<eve::Type<'_>>) -> (Option<SlotKind>, Option<SlotKind>) {
     let mut rack = None;
     let mut hardpoint = None;
 
-    for type_effect in info.get_dogma_effects(type_id).into_iter().flatten() {
-        let Some(effect) = info.get_dogma_effect(type_effect.effect_id()) else {
-            continue;
-        };
-        match effect.name() {
-            "hiPower" => rack = Some(SlotKind::High),
-            "medPower" => rack = Some(SlotKind::Medium),
-            "loPower" => rack = Some(SlotKind::Low),
-            "rigSlot" => rack = Some(SlotKind::Rig),
-            "subSystem" => rack = Some(SlotKind::Subsystem),
-            "serviceSlot" => rack = Some(SlotKind::Service),
-            "turretFitted" => hardpoint = Some(SlotKind::Turret),
-            "launcherFitted" => hardpoint = Some(SlotKind::Launcher),
+    for type_effect in r#type
+        .and_then(|r#type| r#type.dogma_effects())
+        .into_iter()
+        .flatten()
+    {
+        match type_effect.effect_id() {
+            EFFECT_HI_POWER => rack = Some(SlotKind::High),
+            EFFECT_MED_POWER => rack = Some(SlotKind::Medium),
+            EFFECT_LO_POWER => rack = Some(SlotKind::Low),
+            EFFECT_RIG_SLOT => rack = Some(SlotKind::Rig),
+            EFFECT_SUBSYSTEM => rack = Some(SlotKind::Subsystem),
+            EFFECT_SERVICE_SLOT => rack = Some(SlotKind::Service),
+            EFFECT_TURRET_FITTED => hardpoint = Some(SlotKind::Turret),
+            EFFECT_LAUNCHER_FITTED => hardpoint = Some(SlotKind::Launcher),
             _ => {}
         }
     }

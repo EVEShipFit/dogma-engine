@@ -102,14 +102,8 @@ fn rig_size<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 }
 
 fn ship_restricted<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
-    let type_limits: Vec<i32> = SHIP_TYPES
-        .iter()
-        .filter_map(|name| context.attribute_id(name))
-        .collect();
-    let group_limits: Vec<i32> = SHIP_GROUPS
-        .iter()
-        .filter_map(|name| context.attribute_id(name))
-        .collect();
+    let type_limits = SHIP_TYPES.map(|name| context.attribute_id(name));
+    let group_limits = SHIP_GROUPS.map(|name| context.attribute_id(name));
 
     let ship_type_id = context.fit.ship.type_id;
     let ship_group_id = context.ship_group_id();
@@ -119,26 +113,33 @@ fn ship_restricted<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>
             continue;
         }
 
-        let types = listed(context, item, &type_limits);
-        let groups = listed(context, item, &group_limits);
-        if types.is_empty() && groups.is_empty() {
-            continue;
+        let mut restricted = false;
+        let mut allowed = false;
+        for attribute_id in type_limits.into_iter().flatten() {
+            if let Some(value) = context.value(item.result, attribute_id) {
+                restricted = true;
+                if value as i32 == ship_type_id {
+                    allowed = true;
+                    break;
+                }
+            }
+        }
+        if !allowed {
+            for attribute_id in group_limits.into_iter().flatten() {
+                if let Some(value) = context.value(item.result, attribute_id) {
+                    restricted = true;
+                    if value as i32 == ship_group_id {
+                        allowed = true;
+                        break;
+                    }
+                }
+            }
         }
 
-        if !types.contains(&ship_type_id) && !groups.contains(&ship_group_id) {
+        if restricted && !allowed {
             found.push(item.violation(Rule::ShipRestricted));
         }
     }
-}
-
-/// What the item lists under a set of attributes; empty when it lists nothing,
-/// which is what an item that goes on any ship looks like.
-fn listed<I: Info>(context: &Context<'_, I>, item: &Item<'_>, attribute_ids: &[i32]) -> Vec<i32> {
-    attribute_ids
-        .iter()
-        .filter_map(|attribute_id| context.value(item.result, *attribute_id))
-        .map(|value| value as i32)
-        .collect()
 }
 
 fn capital_item<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
@@ -168,10 +169,7 @@ fn capital_item<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 }
 
 fn standup<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
-    let markers: Vec<i32> = STANDUP_FIGHTERS
-        .iter()
-        .filter_map(|name| context.attribute_id(name))
-        .collect();
+    let markers = STANDUP_FIGHTERS.map(|name| context.attribute_id(name));
 
     let structure = context.ship_category_id() == CATEGORY_STRUCTURE;
 
@@ -182,8 +180,9 @@ fn standup<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 
         let standup = item.category_id == CATEGORY_STRUCTURE_MODULE
             || markers
-                .iter()
-                .any(|attribute_id| context.amount(item.result, *attribute_id) != 0.0);
+                .into_iter()
+                .flatten()
+                .any(|attribute_id| context.amount(item.result, attribute_id) != 0.0);
 
         match (structure, standup) {
             (false, true) => found.push(item.violation(Rule::StructureItem)),
