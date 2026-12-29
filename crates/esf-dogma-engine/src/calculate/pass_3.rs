@@ -134,6 +134,13 @@ fn combine_char_value(operator: EffectOperator, high_is_good: bool, prev: f64, n
 }
 
 impl Values {
+    fn clear(&mut self) {
+        self.char_groups.clear();
+        self.unpenalized.clear();
+        self.positive.clear();
+        self.negative.clear();
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn push_char_group(
         &mut self,
@@ -308,13 +315,30 @@ impl Attribute {
             value
         };
 
+        let mut current_value = clamp(self.base_value);
+        if self.effects.is_empty() {
+            if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
+                current_value = round_two_decimals(current_value);
+            }
+            self.value.set(Some(current_value));
+            return current_value;
+        }
+
         let high_is_good =
             dogma_attribute.is_some_and(|dogma_attribute| dogma_attribute.high_is_good());
-        let mut current_value = clamp(self.base_value);
+        let mut present_ops: u16 = 0;
+        for effect in &self.effects {
+            present_ops |= 1u16 << (effect.operator as u8);
+        }
+
         let mut sources = Vec::new();
+        let mut values = Values::default();
 
         for operator in EffectOperator::iter() {
-            let mut values = Values::default();
+            if present_ops & (1u16 << (operator as u8)) == 0 {
+                continue;
+            }
+            values.clear();
             let op_source_start = sources.len();
 
             /* Collect all the values for this operator. */
@@ -536,7 +560,7 @@ impl Attribute {
                     for group in &values.char_groups {
                         current_value += group.value;
                     }
-                    for (value, quantity) in values.unpenalized {
+                    for &(value, quantity) in &values.unpenalized {
                         current_value += value * f64::from(quantity);
                     }
 
@@ -548,7 +572,7 @@ impl Attribute {
                     for group in &values.char_groups {
                         current_value -= group.value;
                     }
-                    for (value, quantity) in values.unpenalized {
+                    for &(value, quantity) in &values.unpenalized {
                         current_value -= value * f64::from(quantity);
                     }
 
@@ -597,10 +621,10 @@ impl Pass for PassThree {
         reactive_hardener::simulate(info, objects, &reactive_hardener::SHIELD);
         charge_reload::calculate(info, objects);
 
+        /* Skills and projected items are not part of the calculation output;
+         * any attribute an effect reads off them is calculated on demand by
+         * `Item::calculated_value`. */
         objects.ship.calculate_values(info, objects);
-        for projected in &objects.projected {
-            projected.item.calculate_values(info, objects);
-        }
         if let Some(mode) = &objects.mode {
             mode.calculate_values(info, objects);
         }
@@ -610,9 +634,6 @@ impl Pass for PassThree {
             if let Some(charge) = &item.charge {
                 charge.calculate_values(info, objects);
             }
-        }
-        for skill in &objects.skills {
-            skill.calculate_values(info, objects);
         }
     }
 }
