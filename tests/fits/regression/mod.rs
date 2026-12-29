@@ -41,6 +41,7 @@ mod ship_in_slot;
 mod skill_order;
 mod spool;
 mod stacking_per_operator;
+mod stacking_precision;
 mod structure_bonus;
 mod structure_stacking;
 mod structure_stats;
