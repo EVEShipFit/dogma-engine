@@ -301,12 +301,14 @@ impl Item {
         from_char: bool,
         effect: &Pass2Effect,
     ) {
-        /* Skill and implant modifiers targeting items outside skills/implants
-         * deduplicate per modifier selector (e.g. per required skill or group)
-         * rather than collapsing distinct selectors that read the same source
-         * attribute. */
-        let selector = (from_char && !self.is_implant() && !matches!(target, Object::Skill(_)))
-            .then_some(effect.modifier);
+        /* Skill and implant modifiers targeting the ship or its items (modules,
+         * charges, drones, fighters) are grouped per target selector in Pass 3,
+         * so Pass 2 keeps distinct selectors separate rather than collapsing
+         * them early. Character-domain targets (the character, skills,
+         * implants, boosters) apply directly without selector grouping. */
+        let selector =
+            (from_char && !self.is_on_char() && !matches!(target, Object::Char | Object::Skill(_)))
+                .then_some(effect.modifier);
 
         let attr = info.get_dogma_attribute(attribute_id);
         let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
