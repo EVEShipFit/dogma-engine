@@ -2,6 +2,6 @@
   "name": "dogma-engine",
   "private": true,
   "dependencies": {
-    "@eveshipfit/sde": "16.3857798.3"
+    "@eveshipfit/sde": "16.3857798.4"
   }
 }
