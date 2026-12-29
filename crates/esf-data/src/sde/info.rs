@@ -5,7 +5,9 @@ use flatbuffers::Vector;
 use super::{Names, Sde, SkillIndex, eve};
 use crate::Error;
 use crate::decimal::sde_decimal;
-use crate::info::{DogmaAttributeMeta, Info, InfoEsf, InfoExport, InfoName};
+use crate::info::{
+    DogmaAttributeMeta, DogmaEffectMeta, DogmaModifier, Info, InfoEsf, InfoExport, InfoName,
+};
 
 /// [`InfoName`] answered from `sde.dat`, and from `names.dat` when given, to
 /// also match names in the other languages EVE supports.
@@ -56,6 +58,10 @@ impl Info for Sde {
 
     fn get_dogma_effect(&self, effect_id: i32) -> Option<eve::DogmaEffect<'_>> {
         Sde::get_dogma_effect(self, effect_id)
+    }
+
+    fn get_dogma_effect_meta(&self, effect_id: i32) -> Option<(DogmaEffectMeta, &[DogmaModifier])> {
+        Sde::get_dogma_effect_meta(self, effect_id)
     }
 
     fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>> {

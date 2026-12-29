@@ -311,16 +311,34 @@ impl PassOne {
                     |attribute_id| objects.ship.attributes.contains_key(attribute_id),
                     &mut candidates,
                 );
+                objects.skills.reserve(candidates.len());
                 for skill_id in candidates {
                     let Some(&skill_level) = fit.character.skills.get(&skill_id) else {
                         continue;
                     };
-                    let Some(r#type) = info.get_type(skill_id) else {
+                    let Some(data) = skill_index.skill_data(skill_id) else {
                         continue;
                     };
                     let mut skill = Item::new_fake(skill_id);
-                    skill.set_attributes_from_type(r#type);
-                    skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, skill_level as f64);
+                    skill.group_id = data.group_id;
+                    skill.category_id = data.category_id;
+                    skill.attributes.reserve(data.attributes.len() + 1);
+                    let level_value = skill_level as f64;
+                    let mut inserted_level = false;
+                    for &(attr_id, value) in data.attributes {
+                        if !inserted_level && attr_id >= ATTRIBUTE_SKILL_LEVEL_ID {
+                            inserted_level = true;
+                            if attr_id == ATTRIBUTE_SKILL_LEVEL_ID {
+                                skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, level_value);
+                                continue;
+                            }
+                            skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, level_value);
+                        }
+                        skill.set_attribute(attr_id, value);
+                    }
+                    if !inserted_level {
+                        skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, level_value);
+                    }
                     objects.skills.push(skill);
                 }
             } else {

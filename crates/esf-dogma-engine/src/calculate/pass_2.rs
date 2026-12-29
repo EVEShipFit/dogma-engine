@@ -1,6 +1,6 @@
 use std::num::NonZeroI32;
 
-use esf_data::eve;
+use esf_data::{DogmaEffectMeta, DogmaModifier, eve};
 
 use super::attribute_ids::{
     ATTRIBUTE_CAPACITOR_NEED_ID, ATTRIBUTE_REMOTE_RESISTANCE_ID, ATTRIBUTE_SKILLS,
@@ -89,46 +89,88 @@ fn collect_projected_effects(
     effect_id: i32,
     effects: &mut Vec<Pass2Effect>,
 ) {
+    if let Some((meta, modifiers)) = info.get_dogma_effect_meta(effect_id) {
+        let category = get_effect_category(meta.effect_category);
+        let resistance = get_resistance_id(item, meta.resistance_attribute_id);
+        for modifier in modifiers {
+            push_projected_modifier(
+                origin,
+                effect_id,
+                category,
+                resistance,
+                item.quantity,
+                *modifier,
+                effects,
+            );
+        }
+        return;
+    }
+
     let Some(effect) = info.get_dogma_effect(effect_id) else {
         return;
     };
     let category = get_effect_category(effect.effect_category());
-    let resistance = get_resistance(item, &effect);
+    let resistance = get_resistance_id(item, effect.resistance_attribute_id());
 
     for modifier in effect.modifiers().into_iter().flatten() {
-        let Some(target) = get_projected_object(modifier.domain()) else {
-            continue;
-        };
-        let modifier_func = get_modifier_func(
-            modifier.func(),
-            modifier.skill_type_id(),
-            modifier.group_id(),
-        );
-        let Some(effect_modifier) = modifier_func else {
-            continue;
-        };
-        let Some(operator) = get_effect_operator(modifier.operation()) else {
-            continue;
-        };
-
-        effects.push(Pass2Effect {
-            origin: Origin::Effect {
-                effect_id,
-                source: PackedObject::from_object(origin),
-                source_category: category,
-                attribute_id: modifier.modifying_attribute_id(),
-            },
-            modifier: effect_modifier,
-            operator,
-            source_quantity: item.quantity,
-            target,
-            target_attribute_id: modifier.modified_attribute_id(),
+        push_projected_modifier(
+            origin,
+            effect_id,
+            category,
             resistance,
-        });
+            item.quantity,
+            DogmaModifier {
+                domain: modifier.domain(),
+                func: modifier.func(),
+                operation: modifier.operation(),
+                skill_type_id: modifier.skill_type_id(),
+                group_id: modifier.group_id(),
+                modifying_attribute_id: modifier.modifying_attribute_id(),
+                modified_attribute_id: modifier.modified_attribute_id(),
+            },
+            effects,
+        );
     }
 }
 
-fn get_resistance(item: &Item, effect: &eve::DogmaEffect) -> Option<NonZeroI32> {
+fn push_projected_modifier(
+    origin: Object,
+    effect_id: i32,
+    category: EffectCategory,
+    resistance: Option<NonZeroI32>,
+    source_quantity: u32,
+    modifier: DogmaModifier,
+    effects: &mut Vec<Pass2Effect>,
+) {
+    let Some(target) = get_projected_object(modifier.domain) else {
+        return;
+    };
+    let Some(effect_modifier) =
+        get_modifier_func(modifier.func, modifier.skill_type_id, modifier.group_id)
+    else {
+        return;
+    };
+    let Some(operator) = get_effect_operator(modifier.operation) else {
+        return;
+    };
+
+    effects.push(Pass2Effect {
+        origin: Origin::Effect {
+            effect_id,
+            source: PackedObject::from_object(origin),
+            source_category: category,
+            attribute_id: modifier.modifying_attribute_id,
+        },
+        modifier: effect_modifier,
+        operator,
+        source_quantity,
+        target,
+        target_attribute_id: modifier.modified_attribute_id,
+        resistance,
+    });
+}
+
+fn get_resistance_id(item: &Item, effect_resistance_id: i32) -> Option<NonZeroI32> {
     let named = item
         .attributes
         .get(ATTRIBUTE_REMOTE_RESISTANCE_ID)
@@ -137,7 +179,7 @@ fn get_resistance(item: &Item, effect: &eve::DogmaEffect) -> Option<NonZeroI32> 
     NonZeroI32::new(if named != 0 {
         named
     } else {
-        effect.resistance_attribute_id()
+        effect_resistance_id
     })
 }
 
@@ -400,111 +442,121 @@ impl Item {
         }
     }
 
-    fn collect_effects(
+    #[allow(clippy::too_many_arguments)]
+    fn collect_effect_meta(
         &mut self,
-        info: &impl Info,
         origin: Object,
+        effect_id: i32,
+        is_default: bool,
+        is_rig: bool,
         skip_ship_domain: bool,
+        meta: DogmaEffectMeta,
+        modifiers: &[DogmaModifier],
         effects: &mut Vec<Pass2Effect>,
     ) {
-        let is_rig = matches!(self.slot, Some(Slot::Rig(_)));
+        let category = match get_effect_category(meta.effect_category) {
+            /* A rig can be taken offline; then it does nothing. */
+            EffectCategory::Passive if is_rig => EffectCategory::Online,
+            category => category,
+        };
 
-        for dogma_effect in info.get_dogma_effects(self.type_id).into_iter().flatten() {
-            let Some(type_dogma_effect) = info.get_dogma_effect(dogma_effect.effect_id()) else {
-                continue;
+        /* Find the highest state an item can be in. */
+        if let Some(state) = category.required_state() {
+            self.max_state = self.max_state.max(state);
+        }
+
+        /* Every non-passive effect of a fighter is an ability, and the fit picks which run. */
+        if self.is_fighter() && category != EffectCategory::Passive {
+            let used = match &self.fighter_abilities {
+                Some(abilities) => abilities.contains(&effect_id),
+                None => is_default,
             };
-            let category = match get_effect_category(type_dogma_effect.effect_category()) {
-                /* A rig can be taken offline; then it does nothing. */
-                EffectCategory::Passive if is_rig => EffectCategory::Online,
-                category => category,
-            };
-
-            /* Find the highest state an item can be in. */
-            if let Some(state) = category.required_state() {
-                self.max_state = self.max_state.max(state);
-            }
-
-            /* Every non-passive effect of a fighter is an ability, and the fit picks which run. */
-            if self.is_fighter() && category != EffectCategory::Passive {
-                let used = match &self.fighter_abilities {
-                    Some(abilities) => abilities.contains(&dogma_effect.effect_id()),
-                    None => dogma_effect.is_default(),
-                };
-                if !used {
-                    continue;
-                }
-            }
-
-            if type_dogma_effect.fitting_usage_chance_attribute_id() != 0
-                && !self
-                    .booster_side_effects
-                    .contains(&dogma_effect.effect_id())
-            {
-                continue;
-            }
-
-            let Some(modifiers) = type_dogma_effect
-                .modifiers()
-                .filter(|modifiers| !modifiers.is_empty())
-            else {
-                continue;
-            };
-
-            for modifier in modifiers {
-                let effect_modifier = get_modifier_func(
-                    modifier.func(),
-                    modifier.skill_type_id(),
-                    modifier.group_id(),
-                );
-                let Some(effect_modifier) = effect_modifier else {
-                    continue;
-                };
-
-                let Some(operator) = get_effect_operator(modifier.operation()) else {
-                    continue;
-                };
-
-                /* Passive effects on a module do not apply to its charge, and OtherID needs a charge. */
-                if matches!(origin, Object::Item(_))
-                    && modifier.domain() == eve::ModifierDomain::OtherID
-                    && (self.charge.is_none() || category == EffectCategory::Passive)
-                {
-                    continue;
-                }
-
-                if skip_ship_domain && modifier.domain() == eve::ModifierDomain::ShipID {
-                    continue;
-                }
-
-                let Some(target) = get_target_object(modifier.domain(), origin) else {
-                    continue;
-                };
-
-                /* An offline rig still takes up calibration. */
-                let source_category =
-                    if is_rig && modifier.modified_attribute_id() == ATTRIBUTE_UPGRADE_LOAD_ID {
-                        EffectCategory::Passive
-                    } else {
-                        category
-                    };
-
-                effects.push(Pass2Effect {
-                    origin: Origin::Effect {
-                        effect_id: dogma_effect.effect_id(),
-                        source: PackedObject::from_object(origin),
-                        source_category,
-                        attribute_id: modifier.modifying_attribute_id(),
-                    },
-                    modifier: effect_modifier,
-                    operator,
-                    source_quantity: self.quantity,
-                    target,
-                    target_attribute_id: modifier.modified_attribute_id(),
-                    resistance: None,
-                });
+            if !used {
+                return;
             }
         }
 
+        if meta.fitting_usage_chance_attribute_id != 0
+            && !self.booster_side_effects.contains(&effect_id)
+        {
+            return;
+        }
+
+        for modifier in modifiers {
+            self.push_modifier(
+                origin,
+                effect_id,
+                category,
+                is_rig,
+                skip_ship_domain,
+                *modifier,
+                effects,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn push_modifier(
+        &self,
+        origin: Object,
+        effect_id: i32,
+        category: EffectCategory,
+        is_rig: bool,
+        skip_ship_domain: bool,
+        modifier: DogmaModifier,
+        effects: &mut Vec<Pass2Effect>,
+    ) {
+        let Some(effect_modifier) =
+            get_modifier_func(modifier.func, modifier.skill_type_id, modifier.group_id)
+        else {
+            return;
+        };
+
+        let Some(operator) = get_effect_operator(modifier.operation) else {
+            return;
+        };
+
+        /* Passive effects on a module do not apply to its charge, and OtherID needs a charge. */
+        if matches!(origin, Object::Item(_))
+            && modifier.domain == eve::ModifierDomain::OtherID
+            && (self.charge.is_none() || category == EffectCategory::Passive)
+        {
+            return;
+        }
+
+        if skip_ship_domain && modifier.domain == eve::ModifierDomain::ShipID {
+            return;
+        }
+
+        let Some(target) = get_target_object(modifier.domain, origin) else {
+            return;
+        };
+
+        /* An offline rig still takes up calibration. */
+        let source_category =
+            if is_rig && modifier.modified_attribute_id == ATTRIBUTE_UPGRADE_LOAD_ID {
+                EffectCategory::Passive
+            } else {
+                category
+            };
+
+        effects.push(Pass2Effect {
+            origin: Origin::Effect {
+                effect_id,
+                source: PackedObject::from_object(origin),
+                source_category,
+                attribute_id: modifier.modifying_attribute_id,
+            },
+            modifier: effect_modifier,
+            operator,
+            source_quantity: self.quantity,
+            target,
+            target_attribute_id: modifier.modified_attribute_id,
+            resistance: None,
+        });
+    }
+
+    fn finalize_states(&mut self) {
         /* Any module that has a capacitorNeed, can be activated. */
         if self.attributes.contains_key(ATTRIBUTE_CAPACITOR_NEED_ID)
             && self.max_state < ItemState::Active
@@ -521,6 +573,152 @@ impl Item {
         if self.state > self.max_state {
             self.state = self.max_state;
         }
+    }
+
+    fn collect_skill_effects(
+        &mut self,
+        info: &impl Info,
+        origin: Object,
+        skip_ship_domain: bool,
+        effects: &mut Vec<Pass2Effect>,
+    ) {
+        if let Some(skill_data) = info
+            .skill_index()
+            .and_then(|index| index.skill_data(self.type_id))
+        {
+            for &effect_id in skill_data.effect_ids {
+                if let Some((meta, modifiers)) = info.get_dogma_effect_meta(effect_id) {
+                    self.collect_effect_meta(
+                        origin,
+                        effect_id,
+                        false,
+                        false,
+                        skip_ship_domain,
+                        meta,
+                        modifiers,
+                        effects,
+                    );
+                } else if let Some(type_dogma_effect) = info.get_dogma_effect(effect_id) {
+                    self.collect_effect_table(
+                        origin,
+                        effect_id,
+                        false,
+                        false,
+                        skip_ship_domain,
+                        type_dogma_effect,
+                        effects,
+                    );
+                }
+            }
+            self.finalize_states();
+            return;
+        }
+        self.collect_effects(info, origin, skip_ship_domain, effects);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect_effect_table(
+        &mut self,
+        origin: Object,
+        effect_id: i32,
+        is_default: bool,
+        is_rig: bool,
+        skip_ship_domain: bool,
+        type_dogma_effect: eve::DogmaEffect<'_>,
+        effects: &mut Vec<Pass2Effect>,
+    ) {
+        let category = match get_effect_category(type_dogma_effect.effect_category()) {
+            /* A rig can be taken offline; then it does nothing. */
+            EffectCategory::Passive if is_rig => EffectCategory::Online,
+            category => category,
+        };
+
+        /* Find the highest state an item can be in. */
+        if let Some(state) = category.required_state() {
+            self.max_state = self.max_state.max(state);
+        }
+
+        /* Every non-passive effect of a fighter is an ability, and the fit picks which run. */
+        if self.is_fighter() && category != EffectCategory::Passive {
+            let used = match &self.fighter_abilities {
+                Some(abilities) => abilities.contains(&effect_id),
+                None => is_default,
+            };
+            if !used {
+                return;
+            }
+        }
+
+        if type_dogma_effect.fitting_usage_chance_attribute_id() != 0
+            && !self.booster_side_effects.contains(&effect_id)
+        {
+            return;
+        }
+
+        let Some(modifiers) = type_dogma_effect
+            .modifiers()
+            .filter(|modifiers| !modifiers.is_empty())
+        else {
+            return;
+        };
+
+        for modifier in modifiers {
+            self.push_modifier(
+                origin,
+                effect_id,
+                category,
+                is_rig,
+                skip_ship_domain,
+                DogmaModifier {
+                    domain: modifier.domain(),
+                    func: modifier.func(),
+                    operation: modifier.operation(),
+                    skill_type_id: modifier.skill_type_id(),
+                    group_id: modifier.group_id(),
+                    modifying_attribute_id: modifier.modifying_attribute_id(),
+                    modified_attribute_id: modifier.modified_attribute_id(),
+                },
+                effects,
+            );
+        }
+    }
+
+    fn collect_effects(
+        &mut self,
+        info: &impl Info,
+        origin: Object,
+        skip_ship_domain: bool,
+        effects: &mut Vec<Pass2Effect>,
+    ) {
+        let is_rig = matches!(self.slot, Some(Slot::Rig(_)));
+
+        for dogma_effect in info.get_dogma_effects(self.type_id).into_iter().flatten() {
+            let effect_id = dogma_effect.effect_id();
+            if let Some((meta, modifiers)) = info.get_dogma_effect_meta(effect_id) {
+                self.collect_effect_meta(
+                    origin,
+                    effect_id,
+                    dogma_effect.is_default(),
+                    is_rig,
+                    skip_ship_domain,
+                    meta,
+                    modifiers,
+                    effects,
+                );
+            } else if let Some(type_dogma_effect) = info.get_dogma_effect(effect_id) {
+                self.collect_effect_table(
+                    origin,
+                    effect_id,
+                    dogma_effect.is_default(),
+                    is_rig,
+                    skip_ship_domain,
+                    type_dogma_effect,
+                    effects,
+                );
+            }
+        }
+
+        self.finalize_states();
     }
 }
 
@@ -548,7 +746,7 @@ impl Pass for PassTwo {
         /* Collect skills before items so character skills consistently precede
          * implants, boosters, rigs, and modules. */
         for (index, skill) in objects.skills.iter_mut().enumerate() {
-            skill.collect_effects(info, Object::Skill(index as u32), !piloted, &mut effects);
+            skill.collect_skill_effects(info, Object::Skill(index as u32), !piloted, &mut effects);
         }
         for (index, item) in objects.items.iter_mut().enumerate() {
             if !piloted && item.is_on_char() {
