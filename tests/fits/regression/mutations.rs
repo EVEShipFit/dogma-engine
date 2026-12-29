@@ -3,7 +3,7 @@
 //! properties (mass, capacity, volume, radius) come from the mutated type
 //! itself.
 
-use esf_dogma_engine::Options;
+use esf_dogma_engine::{Options, ProjectedBuff};
 
 use crate::harness::{all, calculate, info};
 
@@ -26,11 +26,27 @@ Federation Navy Small Plasma Smartbomb +Gravid {capacitorNeed 23.699598, cpu 27.
 Medium Federation Navy Synchronizer
 "#;
 
+/* Mutating a module whose base carries extra requiredSkill attributes (here
+ * Drones alongside Weapon Upgrades) drops the base skill requirements, so
+ * modifiers targeting the dropped skill do not apply to the mutated item. */
+const BASE_REQUIRED_SKILLS: &str = r#"%esf/1
+Dominix "Mutated required skills"
+
+Ion Blaster Cannon II :Antimatter Charge L
+Federation Navy 'Khryseos' Magnetic Field Stabilizer +Glorified Unstable {cpu 28, damageMultiplier 1.1, speedMultiplier 0.9}
+"#;
+
 regression! {
     skills_0 = FIT, skills: all(0);
     skills_5 = FIT, skills: all(5);
     faction_synchronizer_skills_0 = FACTION_SYNCHRONIZER, skills: all(0);
     faction_synchronizer_skills_5 = FACTION_SYNCHRONIZER, skills: all(5);
+    base_required_skills_dropped = BASE_REQUIRED_SKILLS, skills: all(5), edit: |fit| {
+        fit.incoming.buffs.push(ProjectedBuff {
+            id: 2103,
+            value: 25.0,
+        });
+    };
 }
 
 /* Type-level properties (mass, radius) that are unset on the mutated type do

@@ -1,0 +1,12 @@
+---
+source: tests/harness/case.rs
+expression: "validate_fit(text, skills, edit)"
+---
+ship                                    = skill Gallente Battleship needs 1 has 0
+ship                                    = skill Spaceship Command needs 4 has 0
+ship                                    = skill Gallente Battlecruiser needs 3 has 0
+ship                                    = skill Gallente Cruiser needs 3 has 0
+ship                                    = skill Gallente Destroyer needs 3 has 0
+ship                                    = skill Gallente Frigate needs 3 has 0
+low_1/Abyssal Magnetic Field Stabilizer = skill Weapon Upgrades needs 4 has 0
+low_1/Abyssal Magnetic Field Stabilizer = skill Gunnery needs 2 has 0
