@@ -152,39 +152,90 @@ impl NameIndex {
     }
 }
 
-/// Exact names packed into a single string buffer, sorted for binary search.
-/// Avoids one heap allocation per attribute name at SDE load time.
+#[inline]
+fn hash_str(s: &str) -> usize {
+    const SEED: u64 = 0x517c_c1b7_2722_0a95;
+    let mut bytes = s.as_bytes();
+    let mut hash: u64 = bytes.len() as u64;
+    while bytes.len() >= 8 {
+        let chunk = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+        hash = (hash.rotate_left(5) ^ chunk).wrapping_mul(SEED);
+        bytes = &bytes[8..];
+    }
+    if bytes.len() >= 4 {
+        let chunk = u32::from_ne_bytes(bytes[..4].try_into().unwrap());
+        hash = (hash.rotate_left(5) ^ u64::from(chunk)).wrapping_mul(SEED);
+        bytes = &bytes[4..];
+    }
+    for &byte in bytes {
+        hash = (hash.rotate_left(5) ^ u64::from(byte)).wrapping_mul(SEED);
+    }
+    (hash ^ (hash >> 32)) as usize
+}
+
+/// Exact names packed into a single string buffer with a compact open-addressed
+/// hash table for O(1) lookup without per-string heap allocations.
 struct ExactNameIndex {
     names: String,
     /// Where each name ends in `names`, and its id.
     entries: Vec<(u32, i32)>,
+    /// Power-of-two table storing `entry_index + 1` (`0` = empty).
+    buckets: Vec<u32>,
 }
 
 impl ExactNameIndex {
-    fn new<'a>(names: impl Iterator<Item = (&'a str, i32)>) -> ExactNameIndex {
-        let mut sorted: Vec<(&'a str, usize, i32)> = names
-            .enumerate()
-            .map(|(order, (name, id))| (name, order, id))
-            .collect();
-        /* Keep the last entry on duplicate names to match HashMap::insert. */
-        sorted.sort_unstable_by(|a, b| a.0.cmp(b.0).then(b.1.cmp(&a.1)));
-        sorted.dedup_by(|a, b| a.0 == b.0);
+    fn new<'a>(names: impl Iterator<Item = (&'a str, i32)> + Clone) -> ExactNameIndex {
+        let mut count = 0usize;
+        let mut total_len = 0usize;
+        for (name, _) in names.clone() {
+            count += 1;
+            total_len += name.len();
+        }
+        if count == 0 {
+            return ExactNameIndex {
+                names: String::new(),
+                entries: Vec::new(),
+                buckets: Vec::new(),
+            };
+        }
 
-        let total_len: usize = sorted.iter().map(|(name, _, _)| name.len()).sum();
+        let bucket_count = (count * 2).next_power_of_two().max(8);
+        let mask = bucket_count - 1;
         let mut buffer = String::with_capacity(total_len);
-        let entries = sorted
-            .into_iter()
-            .map(|(name, _, id)| {
-                buffer.push_str(name);
-                (buffer.len() as u32, id)
-            })
-            .collect();
+        let mut entries: Vec<(u32, i32)> = Vec::with_capacity(count);
+        let mut buckets = vec![0u32; bucket_count];
+
+        for (name, id) in names {
+            let mut slot = hash_str(name) & mask;
+            loop {
+                let stored = buckets[slot];
+                if stored == 0 {
+                    buffer.push_str(name);
+                    entries.push((buffer.len() as u32, id));
+                    buckets[slot] = entries.len() as u32;
+                    break;
+                }
+                let index = (stored - 1) as usize;
+                let start = index
+                    .checked_sub(1)
+                    .map_or(0, |previous| entries[previous].0);
+                if &buffer[start as usize..entries[index].0 as usize] == name {
+                    /* Keep the last entry on duplicate names to match HashMap::insert. */
+                    entries[index].1 = id;
+                    break;
+                }
+                slot = (slot + 1) & mask;
+            }
+        }
+
         ExactNameIndex {
             names: buffer,
             entries,
+            buckets,
         }
     }
 
+    #[inline]
     fn name(&self, index: usize) -> &str {
         let start = index
             .checked_sub(1)
@@ -192,17 +243,24 @@ impl ExactNameIndex {
         &self.names[start as usize..self.entries[index].0 as usize]
     }
 
+    #[inline]
     fn get(&self, name: &str) -> Option<i32> {
-        let (mut low, mut high) = (0, self.entries.len());
-        while low < high {
-            let middle = low + (high - low) / 2;
-            if self.name(middle) < name {
-                low = middle + 1;
-            } else {
-                high = middle;
-            }
+        if self.buckets.is_empty() {
+            return None;
         }
-        (low < self.entries.len() && self.name(low) == name).then(|| self.entries[low].1)
+        let mask = self.buckets.len() - 1;
+        let mut slot = hash_str(name) & mask;
+        loop {
+            let stored = self.buckets[slot];
+            if stored == 0 {
+                return None;
+            }
+            let index = (stored - 1) as usize;
+            if self.name(index) == name {
+                return Some(self.entries[index].1);
+            }
+            slot = (slot + 1) & mask;
+        }
     }
 }
 
@@ -251,6 +309,7 @@ impl TypeIndex {
         TypeIndex { dense, sparse }
     }
 
+    #[inline]
     fn get(&self, id: i32) -> Option<usize> {
         if (0..DENSE_TYPE_ID_LIMIT).contains(&id) {
             let position = *self.dense.get(id as usize)?;
@@ -296,6 +355,7 @@ impl IdIndex {
         }
     }
 
+    #[inline]
     fn get(&self, id: i32) -> Option<usize> {
         let offset = usize::try_from(id.checked_sub(self.first)?).ok()?;
         let position = *self.positions.get(offset)?;
@@ -380,6 +440,7 @@ impl Sde {
     }
 
     /// The root of the flatbuffer.
+    #[inline]
     pub fn root(&self) -> eve::Sde<'_> {
         // SAFETY: `new` verified these bytes, and nothing changes them after.
         unsafe { eve::root_as_sde_unchecked(&self.bytes) }
@@ -396,55 +457,88 @@ impl Sde {
     }
 
     /// A type by id.
+    #[inline]
     pub fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>> {
         let position = self.type_positions.get(type_id)?;
         Some(self.root().types()?.get(position))
     }
 
     /// An attribute by id.
+    #[inline]
     pub fn get_dogma_attribute(&self, attribute_id: i32) -> Option<eve::DogmaAttribute<'_>> {
         let position = self.attribute_positions.get(attribute_id)?;
         Some(self.root().dogma_attributes()?.get(position))
     }
 
+    #[cold]
+    #[inline(never)]
+    fn init_attribute_meta(&self) -> Vec<DogmaAttributeMeta> {
+        self.root()
+            .dogma_attributes()
+            .into_iter()
+            .flatten()
+            .map(|attribute| DogmaAttributeMeta {
+                default_value: attribute.default_value_f64(),
+                min_attribute_id: attribute.min_attribute_id(),
+                max_attribute_id: attribute.max_attribute_id(),
+                high_is_good: attribute.high_is_good(),
+                stackable: attribute.stackable(),
+            })
+            .collect()
+    }
+
     /// Pre-decoded metadata for an attribute by id.
+    #[inline]
     pub fn get_dogma_attribute_meta(&self, attribute_id: i32) -> Option<DogmaAttributeMeta> {
         let position = self.attribute_positions.get(attribute_id)?;
-        let meta = self.attribute_meta.get_or_init(|| {
-            self.root()
-                .dogma_attributes()
-                .into_iter()
-                .flatten()
-                .map(|attribute| DogmaAttributeMeta {
-                    default_value: attribute.default_value_f64(),
-                    min_attribute_id: attribute.min_attribute_id(),
-                    max_attribute_id: attribute.max_attribute_id(),
-                    high_is_good: attribute.high_is_good(),
-                    stackable: attribute.stackable(),
-                })
-                .collect()
-        });
+        let meta = match self.attribute_meta.get() {
+            Some(meta) => meta,
+            None => self
+                .attribute_meta
+                .get_or_init(|| self.init_attribute_meta()),
+        };
         meta.get(position).copied()
     }
 
+    #[cold]
+    #[inline(never)]
+    fn init_skill_index(&self) -> SkillIndex {
+        SkillIndex::new(self)
+    }
+
     /// Pre-indexed skill modifier targets and prerequisites.
+    #[inline]
     pub fn skill_index(&self) -> &SkillIndex {
-        self.skill_index.get_or_init(|| SkillIndex::new(self))
+        match self.skill_index.get() {
+            Some(index) => index,
+            None => self.skill_index.get_or_init(|| self.init_skill_index()),
+        }
     }
 
     /// An effect by id.
+    #[inline]
     pub fn get_dogma_effect(&self, effect_id: i32) -> Option<eve::DogmaEffect<'_>> {
         let position = self.effect_positions.get(effect_id)?;
         Some(self.root().dogma_effects()?.get(position))
     }
 
+    #[cold]
+    #[inline(never)]
+    fn init_effect_cache(&self) -> EffectCache {
+        EffectCache::new(self)
+    }
+
     /// Pre-decoded metadata and modifiers for an effect by id.
+    #[inline]
     pub fn get_dogma_effect_meta(
         &self,
         effect_id: i32,
     ) -> Option<(DogmaEffectMeta, &[DogmaModifier])> {
         let position = self.effect_positions.get(effect_id)?;
-        let cache = self.effect_cache.get_or_init(|| EffectCache::new(self));
+        let cache = match self.effect_cache.get() {
+            Some(cache) => cache,
+            None => self.effect_cache.get_or_init(|| self.init_effect_cache()),
+        };
         let &(meta, start, len) = cache.entries.get(position)?;
         let start = start as usize;
         Some((meta, &cache.modifiers[start..start + usize::from(len)]))
@@ -492,6 +586,7 @@ impl Sde {
     }
 
     /// The id of the attribute with exactly this name, like `"cycleTime"`.
+    #[inline]
     pub fn attribute_name_to_id(&self, name: &str) -> Option<i32> {
         self.attribute_ids.get(name)
     }
@@ -561,5 +656,25 @@ mod tests {
     fn accepts_an_sde_new_enough() {
         assert!(Sde::new(sde_bytes(MIN_SDE_VERSION)).is_ok());
         assert!(Sde::new(sde_bytes(MIN_SDE_VERSION + 1)).is_ok());
+    }
+
+    #[test]
+    fn exact_name_index_last_wins_and_handles_empty() {
+        let empty = ExactNameIndex::new(std::iter::empty());
+        assert_eq!(empty.get("anything"), None);
+
+        let index = ExactNameIndex::new(
+            [
+                ("alpha", 1),
+                ("beta", 2),
+                ("alpha", 3),
+                ("longerAttributeName", 4),
+            ]
+            .into_iter(),
+        );
+        assert_eq!(index.get("alpha"), Some(3));
+        assert_eq!(index.get("beta"), Some(2));
+        assert_eq!(index.get("longerAttributeName"), Some(4));
+        assert_eq!(index.get("missing"), None);
     }
 }

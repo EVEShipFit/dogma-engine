@@ -44,26 +44,32 @@ impl Info for Sde {
         Sde::get_dogma_attribute(self, attribute_id)
     }
 
+    #[inline]
     fn get_dogma_attribute_meta(&self, attribute_id: i32) -> Option<DogmaAttributeMeta> {
         Sde::get_dogma_attribute_meta(self, attribute_id)
     }
 
+    #[inline]
     fn skill_index(&self) -> Option<&SkillIndex> {
         Some(Sde::skill_index(self))
     }
 
+    #[inline]
     fn get_dogma_effects(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaEffect>> {
         Sde::get_type(self, type_id)?.dogma_effects()
     }
 
+    #[inline]
     fn get_dogma_effect(&self, effect_id: i32) -> Option<eve::DogmaEffect<'_>> {
         Sde::get_dogma_effect(self, effect_id)
     }
 
+    #[inline]
     fn get_dogma_effect_meta(&self, effect_id: i32) -> Option<(DogmaEffectMeta, &[DogmaModifier])> {
         Sde::get_dogma_effect_meta(self, effect_id)
     }
 
+    #[inline]
     fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>> {
         Sde::get_type(self, type_id)
     }
@@ -72,6 +78,7 @@ impl Info for Sde {
         Sde::get_dbuff_collection(self, buff_id)
     }
 
+    #[inline]
     fn attribute_name_to_id(&self, name: &str) -> Option<i32> {
         Sde::attribute_name_to_id(self, name)
     }
