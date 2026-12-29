@@ -50,7 +50,7 @@ fn per_cycle_capacitor_need(
     let cap_need = value_of(item, Some(ATTRIBUTE_CAPACITOR_NEED_ID));
     let subtracts_transfer = attr_power_transfer_amount_id.is_some_and(|transfer_id| {
         item.attributes
-            .get(&attr_capacitor_peak_load_id)
+            .get(attr_capacitor_peak_load_id)
             .is_some_and(|attribute| {
                 attribute.effects.iter().any(|effect| {
                     effect.operator == EffectOperator::ModSub
