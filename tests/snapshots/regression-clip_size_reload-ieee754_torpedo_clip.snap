@@ -1,0 +1,68 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Raven
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 22.000000
+ship/passiveShieldEffectiveRechargeRate      = 10.620690
+ship/passiveShieldRechargeRate               = 7.700000
+ship/ehp                                     = 30580.004194
+ship/shieldThermalDamageEffectiveResonance   = 0.200000
+ship/shieldKineticDamageEffectiveResonance   = 0.150000
+ship/shieldExplosiveDamageEffectiveResonance = 0.125000
+ship/shieldEmDamageEffectiveResonance        = 0.250000
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.137500
+ship/armorKineticDamageEffectiveResonance    = 0.187500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.125000
+ship/shieldEhp                               = 10620.689655
+ship/hullEhp                                 = 10507.462687
+ship/armorEhp                                = 9451.851852
+ship/shieldDamageEffectiveResonance          = 0.725000
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.675000
+ship/damagePerSecondWithReload               = 36.908776
+ship/damagePerSecondWithoutReload            = 37.593985
+ship/damageAlpha                             = 450.000000
+ship/powerFree                               = 9535.000000
+ship/cpuFree                                 = 668.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDelta                      = 11.956522
+ship/capacitorPeakRecharge                   = 11.956522
+ship/alignTime                               = 16.519084
+ship/powerLoad                               = 1465.000000
+ship/cpuLoad                                 = 82.000000
+
+high_1/type                         = Caldari Navy Torpedo Launcher
+high_1/state                        = active
+high_1/damageVolley                 = 450.000000
+high_1/speedWithReload              = 12192.222222
+high_1/speedOfReload                = 222.222222
+high_1/damagePerSecondWithReload    = 36.908776
+high_1/damagePerSecondWithoutReload = 37.593985
+high_1/chargeAmount                 = 45.000000
+high_1/speed                        = 11970.000000
+high_1/charge/type                  = Mjolnir Torpedo
+high_1/charge/maxVelocity           = 1980.000000
+
+ship                                 = skill Caldari Battleship needs 1 has 0
+ship                                 = skill Spaceship Command needs 4 has 0
+ship                                 = skill Caldari Battlecruiser needs 3 has 0
+ship                                 = skill Caldari Cruiser needs 3 has 0
+ship                                 = skill Caldari Destroyer needs 3 has 0
+ship                                 = skill Caldari Frigate needs 3 has 0
+high_1/Caldari Navy Torpedo Launcher = skill Torpedoes needs 1 has 0
+high_1/Caldari Navy Torpedo Launcher = skill Missile Launcher Operation needs 4 has 0
+high_1/Caldari Navy Torpedo Launcher = skill Heavy Missiles needs 3 has 0
+high_1/Caldari Navy Torpedo Launcher = skill Light Missiles needs 3 has 0
+high_1/charge/Mjolnir Torpedo        = skill Torpedoes needs 1 has 0
+high_1/charge/Mjolnir Torpedo        = skill Missile Launcher Operation needs 4 has 0
+high_1/charge/Mjolnir Torpedo        = skill Heavy Missiles needs 3 has 0
+high_1/charge/Mjolnir Torpedo        = skill Light Missiles needs 3 has 0

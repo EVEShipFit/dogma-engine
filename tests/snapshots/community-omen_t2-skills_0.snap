@@ -106,7 +106,6 @@ medium_2/cycleTime         = 5000.000000
 medium_3/type                     = Medium F-RX Compact Capacitor Booster
 medium_3/state                    = active
 medium_3/capacitorInjectionAmount = 800.000000
-medium_3/chargeAmount             = 1.333333
 medium_3/capacitorPeakLoad        = -62.745098
 medium_3/cycleTime                = 12750.000000
 medium_3/charge/type              = Navy Cap Booster 800

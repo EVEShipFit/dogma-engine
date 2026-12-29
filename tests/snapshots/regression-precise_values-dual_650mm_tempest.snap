@@ -91,8 +91,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type                 = Dual 650mm Repeating Cannon I
 high_1/state                = active
-high_1/speedWithReload      = 5875.000000
-high_1/speedOfReload        = 2500.000000
+high_1/speedWithReload      = 3375.000000
 high_1/chargeAmount         = 4.000000
 high_1/cycleTime            = 3375.000000
 high_1/power                = 1350.000000

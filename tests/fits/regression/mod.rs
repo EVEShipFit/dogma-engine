@@ -10,6 +10,7 @@ mod capacitor_booster;
 mod capacitor_stable;
 mod character_post_percent;
 mod charged_repair;
+mod clip_size_reload;
 mod damage_profile;
 mod drone_stack_state;
 mod duplicate_modifiers;

@@ -100,8 +100,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1-7/type                 = 280mm Howitzer Artillery II
 high_1-7/state                = active
-high_1-7/speedWithReload      = 205599.516781
-high_1-7/speedOfReload        = 200000.000000
+high_1-7/speedWithReload      = 5599.516781
 high_1-7/chargeAmount         = 0.050000
 high_1-7/cycleTime            = 5599.516781
 high_1-7/power                = 10.390000

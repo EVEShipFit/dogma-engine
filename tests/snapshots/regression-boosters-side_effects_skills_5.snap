@@ -96,8 +96,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type                 = 200mm AutoCannon II
 high_1/state                = active
-high_1/speedWithReload      = 35020.833333
-high_1/speedOfReload        = 33333.333333
+high_1/speedWithReload      = 1687.500000
 high_1/chargeAmount         = 0.300000
 high_1/cycleTime            = 1687.500000
 high_1/power                = 3.600000

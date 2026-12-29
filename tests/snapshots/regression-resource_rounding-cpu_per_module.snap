@@ -93,8 +93,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1-7/type            = Light Missile Launcher I
 high_1-7/state           = active
-high_1-7/speedWithReload = 28906.666667
-high_1-7/speedOfReload   = 16666.666667
+high_1-7/speedWithReload = 12240.000000
 high_1-7/chargeAmount    = 0.600000
 high_1-7/power           = 5.400000
 high_1-7/cpu             = 16.540000

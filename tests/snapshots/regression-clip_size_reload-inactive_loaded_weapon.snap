@@ -1,0 +1,52 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Breacher
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 8.000000
+ship/passiveShieldEffectiveRechargeRate      = 2.758621
+ship/passiveShieldRechargeRate               = 2.000000
+ship/ehp                                     = 1730.561751
+ship/shieldThermalDamageEffectiveResonance   = 0.200000
+ship/shieldKineticDamageEffectiveResonance   = 0.150000
+ship/shieldExplosiveDamageEffectiveResonance = 0.125000
+ship/shieldEmDamageEffectiveResonance        = 0.250000
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.162500
+ship/armorKineticDamageEffectiveResonance    = 0.187500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.100000
+ship/shieldEhp                               = 689.655172
+ship/hullEhp                                 = 522.388060
+ship/armorEhp                                = 518.518519
+ship/shieldDamageEffectiveResonance          = 0.725000
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.675000
+ship/powerFree                               = 33.000000
+ship/cpuFree                                 = 167.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDelta                      = 5.000000
+ship/capacitorPeakRecharge                   = 5.000000
+ship/alignTime                               = 4.671396
+ship/powerLoad                               = 4.000000
+ship/cpuLoad                                 = 13.000000
+
+high_1/type         = N-1 Neon Type Rocket Bay
+high_1/state        = online
+high_1/damageVolley = 35.600000
+high_1/chargeAmount = 37.000000
+high_1/speed        = 4275.000000
+high_1/charge/type  = Guristas Mjolnir Rocket
+
+ship                                  = skill Minmatar Frigate needs 1 has 0
+ship                                  = skill Spaceship Command needs 1 has 0
+high_1/N-1 Neon Type Rocket Bay       = skill Rockets needs 1 has 0
+high_1/N-1 Neon Type Rocket Bay       = skill Missile Launcher Operation needs 1 has 0
+high_1/charge/Guristas Mjolnir Rocket = skill Rockets needs 1 has 0
+high_1/charge/Guristas Mjolnir Rocket = skill Missile Launcher Operation needs 1 has 0
