@@ -3,6 +3,34 @@ use crate::sde_decimal;
 
 const CATEGORY_SKILL: i32 = 16;
 
+const ATTRIBUTE_MASS_ID: i32 = 4;
+const ATTRIBUTE_CAPACITY_ID: i32 = 38;
+const ATTRIBUTE_VOLUME_ID: i32 = 161;
+const ATTRIBUTE_RADIUS_ID: i32 = 162;
+
+/// Pre-decoded attributes and effect ids for one skill type.
+#[derive(Debug, Clone, Copy)]
+pub struct SkillData<'a> {
+    /// The skill's group id.
+    pub group_id: i32,
+    /// The skill's category id (`16`).
+    pub category_id: i32,
+    /// Starting `(attribute_id, value)` pairs sorted by ascending attribute id,
+    /// already merged with precise overrides and type properties.
+    pub attributes: &'a [(i32, f64)],
+    /// Effect ids carried by this skill.
+    pub effect_ids: &'a [i32],
+}
+
+#[derive(Clone, Copy)]
+struct SkillMeta {
+    group_id: i32,
+    attrs_start: u32,
+    attrs_len: u16,
+    effects_start: u16,
+    effects_len: u8,
+}
+
 const REQUIRED_SKILL_ATTRS: [(&str, &str); 6] = [
     ("requiredSkill1", "requiredSkill1Level"),
     ("requiredSkill2", "requiredSkill2Level"),
@@ -35,6 +63,12 @@ pub struct SkillIndex {
     /// `(start, len)` into `prereq_entries` parallel to `skill_ids`.
     prereq_spans: Vec<(u16, u8)>,
     prereq_entries: Vec<(i32, u8)>,
+    /// Pre-decoded skill metadata parallel to `skill_ids`.
+    skill_meta: Vec<SkillMeta>,
+    /// Flat sorted `(attribute_id, value)` table for all skills.
+    skill_attrs: Vec<(i32, f64)>,
+    /// Flat effect id table for all skills.
+    skill_effect_ids: Vec<i32>,
 }
 
 fn sort_dedup<T: Ord>(list: &mut Vec<T>) {
@@ -80,9 +114,36 @@ impl SkillIndex {
         }
         let required = &required_attrs[..required_len];
 
+        /* Collect attribute ids that any CharID LocationModifier or
+         * LocationGroupModifier across the SDE can touch on skills, so we only
+         * materialize attributes a skill's own effects or character-domain
+         * modifiers can ever read. */
+        let mut char_targeted_attrs: Vec<i32> = Vec::new();
+        for effect in sde.root().dogma_effects().into_iter().flatten() {
+            for modifier in effect.modifiers().into_iter().flatten() {
+                if modifier.domain() == eve::ModifierDomain::CharID
+                    && matches!(
+                        modifier.func(),
+                        eve::ModifierFunc::LocationModifier
+                            | eve::ModifierFunc::LocationGroupModifier
+                    )
+                    && modifier.modified_attribute_id() != 0
+                {
+                    char_targeted_attrs.push(modifier.modified_attribute_id());
+                }
+            }
+        }
+        char_targeted_attrs.sort_unstable();
+        char_targeted_attrs.dedup();
+
         let mut skill_ids = Vec::new();
         let mut prereq_spans = Vec::new();
         let mut prereq_entries = Vec::new();
+        let mut skill_meta = Vec::new();
+        let mut skill_attrs = Vec::new();
+        let mut skill_effect_ids = Vec::new();
+        let mut scratch_attrs: Vec<(i32, f64)> = Vec::new();
+        let mut referenced_attrs: Vec<i32> = Vec::new();
 
         for r#type in sde.types() {
             if r#type.category_id() != CATEGORY_SKILL {
@@ -90,17 +151,20 @@ impl SkillIndex {
             }
             let skill_id = r#type.id();
 
-            /* Record direct skill prerequisites. */
+            /* Record pre-decoded attributes and direct prerequisites in one pass. */
+            scratch_attrs.clear();
             let mut req_ids = [None; REQUIRED_SKILL_ATTRS.len()];
             let mut req_levels = [0u8; REQUIRED_SKILL_ATTRS.len()];
             if let Some(attributes) = r#type.dogma_attributes() {
                 for attribute in attributes {
                     let attr_id = attribute.attribute_id();
+                    let val = sde_decimal(attribute.value());
+                    upsert_sorted(&mut scratch_attrs, attr_id, val);
                     for (slot, &(skill_attr, level_attr)) in required.iter().enumerate() {
                         if attr_id == skill_attr {
-                            req_ids[slot] = Some(sde_decimal(attribute.value()) as i32);
+                            req_ids[slot] = Some(val as i32);
                         } else if attr_id == level_attr {
-                            req_levels[slot] = sde_decimal(attribute.value()) as u8;
+                            req_levels[slot] = val as u8;
                         }
                     }
                 }
@@ -108,35 +172,54 @@ impl SkillIndex {
             if let Some(attributes) = r#type.dogma_attributes_precise() {
                 for attribute in attributes {
                     let attr_id = attribute.attribute_id();
+                    let val = attribute.value();
+                    upsert_sorted(&mut scratch_attrs, attr_id, val);
                     for (slot, &(skill_attr, level_attr)) in required.iter().enumerate() {
                         if attr_id == skill_attr {
-                            req_ids[slot] = Some(attribute.value() as i32);
+                            req_ids[slot] = Some(val as i32);
                         } else if attr_id == level_attr {
-                            req_levels[slot] = attribute.value() as u8;
+                            req_levels[slot] = val as u8;
                         }
                     }
                 }
             }
-            let span_start = prereq_entries.len() as u16;
-            for slot in 0..required.len() {
-                if let Some(prereq_id) = req_ids[slot] {
-                    prereq_entries.push((prereq_id, req_levels[slot]));
-                }
+            if let Some(mass) = r#type.mass_f64() {
+                upsert_sorted(&mut scratch_attrs, ATTRIBUTE_MASS_ID, mass);
             }
-            let span_len = (prereq_entries.len() - usize::from(span_start)) as u8;
-            skill_ids.push(skill_id);
-            prereq_spans.push((span_start, span_len));
+            if let Some(capacity) = r#type.capacity_f64() {
+                upsert_sorted(&mut scratch_attrs, ATTRIBUTE_CAPACITY_ID, capacity);
+            }
+            if let Some(volume) = r#type.volume_f64() {
+                upsert_sorted(&mut scratch_attrs, ATTRIBUTE_VOLUME_ID, volume);
+            }
+            if let Some(radius) = r#type.radius_f64() {
+                upsert_sorted(&mut scratch_attrs, ATTRIBUTE_RADIUS_ID, radius);
+            }
 
-            /* Index modifier targets. */
+            let effects_start = skill_effect_ids.len() as u16;
+            referenced_attrs.clear();
+            /* Index modifier targets and collect referenced skill attributes. */
             for dogma_effect in r#type.dogma_effects().into_iter().flatten() {
-                let Some(effect) = sde.get_dogma_effect(dogma_effect.effect_id()) else {
+                let effect_id = dogma_effect.effect_id();
+                skill_effect_ids.push(effect_id);
+                let Some(effect) = sde.get_dogma_effect(effect_id) else {
                     continue;
                 };
                 for modifier in effect.modifiers().into_iter().flatten() {
                     if modifier.operation() == eve::ModifierOperation(9) {
                         continue;
                     }
+                    let modifying = modifier.modifying_attribute_id();
+                    if modifying != 0 {
+                        referenced_attrs.push(modifying);
+                    }
                     let domain = modifier.domain();
+                    if domain == eve::ModifierDomain::ItemID {
+                        let modified = modifier.modified_attribute_id();
+                        if modified != 0 {
+                            referenced_attrs.push(modified);
+                        }
+                    }
                     let req_skill = match modifier.skill_type_id() {
                         -1 => skill_id,
                         id => id,
@@ -219,6 +302,53 @@ impl SkillIndex {
                     }
                 }
             }
+            /* Include any cap/floor attributes referenced by retained skill attributes. */
+            let mut idx = 0;
+            while idx < referenced_attrs.len() {
+                let attr_id = referenced_attrs[idx];
+                idx += 1;
+                if let Some(meta) = sde.get_dogma_attribute_meta(attr_id) {
+                    if meta.min_attribute_id != 0
+                        && !referenced_attrs.contains(&meta.min_attribute_id)
+                    {
+                        referenced_attrs.push(meta.min_attribute_id);
+                    }
+                    if meta.max_attribute_id != 0
+                        && !referenced_attrs.contains(&meta.max_attribute_id)
+                    {
+                        referenced_attrs.push(meta.max_attribute_id);
+                    }
+                }
+            }
+
+            let attrs_start = skill_attrs.len() as u32;
+            for &(attr_id, val) in &scratch_attrs {
+                if referenced_attrs.contains(&attr_id)
+                    || char_targeted_attrs.binary_search(&attr_id).is_ok()
+                {
+                    skill_attrs.push((attr_id, val));
+                }
+            }
+            let attrs_len = (skill_attrs.len() as u32 - attrs_start) as u16;
+
+            let span_start = prereq_entries.len() as u16;
+            for slot in 0..required.len() {
+                if let Some(prereq_id) = req_ids[slot] {
+                    prereq_entries.push((prereq_id, req_levels[slot]));
+                }
+            }
+            let span_len = (prereq_entries.len() - usize::from(span_start)) as u8;
+            skill_ids.push(skill_id);
+            prereq_spans.push((span_start, span_len));
+
+            let effects_len = (skill_effect_ids.len() - usize::from(effects_start)) as u8;
+            skill_meta.push(SkillMeta {
+                group_id: r#type.group_id(),
+                attrs_start,
+                attrs_len,
+                effects_start,
+                effects_len,
+            });
         }
 
         sort_dedup(&mut always);
@@ -235,6 +365,9 @@ impl SkillIndex {
         skill_ids.shrink_to_fit();
         prereq_spans.shrink_to_fit();
         prereq_entries.shrink_to_fit();
+        skill_meta.shrink_to_fit();
+        skill_attrs.shrink_to_fit();
+        skill_effect_ids.shrink_to_fit();
 
         SkillIndex {
             always,
@@ -251,6 +384,9 @@ impl SkillIndex {
             skill_ids,
             prereq_spans,
             prereq_entries,
+            skill_meta,
+            skill_attrs,
+            skill_effect_ids,
         }
     }
 
@@ -326,5 +462,31 @@ impl SkillIndex {
         let (start, len) = self.prereq_spans[index];
         let start = usize::from(start);
         Some(&self.prereq_entries[start..start + usize::from(len)])
+    }
+
+    /// Pre-decoded attributes and effect ids for `skill_id`.
+    pub fn skill_data(&self, skill_id: i32) -> Option<SkillData<'_>> {
+        let index = self.skill_ids.binary_search(&skill_id).ok()?;
+        let meta = self.skill_meta[index];
+        let attrs_start = meta.attrs_start as usize;
+        let effects_start = usize::from(meta.effects_start);
+        Some(SkillData {
+            group_id: meta.group_id,
+            category_id: CATEGORY_SKILL,
+            attributes: &self.skill_attrs[attrs_start..attrs_start + usize::from(meta.attrs_len)],
+            effect_ids: &self.skill_effect_ids
+                [effects_start..effects_start + usize::from(meta.effects_len)],
+        })
+    }
+}
+
+fn upsert_sorted(list: &mut Vec<(i32, f64)>, id: i32, value: f64) {
+    if list.last().is_none_or(|&(last_id, _)| last_id < id) {
+        list.push((id, value));
+        return;
+    }
+    match list.binary_search_by_key(&id, |&(entry_id, _)| entry_id) {
+        Ok(index) => list[index].1 = value,
+        Err(index) => list.insert(index, (id, value)),
     }
 }

@@ -7,6 +7,40 @@ use flatbuffers::Vector;
 
 use crate::sde::{SkillIndex, eve};
 
+/// Pre-decoded modifier entry from a dogma effect.
+#[derive(Debug, Clone, Copy)]
+pub struct DogmaModifier {
+    /// Target domain of the modifier.
+    pub domain: eve::ModifierDomain,
+    /// Modifier function kind.
+    pub func: eve::ModifierFunc,
+    /// Operation applied by the modifier.
+    pub operation: eve::ModifierOperation,
+    /// Required skill type id for skill-filtered modifiers (`-1` for self).
+    pub skill_type_id: i32,
+    /// Target group id for group-filtered modifiers.
+    pub group_id: i32,
+    /// Attribute id on the source item holding the modifier's strength.
+    pub modifying_attribute_id: i32,
+    /// Attribute id on the target item being modified.
+    pub modified_attribute_id: i32,
+}
+
+/// Compact, pre-decoded metadata for a dogma effect.
+#[derive(Debug, Clone, Copy)]
+pub struct DogmaEffectMeta {
+    /// Category determining the minimum item state at which the effect runs.
+    pub effect_category: eve::EffectCategory,
+    /// Attribute id for booster side-effect chance, or `0` if none.
+    pub fitting_usage_chance_attribute_id: i32,
+    /// Resistance attribute id on the target hull, or `0` if none.
+    pub resistance_attribute_id: i32,
+    /// Whether this effect carries any warfare/effect buffs.
+    pub has_buffs: bool,
+    /// Whether this effect has any target-domain modifier or target buff.
+    pub aims_at_target: bool,
+}
+
 /// Compact, pre-decoded metadata for a dogma attribute.
 #[derive(Debug, Clone, Copy)]
 pub struct DogmaAttributeMeta {
@@ -76,6 +110,14 @@ pub trait Info {
     fn get_dogma_effects(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaEffect>>;
     /// An effect by id.
     fn get_dogma_effect(&self, effect_id: i32) -> Option<eve::DogmaEffect<'_>>;
+    /// Pre-decoded metadata and modifiers for `effect_id`, if cached by the
+    /// backing store.
+    fn get_dogma_effect_meta(
+        &self,
+        _effect_id: i32,
+    ) -> Option<(DogmaEffectMeta, &[DogmaModifier])> {
+        None
+    }
     /// A type by id.
     fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>>;
     /// A buff by id.

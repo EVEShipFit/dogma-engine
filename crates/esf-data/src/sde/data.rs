@@ -4,7 +4,72 @@ use std::sync::OnceLock;
 use super::{SkillIndex, eve};
 use crate::Error;
 use crate::fold::{fold_case_into, with_folded_case};
-use crate::info::DogmaAttributeMeta;
+use crate::info::{DogmaAttributeMeta, DogmaEffectMeta, DogmaModifier};
+
+struct EffectCache {
+    /// `(meta, modifiers_start, modifiers_len)` parallel to `sde.dogma_effects()`.
+    entries: Vec<(DogmaEffectMeta, u32, u16)>,
+    modifiers: Vec<DogmaModifier>,
+}
+
+impl EffectCache {
+    fn new(sde: &Sde) -> EffectCache {
+        let effects = sde.root().dogma_effects();
+        let mut entries = Vec::with_capacity(effects.map_or(0, |v| v.len()));
+        let mut modifiers = Vec::new();
+
+        for effect in effects.into_iter().flatten() {
+            let start = modifiers.len() as u32;
+            let mut aims_at_target = false;
+            if let Some(effect_mods) = effect.modifiers() {
+                for modifier in effect_mods {
+                    let domain = modifier.domain();
+                    if matches!(
+                        domain,
+                        eve::ModifierDomain::Target | eve::ModifierDomain::TargetID
+                    ) {
+                        aims_at_target = true;
+                    }
+                    modifiers.push(DogmaModifier {
+                        domain,
+                        func: modifier.func(),
+                        operation: modifier.operation(),
+                        skill_type_id: modifier.skill_type_id(),
+                        group_id: modifier.group_id(),
+                        modifying_attribute_id: modifier.modifying_attribute_id(),
+                        modified_attribute_id: modifier.modified_attribute_id(),
+                    });
+                }
+            }
+            let len = (modifiers.len() as u32 - start) as u16;
+
+            let mut has_buffs = false;
+            if let Some(buffs) = effect.buffs()
+                && !buffs.is_empty()
+            {
+                has_buffs = true;
+                if buffs
+                    .iter()
+                    .any(|buff| buff.domain() == eve::BuffDomain::Target)
+                {
+                    aims_at_target = true;
+                }
+            }
+
+            let meta = DogmaEffectMeta {
+                effect_category: effect.effect_category(),
+                fitting_usage_chance_attribute_id: effect.fitting_usage_chance_attribute_id(),
+                resistance_attribute_id: effect.resistance_attribute_id(),
+                has_buffs,
+                aims_at_target,
+            };
+            entries.push((meta, start, len));
+        }
+
+        modifiers.shrink_to_fit();
+        EffectCache { entries, modifiers }
+    }
+}
 
 /// Names folded to compare case-insensitively, sorted, published first, then lowest id.
 struct NameIndex {
@@ -256,6 +321,8 @@ pub struct Sde {
     base_mutaplasmids: OnceLock<HashMap<i32, Vec<i32>>>,
     /// Built on first use: compact pre-decoded dogma attribute metadata.
     attribute_meta: OnceLock<Vec<DogmaAttributeMeta>>,
+    /// Built on first use: compact pre-decoded dogma effect metadata and modifiers.
+    effect_cache: OnceLock<EffectCache>,
     /// Built on first use: inverted index of skill modifier targets and prerequisites.
     skill_index: OnceLock<SkillIndex>,
 }
@@ -307,6 +374,7 @@ impl Sde {
             attribute_names: OnceLock::new(),
             base_mutaplasmids: OnceLock::new(),
             attribute_meta: OnceLock::new(),
+            effect_cache: OnceLock::new(),
             skill_index: OnceLock::new(),
         })
     }
@@ -368,6 +436,18 @@ impl Sde {
     pub fn get_dogma_effect(&self, effect_id: i32) -> Option<eve::DogmaEffect<'_>> {
         let position = self.effect_positions.get(effect_id)?;
         Some(self.root().dogma_effects()?.get(position))
+    }
+
+    /// Pre-decoded metadata and modifiers for an effect by id.
+    pub fn get_dogma_effect_meta(
+        &self,
+        effect_id: i32,
+    ) -> Option<(DogmaEffectMeta, &[DogmaModifier])> {
+        let position = self.effect_positions.get(effect_id)?;
+        let cache = self.effect_cache.get_or_init(|| EffectCache::new(self));
+        let &(meta, start, len) = cache.entries.get(position)?;
+        let start = start as usize;
+        Some((meta, &cache.modifiers[start..start + usize::from(len)]))
     }
 
     /// A buff by id.
