@@ -52,6 +52,109 @@ impl NameIndex {
     }
 }
 
+/// Exact names packed into a single string buffer, sorted for binary search.
+/// Avoids one heap allocation per attribute name at SDE load time.
+struct ExactNameIndex {
+    names: String,
+    /// Where each name ends in `names`, and its id.
+    entries: Vec<(u32, i32)>,
+}
+
+impl ExactNameIndex {
+    fn new<'a>(names: impl Iterator<Item = (&'a str, i32)>) -> ExactNameIndex {
+        let mut sorted: Vec<(&'a str, usize, i32)> = names
+            .enumerate()
+            .map(|(order, (name, id))| (name, order, id))
+            .collect();
+        /* Keep the last entry on duplicate names to match HashMap::insert. */
+        sorted.sort_unstable_by(|a, b| a.0.cmp(b.0).then(b.1.cmp(&a.1)));
+        sorted.dedup_by(|a, b| a.0 == b.0);
+
+        let total_len: usize = sorted.iter().map(|(name, _, _)| name.len()).sum();
+        let mut buffer = String::with_capacity(total_len);
+        let entries = sorted
+            .into_iter()
+            .map(|(name, _, id)| {
+                buffer.push_str(name);
+                (buffer.len() as u32, id)
+            })
+            .collect();
+        ExactNameIndex {
+            names: buffer,
+            entries,
+        }
+    }
+
+    fn name(&self, index: usize) -> &str {
+        let start = index
+            .checked_sub(1)
+            .map_or(0, |previous| self.entries[previous].0);
+        &self.names[start as usize..self.entries[index].0 as usize]
+    }
+
+    fn get(&self, name: &str) -> Option<i32> {
+        let (mut low, mut high) = (0, self.entries.len());
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if self.name(middle) < name {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        (low < self.entries.len() && self.name(low) == name).then(|| self.entries[low].1)
+    }
+}
+
+/// Upper bound (exclusive) for the dense O(1) type-id table. Covers >95% of
+/// EVE types (including ships, skills, modules, charges, drones, fighters,
+/// implants and boosters) while keeping memory bounded when sparse high ids
+/// exist.
+const DENSE_TYPE_ID_LIMIT: i32 = 100_000;
+
+/// The position of each type in the flatbuffer vector, by type id.
+struct TypeIndex {
+    /// `u32::MAX` where no type has that id.
+    dense: Vec<u32>,
+    /// Sorted `(type_id, position)` for ids outside `0..DENSE_TYPE_ID_LIMIT`.
+    sparse: Vec<(i32, u32)>,
+}
+
+impl TypeIndex {
+    fn new(ids: impl Iterator<Item = i32>) -> TypeIndex {
+        let mut dense = Vec::new();
+        let mut sparse = Vec::new();
+        for (position, id) in ids.enumerate() {
+            if (0..DENSE_TYPE_ID_LIMIT).contains(&id) {
+                let offset = id as usize;
+                if dense.len() <= offset {
+                    dense.resize(offset + 1, u32::MAX);
+                }
+                dense[offset] = position as u32;
+            } else {
+                sparse.push((id, position as u32));
+            }
+        }
+        dense.shrink_to_fit();
+        if !sparse.is_sorted_by_key(|&(id, _)| id) {
+            sparse.sort_unstable_by_key(|&(id, _)| id);
+        }
+        sparse.shrink_to_fit();
+        TypeIndex { dense, sparse }
+    }
+
+    fn get(&self, id: i32) -> Option<usize> {
+        if (0..DENSE_TYPE_ID_LIMIT).contains(&id) {
+            let position = *self.dense.get(id as usize)?;
+            return (position != u32::MAX).then_some(position as usize);
+        }
+        self.sparse
+            .binary_search_by_key(&id, |&(entry_id, _)| entry_id)
+            .ok()
+            .map(|index| self.sparse[index].1 as usize)
+    }
+}
+
 /// The position of each entry in a vector, by id.
 struct IdIndex {
     first: i32,
@@ -70,6 +173,7 @@ impl IdIndex {
             }
             positions[offset] = position as u32;
         }
+        positions.shrink_to_fit();
         IdIndex { first, positions }
     }
 
@@ -88,7 +192,8 @@ pub const MIN_SDE_VERSION: i32 = 16;
 /// It reads straight from the bytes it holds, without copying them out.
 pub struct Sde {
     bytes: Vec<u8>,
-    attribute_ids: HashMap<Box<str>, i32>,
+    attribute_ids: ExactNameIndex,
+    type_positions: TypeIndex,
     attribute_positions: IdIndex,
     effect_positions: IdIndex,
     /// Built on first use: only an import looks a name up.
@@ -98,7 +203,7 @@ pub struct Sde {
 }
 
 impl Sde {
-    /// Check the bytes are a valid SDE, and index the attributes and effects.
+    /// Check the bytes are a valid SDE, and index the types, attributes and effects.
     ///
     /// # Errors
     ///
@@ -113,13 +218,14 @@ impl Sde {
             });
         }
 
-        let mut attribute_ids = HashMap::new();
-        if let Some(attributes) = sde.dogma_attributes() {
-            for attribute in attributes {
-                attribute_ids.insert(attribute.name().into(), attribute.id());
-            }
-        }
-
+        let attribute_ids = ExactNameIndex::new(
+            sde.dogma_attributes()
+                .into_iter()
+                .flatten()
+                .map(|attribute| (attribute.name(), attribute.id())),
+        );
+        let type_positions =
+            TypeIndex::new(sde.types().into_iter().flatten().map(|r#type| r#type.id()));
         let attribute_positions = IdIndex::new(
             sde.dogma_attributes()
                 .into_iter()
@@ -136,6 +242,7 @@ impl Sde {
         Ok(Sde {
             bytes,
             attribute_ids,
+            type_positions,
             attribute_positions,
             effect_positions,
             type_names: OnceLock::new(),
@@ -162,9 +269,8 @@ impl Sde {
 
     /// A type by id.
     pub fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>> {
-        self.root()
-            .types()?
-            .lookup_by_key(type_id, |entry, key| entry.key_compare_with_value(*key))
+        let position = self.type_positions.get(type_id)?;
+        Some(self.root().types()?.get(position))
     }
 
     /// An attribute by id.
@@ -222,7 +328,7 @@ impl Sde {
 
     /// The id of the attribute with exactly this name, like `"cycleTime"`.
     pub fn attribute_name_to_id(&self, name: &str) -> Option<i32> {
-        self.attribute_ids.get(name).copied()
+        self.attribute_ids.get(name)
     }
 
     /// Look a type up by its English name. Several types can share one; this
