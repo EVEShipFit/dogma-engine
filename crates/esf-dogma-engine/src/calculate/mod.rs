@@ -52,10 +52,10 @@ impl Objects {
             Object::Ship => Some(&self.ship),
             Object::Mode => self.mode.as_ref(),
             Object::Char => Some(&self.char),
-            Object::Projected(index) => Some(&self.projected[index].item),
-            Object::Item(index) => Some(&self.items[index]),
-            Object::Charge(index) => self.items[index].charge.as_deref(),
-            Object::Skill(index) => Some(&self.skills[index]),
+            Object::Projected(index) => Some(&self.projected[index as usize].item),
+            Object::Item(index) => Some(&self.items[index as usize]),
+            Object::Charge(index) => self.items[index as usize].charge.as_deref(),
+            Object::Skill(index) => Some(&self.skills[index as usize]),
         }
     }
 
@@ -64,10 +64,10 @@ impl Objects {
             Object::Ship => Some(&mut self.ship),
             Object::Mode => self.mode.as_mut(),
             Object::Char => Some(&mut self.char),
-            Object::Projected(index) => Some(&mut self.projected[index].item),
-            Object::Item(index) => Some(&mut self.items[index]),
-            Object::Charge(index) => self.items[index].charge.as_deref_mut(),
-            Object::Skill(index) => Some(&mut self.skills[index]),
+            Object::Projected(index) => Some(&mut self.projected[index as usize].item),
+            Object::Item(index) => Some(&mut self.items[index as usize]),
+            Object::Charge(index) => self.items[index as usize].charge.as_deref_mut(),
+            Object::Skill(index) => Some(&mut self.skills[index as usize]),
         }
     }
 
@@ -149,7 +149,7 @@ pub fn calculate(info: &impl Info, fit: &Fit, options: &Options) -> Calculation 
         calculate_with_bursts(info, fit, options)
     } else {
         let objects = pass_1::PassOne::pass(info, fit);
-        Calculation::new(&objects, Projection::default())
+        Calculation::new(objects, Projection::default())
     };
 
     if options.validate {
@@ -189,5 +189,5 @@ fn calculate_once(
     pass_4::PassFour::pass(info, &mut objects);
 
     let (outgoing, self_buffs) = outgoing::outgoing(info, &objects);
-    (Calculation::new(&objects, outgoing), self_buffs)
+    (Calculation::new(objects, outgoing), self_buffs)
 }

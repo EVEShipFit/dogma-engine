@@ -1,5 +1,7 @@
-use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::Cell;
+use std::collections::BTreeSet;
+use std::fmt;
+use std::num::NonZeroI32;
 
 use serde::Serialize;
 use strum_macros::EnumIter;
@@ -65,11 +67,11 @@ pub enum EffectOperator {
 pub enum Object {
     Ship,
     Mode,
-    Item(usize),
-    Charge(usize),
-    Skill(usize),
+    Item(u32),
+    Charge(u32),
+    Skill(u32),
     Char,
-    Projected(usize),
+    Projected(u32),
 }
 
 /// Where a modifier comes from, and where its strength is read.
@@ -104,7 +106,7 @@ pub struct Effect {
     pub selector: Option<Modifier>,
     pub penalty: bool,
     pub quantity: u32,
-    pub resistance: Option<i32>,
+    pub resistance: Option<NonZeroI32>,
 }
 
 impl Origin {
@@ -125,16 +127,116 @@ impl Origin {
     }
 }
 
-#[derive(Debug)]
+const FLAG_OWNED: u8 = 1 << 0;
+const FLAG_CALCULATED: u8 = 1 << 1;
+
 pub struct Attribute {
+    pub id: i32,
+    flags: Cell<u8>,
     pub base_value: f64,
-    pub value: Cell<Option<f64>>,
+    value: Cell<f64>,
     pub effects: Vec<Effect>,
-    /* Only filled when the calculation asks for sources. */
-    pub sources: RefCell<Vec<Source>>,
-    /* True when Pass 1 populated the attribute on the item; false when Pass 2
-     * materialized it from the SDE default for a modifier. */
-    pub owned: bool,
+    /* Boxed so the common `Options::sources == false` path pays 8 bytes
+     * inline instead of 24 bytes per attribute and makes no allocation. */
+    #[allow(clippy::box_collection)]
+    sources: Cell<Option<Box<Vec<Source>>>>,
+}
+
+impl fmt::Debug for Attribute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Attribute")
+            .field("id", &self.id)
+            .field("base_value", &self.base_value)
+            .field("value", &self.value())
+            .field("effects", &self.effects)
+            .field("owned", &self.is_owned())
+            .finish()
+    }
+}
+
+/// Attributes of an item, kept sorted by attribute id in a flat contiguous
+/// buffer rather than a `BTreeMap` to avoid per-item tree node allocations.
+#[derive(Debug, Default)]
+pub struct AttributeMap {
+    entries: Vec<Attribute>,
+}
+
+impl AttributeMap {
+    pub fn new() -> AttributeMap {
+        AttributeMap {
+            entries: Vec::new(),
+        }
+    }
+
+    pub fn reserve(&mut self, additional: usize) {
+        self.entries.reserve(additional);
+    }
+
+    pub fn contains_key(&self, id: i32) -> bool {
+        self.entries
+            .binary_search_by_key(&id, |attribute| attribute.id)
+            .is_ok()
+    }
+
+    pub fn get(&self, id: i32) -> Option<&Attribute> {
+        let index = self
+            .entries
+            .binary_search_by_key(&id, |attribute| attribute.id)
+            .ok()?;
+        Some(&self.entries[index])
+    }
+
+    pub fn insert(&mut self, id: i32, mut attribute: Attribute) {
+        attribute.id = id;
+        if self.entries.last().is_none_or(|last| last.id < id) {
+            self.entries.push(attribute);
+            return;
+        }
+        match self.entries.binary_search_by_key(&id, |entry| entry.id) {
+            Ok(index) => self.entries[index] = attribute,
+            Err(index) => self.entries.insert(index, attribute),
+        }
+    }
+
+    pub fn or_insert_with(
+        &mut self,
+        id: i32,
+        default: impl FnOnce() -> Attribute,
+    ) -> &mut Attribute {
+        match self.entries.binary_search_by_key(&id, |entry| entry.id) {
+            Ok(index) => &mut self.entries[index],
+            Err(index) => {
+                let mut attribute = default();
+                attribute.id = id;
+                self.entries.insert(index, attribute);
+                &mut self.entries[index]
+            }
+        }
+    }
+
+    pub fn remove(&mut self, id: i32) {
+        if let Ok(index) = self.entries.binary_search_by_key(&id, |entry| entry.id) {
+            self.entries.remove(index);
+        }
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (i32, &Attribute)> {
+        self.entries
+            .iter()
+            .map(|attribute| (attribute.id, attribute))
+    }
+}
+
+impl IntoIterator for AttributeMap {
+    type Item = (i32, Attribute);
+    type IntoIter =
+        std::iter::Map<std::vec::IntoIter<Attribute>, fn(Attribute) -> (i32, Attribute)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.entries
+            .into_iter()
+            .map(|attribute| (attribute.id, attribute))
+    }
 }
 
 #[derive(Debug)]
@@ -148,7 +250,7 @@ pub struct Item {
     pub charge: Option<Box<Item>>,
     pub state: ItemState,
     pub max_state: ItemState,
-    pub attributes: BTreeMap<i32, Attribute>,
+    pub attributes: AttributeMap,
     pub fighter_abilities: Option<BTreeSet<i32>>,
     pub booster_side_effects: BTreeSet<i32>,
 }
@@ -156,19 +258,51 @@ pub struct Item {
 impl Attribute {
     pub fn new(value: f64) -> Attribute {
         Attribute {
+            id: 0,
+            flags: Cell::new(FLAG_OWNED),
             base_value: value,
-            value: Cell::new(None),
+            value: Cell::new(0.0),
             effects: Vec::new(),
-            sources: RefCell::new(Vec::new()),
-            owned: true,
+            sources: Cell::new(None),
         }
     }
 
     pub fn unowned(value: f64) -> Attribute {
         Attribute {
-            owned: false,
+            flags: Cell::new(0),
             ..Attribute::new(value)
         }
+    }
+
+    pub fn is_owned(&self) -> bool {
+        self.flags.get() & FLAG_OWNED != 0
+    }
+
+    pub fn value(&self) -> Option<f64> {
+        (self.flags.get() & FLAG_CALCULATED != 0).then(|| self.value.get())
+    }
+
+    pub fn set_value(&self, value: f64) {
+        self.value.set(value);
+        self.flags.set(self.flags.get() | FLAG_CALCULATED);
+    }
+
+    pub fn clear_value(&self) {
+        self.flags.set(self.flags.get() & !FLAG_CALCULATED);
+    }
+
+    pub fn set_sources(&self, sources: Vec<Source>) {
+        if !sources.is_empty() {
+            self.sources.set(Some(Box::new(sources)));
+        } else {
+            self.sources.set(None);
+        }
+    }
+
+    pub fn take_sources(self) -> Vec<Source> {
+        self.sources
+            .into_inner()
+            .map_or_else(Vec::new, |sources| *sources)
     }
 }
 
@@ -280,7 +414,7 @@ impl Item {
             charge: None,
             state: ItemState::Active,
             max_state: ItemState::Active,
-            attributes: BTreeMap::new(),
+            attributes: AttributeMap::new(),
             fighter_abilities: None,
             booster_side_effects: BTreeSet::new(),
         }
@@ -299,7 +433,7 @@ impl Item {
                 .map(|charge| Box::new(Item::new_charge(charge.type_id))),
             state: fit_item.state.into(),
             max_state: ItemState::Passive,
-            attributes: BTreeMap::new(),
+            attributes: AttributeMap::new(),
             fighter_abilities: fit_item.fighter_abilities.clone(),
             booster_side_effects: fit_item.booster_side_effects.clone(),
         };
@@ -337,7 +471,7 @@ impl Item {
             charge: None,
             state: ItemState::Active,
             max_state: ItemState::Active,
-            attributes: BTreeMap::new(),
+            attributes: AttributeMap::new(),
             fighter_abilities: None,
             booster_side_effects: BTreeSet::new(),
         }

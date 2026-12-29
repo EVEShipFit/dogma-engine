@@ -23,7 +23,7 @@ struct Module {
 }
 
 fn value_of(item: &Item, attribute_id: Option<i32>) -> Option<f64> {
-    attribute_id.and_then(|id| item.attributes.get(&id)?.value.get())
+    attribute_id.and_then(|id| item.attributes.get(id)?.value())
 }
 
 fn has_effect(info: &impl Info, type_id: i32, effect_id: i32) -> bool {
@@ -58,7 +58,7 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
     if !objects
         .ship
         .attributes
-        .contains_key(&attr_capacitor_peak_delta_id)
+        .contains_key(attr_capacitor_peak_delta_id)
     {
         return;
     }
@@ -68,10 +68,9 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
     let peak_delta = objects
         .ship
         .attributes
-        .get(&attr_capacitor_peak_delta_id)
+        .get(attr_capacitor_peak_delta_id)
         .unwrap()
-        .value
-        .get()
+        .value()
         .unwrap();
     let peak_delta_percentage = value_of(
         &objects.ship,
@@ -84,9 +83,9 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
         let attr_capacitor_capacity = objects
             .ship
             .attributes
-            .get(&attr_capacitor_capacity_id)
+            .get(attr_capacitor_capacity_id)
             .unwrap();
-        let attr_recharge_rate = objects.ship.attributes.get(&attr_recharge_rate_id).unwrap();
+        let attr_recharge_rate = objects.ship.attributes.get(attr_recharge_rate_id).unwrap();
 
         let attr_cap_injection_id = info.attribute_name_to_id("capacitorInjectionAmount");
         let attr_charge_amount_id = info.attribute_name_to_id("chargeAmount");
@@ -102,27 +101,25 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 continue;
             }
 
-            if !item.attributes.contains_key(&attr_capacitor_peak_load_id)
-                || !item.attributes.contains_key(&attr_cycle_time_id)
+            if !item.attributes.contains_key(attr_capacitor_peak_load_id)
+                || !item.attributes.contains_key(attr_cycle_time_id)
             {
                 continue;
             }
 
             let duration = item
                 .attributes
-                .get(&attr_cycle_time_id)
+                .get(attr_cycle_time_id)
                 .unwrap()
-                .value
-                .get()
+                .value()
                 .unwrap();
 
             /* Unlike capacitorNeed, peak load is net of capacitor a nosferatu brings in. */
             let capacitor_peak_load = item
                 .attributes
-                .get(&attr_capacitor_peak_load_id)
+                .get(attr_capacitor_peak_load_id)
                 .unwrap()
-                .value
-                .get()
+                .value()
                 .unwrap();
 
             if duration <= 0.0 {
@@ -182,16 +179,16 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
         let projected_load = objects
             .ship
             .attributes
-            .get(&attr_capacitor_peak_load_id)
-            .and_then(|attribute| attribute.value.get())
+            .get(attr_capacitor_peak_load_id)
+            .and_then(|attribute| attribute.value())
             .unwrap_or(0.0)
             - module_load;
 
         if instant {
             depletes_in = 0.0;
         } else if !modules.is_empty() || projected_load > 0.0 {
-            let capacitor_capacity = attr_capacitor_capacity.value.get().unwrap();
-            let recharge_rate = attr_recharge_rate.value.get().unwrap();
+            let capacitor_capacity = attr_capacitor_capacity.value().unwrap();
+            let recharge_rate = attr_recharge_rate.value().unwrap();
 
             let mut capacitor = capacitor_capacity;
             let mut time_last = 0.0;
@@ -267,8 +264,8 @@ pub fn attribute_capacitor_stable_percentage(info: &impl Info, objects: &mut Obj
     let Some(peak_delta_percentage) = objects
         .ship
         .attributes
-        .get(&attr_capacitor_peak_delta_percentage_id)
-        .and_then(|attribute| attribute.value.get())
+        .get(attr_capacitor_peak_delta_percentage_id)
+        .and_then(|attribute| attribute.value())
     else {
         return;
     };

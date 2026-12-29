@@ -13,7 +13,7 @@ pub fn attribute_fighter_tubes_used(info: &impl Info, objects: &mut Objects) {
 
     let has_tubes = info
         .attribute_name_to_id("fighterTubes")
-        .is_some_and(|attribute_id| objects.ship.attributes.contains_key(&attribute_id));
+        .is_some_and(|attribute_id| objects.ship.attributes.contains_key(attribute_id));
     if tubes.is_empty() && !has_tubes {
         return;
     }
@@ -43,7 +43,7 @@ pub fn attribute_fighter_tubes_used(info: &impl Info, objects: &mut Objects) {
             .filter(|item| {
                 role_id.is_none_or(|role_id| {
                     item.attributes
-                        .get(&role_id)
+                        .get(role_id)
                         .is_some_and(|attribute| attribute.base_value != 0.0)
                 })
             })

@@ -1,3 +1,5 @@
+use std::num::NonZeroI32;
+
 use esf_data::eve;
 
 use super::attribute_ids::{
@@ -26,7 +28,7 @@ struct Pass2Effect {
     source_quantity: u32,
     target: Object,
     target_attribute_id: i32,
-    resistance: Option<i32>,
+    resistance: Option<NonZeroI32>,
 }
 
 fn get_modifier_func(
@@ -125,17 +127,17 @@ fn collect_projected_effects(
     }
 }
 
-fn get_resistance(item: &Item, effect: &eve::DogmaEffect) -> Option<i32> {
+fn get_resistance(item: &Item, effect: &eve::DogmaEffect) -> Option<NonZeroI32> {
     let named = item
         .attributes
-        .get(&ATTRIBUTE_REMOTE_RESISTANCE_ID)
+        .get(ATTRIBUTE_REMOTE_RESISTANCE_ID)
         .map_or(0, |attribute| attribute.base_value as i32);
 
-    match (named, effect.resistance_attribute_id()) {
-        (0, 0) => None,
-        (0, from_effect) => Some(from_effect),
-        (named, _) => Some(named),
-    }
+    NonZeroI32::new(if named != 0 {
+        named
+    } else {
+        effect.resistance_attribute_id()
+    })
 }
 
 fn for_each_in_location(
@@ -152,6 +154,7 @@ fn for_each_in_location(
                     continue;
                 }
 
+                let index = index as u32;
                 apply(Object::Item(index), item);
 
                 if let Some(charge) = &mut item.charge {
@@ -162,11 +165,11 @@ fn for_each_in_location(
         Object::Char => {
             apply(Object::Char, &mut objects.char);
             for (index, skill) in objects.skills.iter_mut().enumerate() {
-                apply(Object::Skill(index), skill);
+                apply(Object::Skill(index as u32), skill);
             }
             for (index, item) in objects.items.iter_mut().enumerate() {
                 if item.is_on_char() {
-                    apply(Object::Item(index), item);
+                    apply(Object::Item(index as u32), item);
                 }
             }
         }
@@ -290,7 +293,7 @@ impl RequiredSkills {
 impl Item {
     fn required_skills(&self) -> RequiredSkills {
         let mut required = RequiredSkills::default();
-        for attribute_skill_id in &ATTRIBUTE_SKILLS {
+        for &attribute_skill_id in &ATTRIBUTE_SKILLS {
             if let Some(attribute) = self.attributes.get(attribute_skill_id) {
                 required.ids[usize::from(required.len)] = attribute.base_value as i32;
                 required.len += 1;
@@ -301,8 +304,8 @@ impl Item {
 
     fn owns_attribute(&self, attribute_id: i32) -> bool {
         self.attributes
-            .get(&attribute_id)
-            .is_some_and(|attribute| attribute.owned)
+            .get(attribute_id)
+            .is_some_and(Attribute::is_owned)
     }
 
     fn add_effect(
@@ -324,7 +327,7 @@ impl Item {
                 .then_some(effect.modifier);
 
         let mut attr = None;
-        let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
+        let attribute = self.attributes.or_insert_with(attribute_id, || {
             let dogma_attr = info.get_dogma_attribute(attribute_id);
             attr = dogma_attr;
             Attribute::unowned(dogma_attr.map_or(0.0, |attr| attr.default_value_f64()))
@@ -482,7 +485,7 @@ impl Item {
         }
 
         /* Any module that has a capacitorNeed, can be activated. */
-        if self.attributes.contains_key(&ATTRIBUTE_CAPACITOR_NEED_ID)
+        if self.attributes.contains_key(ATTRIBUTE_CAPACITOR_NEED_ID)
             && self.max_state < ItemState::Active
         {
             self.max_state = ItemState::Active;
@@ -524,7 +527,7 @@ impl Pass for PassTwo {
         /* Collect skills before items so character skills consistently precede
          * implants, boosters, rigs, and modules. */
         for (index, skill) in objects.skills.iter_mut().enumerate() {
-            skill.collect_effects(info, Object::Skill(index), !piloted, &mut effects);
+            skill.collect_effects(info, Object::Skill(index as u32), !piloted, &mut effects);
         }
         for (index, item) in objects.items.iter_mut().enumerate() {
             if !piloted && item.is_on_char() {
@@ -535,6 +538,7 @@ impl Pass for PassTwo {
                 continue;
             }
 
+            let index = index as u32;
             item.collect_effects(info, Object::Item(index), false, &mut effects);
             if let Some(charge) = &mut item.charge {
                 charge.collect_effects(info, Object::Charge(index), false, &mut effects);
@@ -548,7 +552,7 @@ impl Pass for PassTwo {
             collect_projected_effects(
                 info,
                 &projected.item,
-                Object::Projected(index),
+                Object::Projected(index as u32),
                 projected.effect_id,
                 &mut effects,
             );
@@ -658,6 +662,7 @@ impl Pass for PassTwo {
                         .enumerate()
                         .filter(|(_, (item, _))| !location_only || in_location(item))
                     {
+                        let index = index as u32;
                         if skills.contains(skill_type_id)
                             && (location_only || item.is_owner_modifiable())
                             && item.owns_attribute(effect.target_attribute_id)

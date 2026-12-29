@@ -201,7 +201,7 @@ fn attributes_read(item: &Item, effect: &eve::DogmaEffect) -> BTreeMap<i32, f64>
 
     attribute_ids
         .into_iter()
-        .filter(|attribute_id| item.attributes.contains_key(attribute_id))
+        .filter(|attribute_id| item.attributes.contains_key(*attribute_id))
         .map(|attribute_id| (attribute_id, item.value_of(attribute_id)))
         .collect()
 }
