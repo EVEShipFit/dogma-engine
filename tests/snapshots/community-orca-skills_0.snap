@@ -3,7 +3,7 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                                      = Orca
-ship/capacitorStablePercentage                                 = 57.949701
+ship/capacitorStablePercentage                                 = 71.212498
 ship/maxTargetsCharacter                                       = 2.000000
 ship/maxTargets                                                = 2.000000
 ship/scanStrength                                              = 30.000000
@@ -33,9 +33,9 @@ ship/droneActive                                               = 5.000000
 ship/powerFree                                                 = 656.000000
 ship/cpuFree                                                   = -152.050000
 ship/capacitorDepletesIn                                       = -1.000000
-ship/capacitorPeakDeltaPercentage                              = 27.300000
-ship/capacitorPeakDelta                                        = 4.550000
-ship/capacitorPeakLoad                                         = 12.116667
+ship/capacitorPeakDeltaPercentage                              = 47.300000
+ship/capacitorPeakDelta                                        = 7.883333
+ship/capacitorPeakLoad                                         = 8.783333
 ship/capacitorPeakRecharge                                     = 16.666667
 ship/alignTime                                                 = 436.682724
 ship/mass                                                      = 1500000000.000000
@@ -105,10 +105,8 @@ outgoing_buff_5/value = 2.875000
 high_1/type  = Large Industrial Core II
 high_1/state = active
 
-high_2/type              = Large Asteroid Ore Compressor I
-high_2/state             = active
-high_2/capacitorPeakLoad = 3.333333
-high_2/cycleTime         = 60000.000000
+high_2/type  = Large Asteroid Ore Compressor I
+high_2/state = active
 
 high_3/type              = Mining Foreman Burst II
 high_3/state             = active

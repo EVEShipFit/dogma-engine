@@ -90,8 +90,9 @@ character/inventionReverseEngineeringResearchSpeed = 0.850000
 character/reactionTimeMultiplier                   = 0.800000
 character/reactionSlotLimit                        = 11.000000
 
-medium_1/type         = Medium Capacitor Booster II
-medium_1/state        = active
-medium_1/chargeAmount = 40.000000
-medium_1/cycleTime    = 12000.000000
-medium_1/heatDamage   = 3.000000
+medium_1/type            = Medium Capacitor Booster II
+medium_1/state           = active
+medium_1/speedWithReload = 12000.000000
+medium_1/chargeAmount    = 40.000000
+medium_1/cycleTime       = 12000.000000
+medium_1/heatDamage      = 3.000000

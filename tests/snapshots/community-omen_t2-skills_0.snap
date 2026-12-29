@@ -3,6 +3,7 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Omen
+ship/capacitorStablePercentage               = 0.000000
 ship/maxTargetsCharacter                     = 2.000000
 ship/maxTargets                              = 2.000000
 ship/scanStrength                            = 15.000000
@@ -37,10 +38,10 @@ ship/damagePerSecondWithoutReload            = 215.868763
 ship/damageAlpha                             = 507.892238
 ship/powerFree                               = -366.250000
 ship/cpuFree                                 = -105.000000
-ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 280.667320
-ship/capacitorPeakDelta                      = 15.896202
-ship/capacitorPeakLoad                       = -10.232485
+ship/capacitorDepletesIn                     = 60.000000
+ship/capacitorPeakDeltaPercentage            = -206.296697
+ship/capacitorPeakDelta                      = -11.684061
+ship/capacitorPeakLoad                       = 17.347778
 ship/capacitorPeakRecharge                   = 5.663717
 ship/alignTime                               = 10.403729
 ship/mass                                    = 19200000.000000
@@ -106,7 +107,9 @@ medium_2/cycleTime         = 5000.000000
 medium_3/type                     = Medium F-RX Compact Capacitor Booster
 medium_3/state                    = active
 medium_3/capacitorInjectionAmount = 800.000000
-medium_3/capacitorPeakLoad        = -62.745098
+medium_3/speedWithReload          = 22750.000000
+medium_3/speedOfReload            = 10000.000000
+medium_3/capacitorPeakLoad        = -35.164835
 medium_3/cycleTime                = 12750.000000
 medium_3/charge/type              = Navy Cap Booster 800
 

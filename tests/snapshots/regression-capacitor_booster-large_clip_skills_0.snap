@@ -1,0 +1,57 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Vexor
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 16.000000
+ship/passiveShieldEffectiveRechargeRate      = 3.034483
+ship/passiveShieldRechargeRate               = 2.200000
+ship/ehp                                     = 7465.278969
+ship/shieldThermalDamageEffectiveResonance   = 0.200000
+ship/shieldKineticDamageEffectiveResonance   = 0.150000
+ship/shieldExplosiveDamageEffectiveResonance = 0.125000
+ship/shieldEmDamageEffectiveResonance        = 0.250000
+ship/hullThermalDamageEffectiveResonance     = 0.167500
+ship/hullKineticDamageEffectiveResonance     = 0.167500
+ship/hullExplosiveDamageEffectiveResonance   = 0.167500
+ship/hullEmDamageEffectiveResonance          = 0.167500
+ship/armorThermalDamageEffectiveResonance    = 0.162500
+ship/armorKineticDamageEffectiveResonance    = 0.162500
+ship/armorExplosiveDamageEffectiveResonance  = 0.225000
+ship/armorEmDamageEffectiveResonance         = 0.125000
+ship/shieldEhp                               = 1517.241379
+ship/hullEhp                                 = 2985.074627
+ship/armorEhp                                = 2962.962963
+ship/shieldDamageEffectiveResonance          = 0.725000
+ship/hullDamageEffectiveResonance            = 0.670000
+ship/armorDamageEffectiveResonance           = 0.675000
+ship/powerFree                               = 535.000000
+ship/cpuFree                                 = 275.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDeltaPercentage            = 125.831286
+ship/capacitorPeakDelta                      = 9.453646
+ship/capacitorPeakLoad                       = -1.940692
+ship/capacitorPeakRecharge                   = 7.512953
+ship/alignTime                               = 8.617206
+ship/powerLoad                               = 165.000000
+ship/cpuLoad                                 = 25.000000
+
+medium_1/type                     = Cryonic Medium Capacitor Booster
+medium_1/state                    = active
+medium_1/capacitorInjectionAmount = 25.000000
+medium_1/speedWithReload          = 12882.000000
+medium_1/speedOfReload            = 250.000000
+medium_1/chargeAmount             = 40.000000
+medium_1/capacitorPeakLoad        = -1.940692
+medium_1/cycleTime                = 12632.000000
+medium_1/charge/type              = Cap Booster 25
+
+ship                                      = skill Gallente Cruiser needs 1 has 0
+ship                                      = skill Spaceship Command needs 2 has 0
+ship                                      = skill Gallente Destroyer needs 3 has 0
+ship                                      = skill Gallente Frigate needs 3 has 0
+medium_1/Cryonic Medium Capacitor Booster = skill Capacitor Systems Operation needs 4 has 0
+medium_1/Cryonic Medium Capacitor Booster = skill Power Grid Management needs 1 has 0

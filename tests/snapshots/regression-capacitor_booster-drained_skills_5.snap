@@ -3,7 +3,7 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Vexor
-ship/capacitorStablePercentage               = 71.560240
+ship/capacitorStablePercentage               = 0.000000
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 6.000000
 ship/upgradeFree                             = 400.000000
@@ -33,10 +33,10 @@ ship/hullDamageEffectiveResonance            = 0.670000
 ship/armorDamageEffectiveResonance           = 0.675000
 ship/powerFree                               = 417.000000
 ship/cpuFree                                 = 269.000000
-ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 47.867816
-ship/capacitorPeakDelta                      = 4.795049
-ship/capacitorPeakLoad                       = 5.222222
+ship/capacitorDepletesIn                     = 135.000000
+ship/capacitorPeakDeltaPercentage            = -50.002366
+ship/capacitorPeakDelta                      = -5.008873
+ship/capacitorPeakLoad                       = 15.026144
 ship/capacitorPeakRecharge                   = 10.017271
 ship/alignTime                               = 6.078624
 ship/mass                                    = 11600000.000000
@@ -108,8 +108,10 @@ medium_1/heatDamage              = 14.250000
 medium_2/type                     = Medium Capacitor Booster II
 medium_2/state                    = active
 medium_2/capacitorInjectionAmount = 400.000000
+medium_2/speedWithReload          = 17000.000000
+medium_2/speedOfReload            = 5000.000000
 medium_2/chargeAmount             = 2.000000
-medium_2/capacitorPeakLoad        = -33.333333
+medium_2/capacitorPeakLoad        = -23.529412
 medium_2/cycleTime                = 12000.000000
 medium_2/heatDamage               = 3.000000
 medium_2/charge/type              = Cap Booster 400

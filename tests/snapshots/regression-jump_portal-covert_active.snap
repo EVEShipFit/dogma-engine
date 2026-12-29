@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Marshal
-ship/capacitorStablePercentage               = 87.588989
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 7.000000
 ship/upgradeFree                             = 400.000000
@@ -32,9 +31,8 @@ ship/armorDamageEffectiveResonance           = 0.600000
 ship/powerFree                               = 21000.000000
 ship/cpuFree                                 = 950.000000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 76.000000
-ship/capacitorPeakDelta                      = 15.833333
-ship/capacitorPeakLoad                       = 5.000000
+ship/capacitorPeakDeltaPercentage            = 100.000000
+ship/capacitorPeakDelta                      = 20.833333
 ship/capacitorPeakRecharge                   = 20.833333
 ship/alignTime                               = 9.821852
 ship/hp                                      = 5000.000000
@@ -110,7 +108,5 @@ character/inventionReverseEngineeringResearchSpeed = 0.850000
 character/reactionTimeMultiplier                   = 0.800000
 character/reactionSlotLimit                        = 11.000000
 
-high_1/type              = Covert Jump Portal Generator I
-high_1/state             = active
-high_1/capacitorPeakLoad = 5.000000
-high_1/cycleTime         = 20000.000000
+high_1/type  = Covert Jump Portal Generator I
+high_1/state = active

@@ -3,7 +3,6 @@ source: tests/harness/case.rs
 expression: "calculate_fit(text, skills, edit)"
 ---
 ship/type                                    = Komodo
-ship/capacitorStablePercentage               = 89.115058
 ship/maxTargetsCharacter                     = 27.000000
 ship/maxTargets                              = 8.000000
 ship/upgradeFree                             = 350.000000
@@ -32,9 +31,7 @@ ship/armorDamageEffectiveResonance           = 0.675000
 ship/powerFree                               = 950000.000000
 ship/cpuFree                                 = 1618.750000
 ship/capacitorDepletesIn                     = -1.000000
-ship/capacitorPeakDeltaPercentage            = 78.857143
-ship/capacitorPeakDelta                      = 62.162162
-ship/capacitorPeakLoad                       = 16.666667
+ship/capacitorPeakDelta                      = 78.828829
 ship/capacitorPeakRecharge                   = 78.828829
 ship/alignTime                               = 38.134683
 ship/hp                                      = 656250.000000
@@ -109,6 +106,4 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type                = Jump Portal Generator I
 high_1/state               = active
-high_1/capacitorPeakLoad   = 16.666667
-high_1/cycleTime           = 60000.000000
 high_1/consumptionQuantity = 250.000000
