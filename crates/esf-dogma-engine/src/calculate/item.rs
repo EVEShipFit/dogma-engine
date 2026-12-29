@@ -118,6 +118,9 @@ pub struct Attribute {
     pub effects: Vec<Effect>,
     /* Only filled when the calculation asks for sources. */
     pub sources: RefCell<Vec<Source>>,
+    /* True when Pass 1 populated the attribute on the item; false when Pass 2
+     * materialized it from the SDE default for a modifier. */
+    pub owned: bool,
 }
 
 #[derive(Debug)]
@@ -144,6 +147,14 @@ impl Attribute {
             value: Cell::new(None),
             effects: Vec::new(),
             sources: RefCell::new(Vec::new()),
+            owned: true,
+        }
+    }
+
+    pub fn unowned(value: f64) -> Attribute {
+        Attribute {
+            owned: false,
+            ..Attribute::new(value)
         }
     }
 }
