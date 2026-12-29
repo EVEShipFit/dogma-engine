@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
-use super::item::{Attribute, EffectOperator, Item, Modifier, NO_EFFECT, Origin};
+use super::item::{Attribute, EffectOperator, Item, Modifier, NO_EFFECT, NO_SOURCES, Origin};
 use super::output::{Source, SourceRef};
 use super::{Info, Objects, Pass};
 
@@ -53,6 +53,9 @@ const PENALTY_DENOMINATORS: [f64; 8] = [
 mod charge_reload;
 mod reactive_hardener;
 
+pub(super) const EFFECT_ADAPTIVE_ARMOR_HARDENER: i32 = reactive_hardener::ARMOR.effect_id;
+pub(super) const EFFECT_ADAPTIVE_SHIELD_HARDENER: i32 = reactive_hardener::SHIELD.effect_id;
+
 /* At or above 2^46, ulp(value) >= 2^-6 = 0.015625 > 2 * 0.005, so every f64 is
  * already closer to itself than to any other f64 after 2-decimal rounding. */
 const MAX_ROUNDABLE_TWO_DECIMALS: f64 = (1u64 << 46) as f64;
@@ -81,36 +84,73 @@ fn round_two_decimals(value: f64) -> f64 {
 
 pub struct PassThree {}
 
-/* Inline the common single-source case so most character-modified attributes
- * avoid allocating a Vec of contributing type ids. */
-#[derive(PartialEq, Eq)]
+/* Inline up to 4 contributing type ids so character-modified attributes avoid
+ * heap-allocating a Vec in the common multi-skill/implant case. */
+#[derive(Debug)]
 enum CharSources {
-    One(i32),
+    Inline { ids: [i32; 4], len: u8 },
     Many(Vec<i32>),
 }
 
 impl CharSources {
+    fn one(type_id: i32) -> Self {
+        CharSources::Inline {
+            ids: [type_id, 0, 0, 0],
+            len: 1,
+        }
+    }
+
+    fn as_slice(&self) -> &[i32] {
+        match self {
+            CharSources::Inline { ids, len } => &ids[..usize::from(*len)],
+            CharSources::Many(ids) => ids,
+        }
+    }
+
     fn push(&mut self, type_id: i32) {
         match self {
-            CharSources::One(first) => *self = CharSources::Many(vec![*first, type_id]),
+            CharSources::Inline { ids, len } => {
+                let count = usize::from(*len);
+                if count < ids.len() {
+                    ids[count] = type_id;
+                    *len += 1;
+                } else {
+                    let mut vec = Vec::with_capacity(8);
+                    vec.extend_from_slice(ids);
+                    vec.push(type_id);
+                    *self = CharSources::Many(vec);
+                }
+            }
             CharSources::Many(ids) => ids.push(type_id),
         }
     }
 }
 
+impl PartialEq for CharSources {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_slice() == other.as_slice()
+    }
+}
+
+impl Eq for CharSources {}
+
 /* Character skill and implant modifiers targeting the same selector are folded
  * together per operator; distinct selectors whose folded result carries the
  * exact same contributing sources and combined value collapse into one. */
 struct CharGroup {
+    id: u32,
     selector: Modifier,
     type_ids: CharSources,
     value: f64,
-    sources: Vec<Source>,
 }
 
 #[derive(Default)]
 struct Values {
     char_groups: Vec<CharGroup>,
+    /* Sources belonging to `char_groups`, tagged by `CharGroup::id`, kept in a
+     * single flat buffer to avoid a Vec allocation per CharGroup when
+     * `Options::sources` is enabled. */
+    char_sources: Vec<(u32, Option<Source>)>,
     unpenalized: Vec<(f64, u32)>,
     /* Penalized factors (`< 1.0` in `negative`, `>= 1.0` in `positive`),
      * paired with the index into the recorded sources to fill in the penalty once sorted. */
@@ -166,6 +206,7 @@ fn combine_char_value(operator: EffectOperator, high_is_good: bool, prev: f64, n
 impl Values {
     fn clear(&mut self) {
         self.char_groups.clear();
+        self.char_sources.clear();
         self.unpenalized.clear();
         self.positive.clear();
         self.negative.clear();
@@ -191,18 +232,18 @@ impl Values {
             group.type_ids.push(type_id);
             group.value = combine_char_value(operator, high_is_good, group.value, next);
             if let Some(source) = source {
-                group.sources.push(source);
+                self.char_sources.push((group.id, Some(source)));
             }
         } else {
-            let mut sources = Vec::new();
+            let id = self.char_groups.len() as u32;
             if let Some(source) = source {
-                sources.push(source);
+                self.char_sources.push((id, Some(source)));
             }
             self.char_groups.push(CharGroup {
+                id,
                 selector,
-                type_ids: CharSources::One(type_id),
+                type_ids: CharSources::one(type_id),
                 value: next,
-                sources,
             });
         }
     }
@@ -609,20 +650,20 @@ impl Attribute {
 
             values.dedup_char_groups();
 
-            if objects.sources {
-                let char_source_count: usize = values
-                    .char_groups
-                    .iter()
-                    .map(|group| group.sources.len())
-                    .sum();
+            if objects.sources && !values.char_sources.is_empty() {
+                let prev_len = sources.len();
+                for group in &values.char_groups {
+                    for (id, source) in &mut values.char_sources {
+                        if *id == group.id
+                            && let Some(source) = source.take()
+                        {
+                            sources.push(source);
+                        }
+                    }
+                }
+                let char_source_count = sources.len() - prev_len;
                 if char_source_count > 0 {
-                    sources.splice(
-                        op_source_start..op_source_start,
-                        values
-                            .char_groups
-                            .iter_mut()
-                            .flat_map(|group| group.sources.drain(..)),
-                    );
+                    sources[op_source_start..].rotate_right(char_source_count);
                     for (_, source_index) in
                         values.positive.iter_mut().chain(values.negative.iter_mut())
                     {
@@ -728,7 +769,12 @@ impl Attribute {
         scratch.put(values);
 
         if objects.sources {
-            self.set_sources(sources);
+            if sources.is_empty() {
+                self.set_sources_index(NO_SOURCES);
+            } else {
+                let index = objects.store_sources(self.sources_index(), sources);
+                self.set_sources_index(index);
+            }
         }
         current_value
     }
@@ -883,5 +929,24 @@ mod tests {
         /* Multi-item stacks divide by divisor^quantity across the full u32 range. */
         assert_eq!(apply_unpenalized_div(100.0, &[(2.0, 3)]), 12.5);
         assert_eq!(apply_unpenalized_div(100.0, &[(2.0, u32::MAX)]), 0.0);
+    }
+
+    #[test]
+    fn char_sources_inline_and_spill() {
+        let mut a = CharSources::one(10);
+        assert_eq!(a.as_slice(), &[10]);
+        for id in [20, 30, 40] {
+            a.push(id);
+        }
+        assert!(matches!(a, CharSources::Inline { len: 4, .. }));
+        assert_eq!(a.as_slice(), &[10, 20, 30, 40]);
+
+        let b = CharSources::Many(vec![10, 20, 30, 40]);
+        assert_eq!(a, b);
+
+        a.push(50);
+        assert!(matches!(a, CharSources::Many(_)));
+        assert_eq!(a.as_slice(), &[10, 20, 30, 40, 50]);
+        assert_ne!(a, b);
     }
 }

@@ -6,7 +6,7 @@ use serde::Serialize;
 use tsify::Tsify;
 
 use super::Objects;
-use super::item::{EffectOperator, Item, Object};
+use super::item::{EffectOperator, Item, NO_SOURCES, Object};
 use crate::fit::State;
 use crate::projection::{ProjectedBuff, Projection};
 use crate::validate::Violation;
@@ -152,7 +152,7 @@ impl SourceRef {
 }
 
 impl ItemResult {
-    fn new(item: Item) -> ItemResult {
+    fn new(item: Item, sources_pool: &mut [Vec<Source>]) -> ItemResult {
         ItemResult {
             attributes: item
                 .attributes
@@ -160,7 +160,12 @@ impl ItemResult {
                 .map(|(attribute_id, attribute)| {
                     let base = attribute.base_value;
                     let value = attribute.value().unwrap_or(base);
-                    let sources = attribute.take_sources();
+                    let idx = attribute.sources_index();
+                    let sources = if idx != NO_SOURCES {
+                        std::mem::take(&mut sources_pool[idx as usize])
+                    } else {
+                        Vec::new()
+                    };
                     (
                         attribute_id,
                         AttributeValue {
@@ -173,18 +178,27 @@ impl ItemResult {
                 .collect(),
             state: item.state.into(),
             max_state: item.max_state.into(),
-            charge: item.charge.map(|charge| Box::new(ItemResult::new(*charge))),
+            charge: item
+                .charge
+                .map(|charge| Box::new(ItemResult::new(*charge, sources_pool))),
         }
     }
 }
 
 impl Calculation {
     pub(super) fn new(objects: Objects, outgoing: Projection) -> Calculation {
+        let mut sources_pool = objects.sources_pool.into_inner();
         Calculation {
-            ship: ItemResult::new(objects.ship),
-            mode: objects.mode.map(ItemResult::new),
-            items: objects.items.into_iter().map(ItemResult::new).collect(),
-            character: ItemResult::new(objects.char),
+            ship: ItemResult::new(objects.ship, &mut sources_pool),
+            mode: objects
+                .mode
+                .map(|mode| ItemResult::new(mode, &mut sources_pool)),
+            items: objects
+                .items
+                .into_iter()
+                .map(|item| ItemResult::new(item, &mut sources_pool))
+                .collect(),
+            character: ItemResult::new(objects.char, &mut sources_pool),
             buffs: objects.buffs,
             outgoing,
             violations: None,

@@ -10,6 +10,7 @@ use super::item::{
     Attribute, Effect, EffectCategory, EffectOperator, Item, ItemState, Modifier, NO_EFFECT,
     Object, Origin, PackedObject,
 };
+use super::pass_3::{EFFECT_ADAPTIVE_ARMOR_HARDENER, EFFECT_ADAPTIVE_SHIELD_HARDENER};
 use super::{CATEGORY_SHIP, Info, Objects, Pass};
 use crate::fit::Slot;
 use crate::projection::ProjectedBuff;
@@ -330,8 +331,8 @@ struct RequiredSkills {
 }
 
 impl RequiredSkills {
-    fn contains(&self, skill_id: i32) -> bool {
-        self.ids[..usize::from(self.len)].contains(&skill_id)
+    fn as_slice(&self) -> &[i32] {
+        &self.ids[..usize::from(self.len)]
     }
 }
 
@@ -617,7 +618,7 @@ impl Item {
             self.finalize_states();
             return;
         }
-        self.collect_effects(info, origin, skip_ship_domain, effects);
+        self.collect_effects(info, origin, skip_ship_domain, effects, None);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -706,11 +707,20 @@ impl Item {
         origin: Object,
         skip_ship_domain: bool,
         effects: &mut Vec<Pass2Effect>,
+        reactive_flags: Option<&mut (bool, bool)>,
     ) {
         let is_rig = matches!(self.slot, Some(Slot::Rig(_)));
+        let mut reactive_flags = reactive_flags;
 
         for dogma_effect in info.get_dogma_effects(self.type_id).into_iter().flatten() {
             let effect_id = dogma_effect.effect_id();
+            if let Some(flags) = reactive_flags.as_deref_mut() {
+                if effect_id == EFFECT_ADAPTIVE_ARMOR_HARDENER {
+                    flags.0 = true;
+                } else if effect_id == EFFECT_ADAPTIVE_SHIELD_HARDENER {
+                    flags.1 = true;
+                }
+            }
             if let Some((meta, modifiers)) = info.get_dogma_effect_meta(effect_id) {
                 self.collect_effect_meta(
                     origin,
@@ -746,13 +756,13 @@ impl Pass for PassTwo {
         /* Collect all the effects in a single list. */
         objects
             .ship
-            .collect_effects(info, Object::Ship, false, &mut effects);
+            .collect_effects(info, Object::Ship, false, &mut effects, None);
         if let Some(mode) = &mut objects.mode {
-            mode.collect_effects(info, Object::Mode, false, &mut effects);
+            mode.collect_effects(info, Object::Mode, false, &mut effects, None);
         }
         objects
             .char
-            .collect_effects(info, Object::Char, false, &mut effects);
+            .collect_effects(info, Object::Char, false, &mut effects, None);
 
         /* Only a ship is the pilot's: implants and boosters plug into the
          * pilot, and skills reach the hull via the ship domain. A structure
@@ -765,6 +775,7 @@ impl Pass for PassTwo {
         for (index, skill) in objects.skills.iter_mut().enumerate() {
             skill.collect_skill_effects(info, Object::Skill(index as u32), !piloted, &mut effects);
         }
+        let mut reactive_flags = (false, false);
         for (index, item) in objects.items.iter_mut().enumerate() {
             if !piloted && item.is_on_char() {
                 item.state = ItemState::Passive;
@@ -775,11 +786,19 @@ impl Pass for PassTwo {
             }
 
             let index = index as u32;
-            item.collect_effects(info, Object::Item(index), false, &mut effects);
+            item.collect_effects(
+                info,
+                Object::Item(index),
+                false,
+                &mut effects,
+                Some(&mut reactive_flags),
+            );
             if let Some(charge) = &mut item.charge {
-                charge.collect_effects(info, Object::Charge(index), false, &mut effects);
+                charge.collect_effects(info, Object::Charge(index), false, &mut effects, None);
             }
         }
+        objects.has_reactive_armor = reactive_flags.0;
+        objects.has_reactive_shield = reactive_flags.1;
 
         /* Projected effects and buffs arrive after skills and fitted items, so
          * they cannot create unowned attributes on the hull or items before
@@ -808,33 +827,189 @@ pub(super) fn apply_buffs(info: &impl Info, objects: &mut Objects) {
     apply_effects(info, objects, effects);
 }
 
+fn matching_targets(table: &[(i32, PackedObject)], key: i32) -> &[(i32, PackedObject)] {
+    let start = table.partition_point(|&(entry_key, _)| entry_key < key);
+    let rest = &table[start..];
+    let count = rest
+        .iter()
+        .take_while(|&&(entry_key, _)| entry_key == key)
+        .count();
+    &rest[..count]
+}
+
 fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effect>) {
-    let mut ship_items: Vec<u32> = Vec::new();
+    let mut need_ship_loc = false;
+    let mut need_char_loc = false;
+    let mut need_ship_group = false;
+    let mut need_char_group = false;
+    let mut need_ship_skill = false;
+    let mut need_char_skill = false;
+    let mut need_owner_skill = false;
+
+    for effect in &effects {
+        match effect.modifier {
+            Modifier::ItemModifier => {}
+            Modifier::LocationModifier => match effect.target {
+                Object::Ship => need_ship_loc = true,
+                Object::Char => need_char_loc = true,
+                _ => {}
+            },
+            Modifier::LocationGroupModifier(_) => match effect.target {
+                Object::Ship => need_ship_group = true,
+                Object::Char => need_char_group = true,
+                _ => {}
+            },
+            Modifier::LocationRequiredSkillModifier(_) => {
+                if effect.target == Object::Char {
+                    need_char_skill = true;
+                } else {
+                    need_ship_skill = true;
+                }
+            }
+            Modifier::OwnerRequiredSkillModifier(_) => {
+                need_owner_skill = true;
+            }
+        }
+    }
+
+    let item_hint = objects.items.len().min(32);
+    let mut ship_items: Vec<u32> = if need_ship_loc {
+        Vec::with_capacity(item_hint)
+    } else {
+        Vec::new()
+    };
     let mut char_items: Vec<u32> = Vec::new();
-    let mut owner_items: Vec<u32> = Vec::new();
-    let mut item_skills: Vec<(RequiredSkills, RequiredSkills)> =
-        Vec::with_capacity(objects.items.len());
+    let mut ship_by_group: Vec<(i32, PackedObject)> = if need_ship_group {
+        Vec::with_capacity(item_hint + 1)
+    } else {
+        Vec::new()
+    };
+    let mut char_by_group: Vec<(i32, PackedObject)> = Vec::new();
+    let mut ship_by_skill: Vec<(i32, PackedObject)> = if need_ship_skill {
+        Vec::with_capacity(item_hint * 2)
+    } else {
+        Vec::new()
+    };
+    let mut char_by_skill: Vec<(i32, PackedObject)> = Vec::new();
+    let mut owner_by_skill: Vec<(i32, PackedObject)> = if need_owner_skill {
+        Vec::with_capacity(16)
+    } else {
+        Vec::new()
+    };
+
+    if need_ship_group {
+        ship_by_group.push((
+            objects.ship.group_id,
+            PackedObject::from_object(Object::Ship),
+        ));
+    }
+    if need_char_group {
+        char_by_group.reserve(1 + objects.skills.len());
+        char_by_group.push((
+            objects.char.group_id,
+            PackedObject::from_object(Object::Char),
+        ));
+        for (index, skill) in objects.skills.iter().enumerate() {
+            char_by_group.push((
+                skill.group_id,
+                PackedObject::from_object(Object::Skill(index as u32)),
+            ));
+        }
+    }
 
     for (index, item) in objects.items.iter().enumerate() {
         let index = index as u32;
         let in_ship = item.is_in_ship();
         let on_char = item.is_on_char();
         let owner_mod = item.is_owner_modifiable();
+
         if in_ship {
-            ship_items.push(index);
+            if need_ship_loc {
+                ship_items.push(index);
+            }
+            if need_ship_group {
+                ship_by_group.push((
+                    item.group_id,
+                    PackedObject::from_object(Object::Item(index)),
+                ));
+                if let Some(charge) = item.charge.as_deref() {
+                    ship_by_group.push((
+                        charge.group_id,
+                        PackedObject::from_object(Object::Charge(index)),
+                    ));
+                }
+            }
+            if need_ship_skill {
+                let target = PackedObject::from_object(Object::Item(index));
+                for &skill_id in item.required_skills().as_slice() {
+                    ship_by_skill.push((skill_id, target));
+                }
+            }
         }
+
         if on_char {
-            char_items.push(index);
+            if need_char_loc {
+                char_items.push(index);
+            }
+            if need_char_group {
+                char_by_group.push((
+                    item.group_id,
+                    PackedObject::from_object(Object::Item(index)),
+                ));
+            }
+            if need_char_skill {
+                let target = PackedObject::from_object(Object::Item(index));
+                for &skill_id in item.required_skills().as_slice() {
+                    char_by_skill.push((skill_id, target));
+                }
+            }
         }
-        if owner_mod || item.charge.is_some() {
-            owner_items.push(index);
+
+        if owner_mod && need_owner_skill {
+            let target = PackedObject::from_object(Object::Item(index));
+            for &skill_id in item.required_skills().as_slice() {
+                owner_by_skill.push((skill_id, target));
+            }
         }
-        if in_ship || on_char || owner_mod || item.charge.is_some() {
-            let charge_skills = item.charge.as_ref().map(|charge| charge.required_skills());
-            item_skills.push((item.required_skills(), charge_skills.unwrap_or_default()));
-        } else {
-            item_skills.push((RequiredSkills::default(), RequiredSkills::default()));
+
+        if let Some(charge) = item.charge.as_deref() {
+            let add_ship = in_ship && need_ship_skill;
+            let add_char = on_char && need_char_skill;
+            if add_ship || add_char || need_owner_skill {
+                let target = PackedObject::from_object(Object::Charge(index));
+                let charge_skills = charge.required_skills();
+                for &skill_id in charge_skills.as_slice() {
+                    if add_ship {
+                        ship_by_skill.push((skill_id, target));
+                    }
+                    if add_char {
+                        char_by_skill.push((skill_id, target));
+                    }
+                    if need_owner_skill {
+                        owner_by_skill.push((skill_id, target));
+                    }
+                }
+            }
         }
+    }
+
+    if need_ship_group {
+        ship_by_group.sort_unstable();
+    }
+    if need_char_group {
+        char_by_group.sort_unstable();
+    }
+    if need_ship_skill {
+        ship_by_skill.sort_unstable();
+        ship_by_skill.dedup();
+    }
+    if need_char_skill {
+        char_by_skill.sort_unstable();
+        char_by_skill.dedup();
+    }
+    if need_owner_skill {
+        owner_by_skill.sort_unstable();
+        owner_by_skill.dedup();
     }
 
     /* Depending on the modifier, move the effects to the correct attribute. */
@@ -906,66 +1081,78 @@ fn apply_effects(info: &impl Info, objects: &mut Objects, effects: Vec<Pass2Effe
                     },
                 );
             }
-            Modifier::LocationGroupModifier(group_id) => {
-                for_each_in_location(
-                    objects,
-                    effect.target,
-                    &ship_items,
-                    &char_items,
-                    |target, item, arena| {
-                        if item.group_id == group_id {
-                            item.add_effect(
-                                info,
-                                arena,
-                                target,
-                                effect.target_attribute_id,
-                                category_id,
-                                from_char,
-                                &effect,
-                            );
-                        }
-                    },
-                );
-            }
-            Modifier::OwnerRequiredSkillModifier(skill_type_id)
-            | Modifier::LocationRequiredSkillModifier(skill_type_id) => {
-                let location_only =
-                    matches!(effect.modifier, Modifier::LocationRequiredSkillModifier(_));
-                let indices: &[u32] = if !location_only {
-                    &owner_items
-                } else if effect.target == Object::Char {
-                    &char_items
-                } else {
-                    &ship_items
-                };
-
-                let arena = &mut objects.effects;
-                for &index in indices {
-                    let item = &mut objects.items[index as usize];
-                    let (skills, charge_skills) = &item_skills[index as usize];
-                    if skills.contains(skill_type_id)
-                        && (location_only || item.is_owner_modifiable())
-                        && item.owns_attribute(effect.target_attribute_id)
-                    {
+            Modifier::LocationGroupModifier(group_id) => match effect.target {
+                Object::Ship => {
+                    for &(_, packed) in matching_targets(&ship_by_group, group_id) {
+                        let target = packed.to_object();
+                        let (item, arena) = objects.get_mut_with_effects(target);
                         item.add_effect(
                             info,
                             arena,
-                            Object::Item(index),
+                            target,
                             effect.target_attribute_id,
                             category_id,
                             from_char,
                             &effect,
                         );
                     }
-
-                    if let Some(charge) = &mut item.charge
-                        && charge_skills.contains(skill_type_id)
-                        && charge.owns_attribute(effect.target_attribute_id)
-                    {
-                        charge.add_effect(
+                }
+                Object::Char => {
+                    for &(_, packed) in matching_targets(&char_by_group, group_id) {
+                        let target = packed.to_object();
+                        let (item, arena) = objects.get_mut_with_effects(target);
+                        item.add_effect(
                             info,
                             arena,
-                            Object::Charge(index),
+                            target,
+                            effect.target_attribute_id,
+                            category_id,
+                            from_char,
+                            &effect,
+                        );
+                    }
+                }
+                other => {
+                    for_each_in_location(
+                        objects,
+                        other,
+                        &ship_items,
+                        &char_items,
+                        |target, item, arena| {
+                            if item.group_id == group_id {
+                                item.add_effect(
+                                    info,
+                                    arena,
+                                    target,
+                                    effect.target_attribute_id,
+                                    category_id,
+                                    from_char,
+                                    &effect,
+                                );
+                            }
+                        },
+                    );
+                }
+            },
+            Modifier::OwnerRequiredSkillModifier(skill_type_id)
+            | Modifier::LocationRequiredSkillModifier(skill_type_id) => {
+                let table: &[(i32, PackedObject)] =
+                    if matches!(effect.modifier, Modifier::OwnerRequiredSkillModifier(_)) {
+                        &owner_by_skill
+                    } else if effect.target == Object::Char {
+                        &char_by_skill
+                    } else {
+                        &ship_by_skill
+                    };
+
+                for &(_, packed) in matching_targets(table, skill_type_id) {
+                    let target = packed.to_object();
+                    let (item, arena) = objects.get_mut_with_effects(target);
+                    if item.owns_attribute(effect.target_attribute_id) {
+                        item.add_effect(
+                            info,
+                            arena,
+                            target,
                             effect.target_attribute_id,
                             category_id,
                             from_char,
