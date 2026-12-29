@@ -88,6 +88,7 @@ const OBJECT_TAG_MASK: u32 = 7 << 29;
 pub struct PackedObject(u32);
 
 impl PackedObject {
+    #[inline]
     pub fn from_object(object: Object) -> Self {
         let raw = match object {
             Object::Ship => OBJECT_TAG_SHIP,
@@ -113,6 +114,7 @@ impl PackedObject {
         PackedObject(raw)
     }
 
+    #[inline]
     pub fn to_object(self) -> Object {
         let index = self.0 & OBJECT_INDEX_MASK;
         match self.0 & OBJECT_TAG_MASK {
@@ -241,12 +243,14 @@ impl AttributeMap {
         self.entries.reserve(additional);
     }
 
+    #[inline]
     pub fn contains_key(&self, id: i32) -> bool {
         self.entries
             .binary_search_by_key(&id, |attribute| attribute.id)
             .is_ok()
     }
 
+    #[inline]
     pub fn get(&self, id: i32) -> Option<&Attribute> {
         let index = self
             .entries
@@ -255,6 +259,16 @@ impl AttributeMap {
         Some(&self.entries[index])
     }
 
+    #[inline]
+    pub fn get_mut(&mut self, id: i32) -> Option<&mut Attribute> {
+        let index = self
+            .entries
+            .binary_search_by_key(&id, |attribute| attribute.id)
+            .ok()?;
+        Some(&mut self.entries[index])
+    }
+
+    #[inline]
     pub fn insert(&mut self, id: i32, mut attribute: Attribute) {
         attribute.id = id;
         if self.entries.last().is_none_or(|last| last.id < id) {
@@ -267,6 +281,7 @@ impl AttributeMap {
         }
     }
 
+    #[inline]
     pub fn or_insert_with(
         &mut self,
         id: i32,
@@ -525,6 +540,7 @@ impl From<ItemState> for State {
 }
 
 impl Item {
+    #[inline]
     pub fn is_module(&self) -> bool {
         matches!(
             self.slot,
@@ -535,33 +551,40 @@ impl Item {
     }
 
     /* Drones are owned by the character, but not located in the ship. */
+    #[inline]
     pub fn is_in_ship(&self) -> bool {
         self.is_module()
             || (matches!(self.slot, Some(Slot::Service(_))) && is_module_category(self.category_id))
     }
 
+    #[inline]
     pub fn is_drone(&self) -> bool {
         self.slot == Some(Slot::DroneBay) && self.category_id == CATEGORY_DRONE
     }
 
+    #[inline]
     pub fn is_fighter(&self) -> bool {
         matches!(self.slot, Some(Slot::FighterTube(_) | Slot::FighterBay))
             && self.category_id == CATEGORY_FIGHTER
     }
 
+    #[inline]
     pub fn is_implant(&self) -> bool {
         matches!(self.slot, Some(Slot::Implant(_))) && self.category_id == CATEGORY_IMPLANT
     }
 
+    #[inline]
     pub fn is_on_char(&self) -> bool {
         matches!(self.slot, Some(Slot::Implant(_) | Slot::Booster(_)))
             && self.category_id == CATEGORY_IMPLANT
     }
 
+    #[inline]
     pub fn is_owner_modifiable(&self) -> bool {
         self.is_fighter() || self.is_drone()
     }
 
+    #[inline]
     pub fn is_calculated(&self) -> bool {
         self.is_in_ship() || self.is_fighter() || self.is_on_char() || self.is_drone()
     }
