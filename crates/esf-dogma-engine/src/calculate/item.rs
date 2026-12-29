@@ -289,6 +289,22 @@ impl AttributeMap {
         }
     }
 
+    pub fn last_id(&self) -> Option<i32> {
+        self.entries.last().map(|entry| entry.id)
+    }
+
+    /// Copy base attribute values for Pass 1 deduplication of identical items.
+    /// Caller must ensure no effects or sources have been attached yet.
+    pub fn clone_base(&self) -> AttributeMap {
+        let mut entries = Vec::with_capacity(self.entries.len());
+        for attr in &self.entries {
+            let mut copy = Attribute::new(attr.base_value);
+            copy.id = attr.id;
+            entries.push(copy);
+        }
+        AttributeMap { entries }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (i32, &Attribute)> {
         self.entries
             .iter()
@@ -323,6 +339,7 @@ pub struct Item {
     pub charge: Option<Box<Item>>,
     pub state: ItemState,
     pub max_state: ItemState,
+    pub has_outgoing_effects: bool,
     pub attributes: AttributeMap,
     pub fighter_abilities: Option<BTreeSet<i32>>,
     pub booster_side_effects: BTreeSet<i32>,
@@ -572,6 +589,7 @@ impl Item {
             charge: None,
             state: ItemState::Active,
             max_state: ItemState::Active,
+            has_outgoing_effects: false,
             attributes: AttributeMap::new(),
             fighter_abilities: None,
             booster_side_effects: BTreeSet::new(),
@@ -579,10 +597,18 @@ impl Item {
     }
 
     pub fn new_fit(fit_item: &FitItem, r#type: Option<eve::Type<'_>>) -> Item {
+        Item::new_fit_ids(
+            fit_item,
+            r#type.map_or(0, |r#type| r#type.group_id()),
+            r#type.map_or(0, |r#type| r#type.category_id()),
+        )
+    }
+
+    pub fn new_fit_ids(fit_item: &FitItem, group_id: i32, category_id: i32) -> Item {
         let mut item = Item {
             type_id: fit_item.type_id,
-            group_id: r#type.map_or(0, |r#type| r#type.group_id()),
-            category_id: r#type.map_or(0, |r#type| r#type.category_id()),
+            group_id,
+            category_id,
             slot: Some(fit_item.slot),
             quantity: fit_item.quantity,
             charge: fit_item
@@ -591,6 +617,7 @@ impl Item {
                 .map(|charge| Box::new(Item::new_charge(charge.type_id))),
             state: fit_item.state.into(),
             max_state: ItemState::Passive,
+            has_outgoing_effects: false,
             attributes: AttributeMap::new(),
             fighter_abilities: fit_item.fighter_abilities.clone(),
             booster_side_effects: fit_item.booster_side_effects.clone(),
@@ -629,6 +656,7 @@ impl Item {
             charge: None,
             state: ItemState::Active,
             max_state: ItemState::Active,
+            has_outgoing_effects: false,
             attributes: AttributeMap::new(),
             fighter_abilities: None,
             booster_side_effects: BTreeSet::new(),

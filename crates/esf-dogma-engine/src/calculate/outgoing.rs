@@ -19,7 +19,17 @@ pub fn beacon(info: &impl Info, type_id: i32) -> Projection {
     item.set_attributes(info);
 
     /* A beacon aims everything it has: there is no ship under it to keep. */
-    let (mut projection, self_buffs) = collect(info, &item, ItemState::AlwaysOn, |_| true);
+    let mut projection = Projection::default();
+    let mut self_buffs = Vec::new();
+    collect(
+        info,
+        &item,
+        ItemState::AlwaysOn,
+        true,
+        |_| true,
+        &mut projection,
+        &mut self_buffs,
+    );
     projection.buffs = self_buffs;
     projection
 }
@@ -49,9 +59,15 @@ pub(super) fn outgoing(info: &impl Info, objects: &Objects) -> (Projection, Vec<
         .chain(active_items.map(|item| (item, item.state)))
         .chain(charges)
     {
-        let (item_projection, item_self_buffs) = collect(info, item, state, aims_at_target);
-        projection.extend(item_projection);
-        self_buffs.extend(item_self_buffs);
+        collect(
+            info,
+            item,
+            state,
+            item.has_outgoing_effects,
+            aims_at_target,
+            &mut projection,
+            &mut self_buffs,
+        );
     }
 
     (projection, self_buffs)
@@ -79,18 +95,20 @@ fn aims_at_target(effect: &eve::DogmaEffect) -> bool {
         .any(|buff| buff.domain() == eve::BuffDomain::Target)
 }
 
-fn effect_runs(
+fn effect_runs_fields(
     item: &Item,
     state: ItemState,
-    type_dogma_effect: &eve::TypeDogmaEffect,
-    effect: &eve::DogmaEffect,
+    effect_id: i32,
+    is_default: bool,
+    effect_category: eve::EffectCategory,
+    fitting_usage_chance_attribute_id: i32,
 ) -> bool {
     if item.quantity == 0 {
         return false;
     }
 
     let is_rig = matches!(item.slot, Some(Slot::Rig(_)));
-    let category = match get_effect_category(effect.effect_category()) {
+    let category = match get_effect_category(effect_category) {
         /* A rig can be taken offline; then it does nothing. */
         EffectCategory::Passive if is_rig => EffectCategory::Online,
         category => category,
@@ -101,8 +119,8 @@ fn effect_runs(
 
     if item.is_fighter() && category != EffectCategory::Passive {
         let used = match &item.fighter_abilities {
-            Some(abilities) => abilities.contains(&type_dogma_effect.effect_id()),
-            None => type_dogma_effect.is_default(),
+            Some(abilities) => abilities.contains(&effect_id),
+            None => is_default,
         };
         if !used {
             return false;
@@ -110,39 +128,74 @@ fn effect_runs(
     }
 
     state == ItemState::AlwaysOn
-        || effect.fitting_usage_chance_attribute_id() == 0
-        || item
-            .booster_side_effects
-            .contains(&type_dogma_effect.effect_id())
+        || fitting_usage_chance_attribute_id == 0
+        || item.booster_side_effects.contains(&effect_id)
 }
 
 fn collect(
     info: &impl Info,
     item: &Item,
     state: ItemState,
+    check_effects: bool,
     aims: impl Fn(&eve::DogmaEffect) -> bool,
-) -> (Projection, Vec<ProjectedBuff>) {
-    let mut projection = Projection::default();
-    let mut self_buffs = Vec::new();
-
-    if item.quantity > 0 && state.is_active() {
-        for (id, value) in ATTRIBUTE_WARFARE_BUFFS
-            .map(|(id, value)| (item.value_of(id) as i32, item.value_of(value)))
-        {
-            if id != 0 && value != 0.0 {
-                let buff = ProjectedBuff { id, value };
-                projection.buffs.push(buff);
-                self_buffs.push(buff);
+    projection: &mut Projection,
+    self_buffs: &mut Vec<ProjectedBuff>,
+) {
+    /* Earliest warfareBuff id is 2468; skip all four lookups when the item's
+     * highest attribute id is below that. */
+    if item.quantity > 0
+        && state.is_active()
+        && item
+            .attributes
+            .last_id()
+            .is_some_and(|last| last >= ATTRIBUTE_WARFARE_BUFFS[0].0)
+    {
+        for (id_attr, value_attr) in ATTRIBUTE_WARFARE_BUFFS {
+            let id = item.value_of(id_attr) as i32;
+            if id != 0 {
+                let value = item.value_of(value_attr);
+                if value != 0.0 {
+                    let buff = ProjectedBuff { id, value };
+                    projection.buffs.push(buff);
+                    self_buffs.push(buff);
+                }
             }
         }
     }
 
+    if !check_effects {
+        return;
+    }
+
     for type_dogma_effect in info.get_dogma_effects(item.type_id).into_iter().flatten() {
         let effect_id = type_dogma_effect.effect_id();
+        if let Some((meta, _)) = info.get_dogma_effect_meta(effect_id) {
+            if !effect_runs_fields(
+                item,
+                state,
+                effect_id,
+                type_dogma_effect.is_default(),
+                meta.effect_category,
+                meta.fitting_usage_chance_attribute_id,
+            ) {
+                continue;
+            }
+            if state != ItemState::AlwaysOn && !meta.has_buffs && !meta.aims_at_target {
+                continue;
+            }
+        }
+
         let Some(effect) = info.get_dogma_effect(effect_id) else {
             continue;
         };
-        if !effect_runs(item, state, type_dogma_effect, &effect) {
+        if !effect_runs_fields(
+            item,
+            state,
+            effect_id,
+            type_dogma_effect.is_default(),
+            effect.effect_category(),
+            effect.fitting_usage_chance_attribute_id(),
+        ) {
             continue;
         }
 
@@ -175,8 +228,6 @@ fn collect(
             });
         }
     }
-
-    (projection, self_buffs)
 }
 
 /* Everything relevant to calculate the effect's strength:
