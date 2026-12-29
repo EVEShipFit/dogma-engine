@@ -25,7 +25,34 @@ Kestrel "Near-peak capacitor depletion"
 PL-0 Scoped Cargo Scanner
 "#;
 
+/* Initial tick draws 30 + 33.75 + 54 + 20 + 80 + 26 = 243.75 GJ against
+ * 243.75 GJ capacity (325 GJ base reduced 25% by the microwarpdrive).
+ * Round-tripping the assault damage control's 26 GJ through capacitorPeakLoad
+ * at 158,775 ms cycle time drops 1 ULP and misses depletion at t = 0. */
+const EXACT_INITIAL_DEPLETION: &str = r#"%esf/1
+Jaguar "Exact initial capacitor depletion"
+
+Small EMP Smartbomb I
+
+5MN Microwarpdrive I
+Medium Shield Booster I
+Thermal Shield Hardener I
+
+2x Small Armor Repairer I
+FFR Enduring Assault Damage Control
+"#;
+
+/* A remote capacitor transmitter carries powerTransferAmount for its target
+ * while draining its own capacitorNeed; only nosferatus credit themselves. */
+const REMOTE_CAPACITOR_TRANSMITTER: &str = r#"%esf/1
+Rifter "Remote capacitor transmitter drain"
+
+2x Small Remote Capacitor Transmitter II
+"#;
+
 regression! {
     stable = STABLE, skills: all(0).with("Capacitor Systems Operation", 3).with("Capacitor Management", 3);
     near_peak_depletes = NEAR_PEAK_DEPLETES, skills: none();
+    exact_initial_depletion = EXACT_INITIAL_DEPLETION, skills: all(5).with("Capacitor Management", 0);
+    remote_capacitor_transmitter = REMOTE_CAPACITOR_TRANSMITTER, skills: all(5);
 }

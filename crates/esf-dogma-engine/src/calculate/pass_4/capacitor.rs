@@ -1,7 +1,8 @@
 use esf_data::Info;
 
 use super::super::Objects;
-use super::super::item::Item;
+use super::super::attribute_ids::ATTRIBUTE_CAPACITOR_NEED_ID;
+use super::super::item::{EffectOperator, Item, Origin};
 
 const EFFECT_POWER_BOOSTER: i32 = 48;
 /* Margin below peak recharge where discrete module ticks can still drain the capacitor dry. */
@@ -31,6 +32,49 @@ fn has_effect(info: &impl Info, type_id: i32, effect_id: i32) -> bool {
         .into_iter()
         .flatten()
         .any(|effect| effect.effect_id() == effect_id)
+}
+
+/* Read per-cycle capacitor drain directly from the underlying attributes
+ * instead of multiplying `capacitorPeakLoad` back by `cycleTime / 1000.0`,
+ * which loses precision on non-power-of-two cycle times. Only subtract
+ * `powerTransferAmount` when it actually reduces the module's own
+ * `capacitorPeakLoad` (energy nosferatus), not when it transfers capacitor
+ * to a remote target (remote capacitor transmitters). */
+fn per_cycle_capacitor_need(
+    item: &Item,
+    attr_capacitor_peak_load_id: i32,
+    attr_power_transfer_amount_id: Option<i32>,
+    capacitor_peak_load: f64,
+    duration: f64,
+) -> f64 {
+    let cap_need = value_of(item, Some(ATTRIBUTE_CAPACITOR_NEED_ID));
+    let subtracts_transfer = attr_power_transfer_amount_id.is_some_and(|transfer_id| {
+        item.attributes
+            .get(&attr_capacitor_peak_load_id)
+            .is_some_and(|attribute| {
+                attribute.effects.iter().any(|effect| {
+                    effect.operator == EffectOperator::ModSub
+                        && matches!(
+                            effect.origin,
+                            Origin::Effect {
+                                source_category,
+                                attribute_id,
+                                ..
+                            } if attribute_id == transfer_id && source_category.runs_at(item.state)
+                        )
+                })
+            })
+    });
+    let cap_income = subtracts_transfer
+        .then(|| value_of(item, attr_power_transfer_amount_id))
+        .flatten();
+
+    match (cap_need, cap_income) {
+        (Some(need), Some(income)) => need - income,
+        (Some(need), None) => need,
+        (None, Some(income)) => -income,
+        (None, None) => capacitor_peak_load * duration / 1000.0,
+    }
 }
 
 pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) {
@@ -92,6 +136,7 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
         let attr_charge_amount_id = info.attribute_name_to_id("chargeAmount");
         let attr_charge_rate_id = info.attribute_name_to_id("chargeRate");
         let attr_reload_time_id = info.attribute_name_to_id("reloadTime");
+        let attr_power_transfer_amount_id = info.attribute_name_to_id("powerTransferAmount");
 
         /* Find all modules consuming or bringing in capacitor. */
         let mut modules = Vec::new();
@@ -169,8 +214,16 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 continue;
             }
 
+            let per_cycle_need = per_cycle_capacitor_need(
+                item,
+                attr_capacitor_peak_load_id,
+                attr_power_transfer_amount_id,
+                capacitor_peak_load,
+                duration,
+            );
+
             modules.push(Module {
-                capacitor_need: capacitor_peak_load * duration / 1000.0 * item.quantity as f64,
+                capacitor_need: per_cycle_need * item.quantity as f64,
                 duration,
                 time_next: 0.0,
                 reload: None,
