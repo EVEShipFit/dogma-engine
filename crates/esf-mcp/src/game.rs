@@ -337,7 +337,7 @@ impl Game {
             UNIT_MILLISECONDS => value / 1000.0,
             UNIT_INVERSE_ABSOLUTE_PERCENT | UNIT_INVERSED_MODIFIER_PERCENT => (1.0 - value) * 100.0,
             UNIT_MODIFIER_PERCENT => (value - 1.0) * 100.0,
-            UNIT_ABSOLUTE_PERCENT if attribute_id > 0 => value * 100.0,
+            UNIT_ABSOLUTE_PERCENT => value * 100.0,
             _ => value,
         };
         (round(shown), unit)
@@ -366,11 +366,9 @@ impl Game {
     }
 
     pub(crate) fn attribute_published(&self, attribute_id: i32) -> bool {
-        attribute_id < 0
-            || self
-                .sde
-                .get_dogma_attribute(attribute_id)
-                .is_some_and(|attribute| attribute.published())
+        self.sde
+            .get_dogma_attribute(attribute_id)
+            .is_some_and(|attribute| attribute.published())
     }
 
     pub(crate) fn attribute_display_name(&self, attribute_id: i32) -> Option<&str> {

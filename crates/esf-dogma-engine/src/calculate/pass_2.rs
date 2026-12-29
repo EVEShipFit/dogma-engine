@@ -313,21 +313,15 @@ impl Item {
             Attribute::unowned(attr.map_or(0.0, |attr| attr.default_value_f64()))
         });
 
-        /* EVE attributes (positive ids) deduplicate incoming modifiers per
-         * operator by source attribute (and target selector for skills and
-         * implants), so the same entry applies at most once. When two effects
-         * on the same source share a key, keep the one that runs at the lowest
-         * item state.
-         * Synthetic attributes added by sde-patched (negative ids) encode
-         * formulas as modifier sequences and may legitimately repeat a
-         * constant (e.g. alignTime dividing by thousand twice). */
-        if attribute_id > 0
-            && let Some(existing) = attribute.effects.iter_mut().find(|existing| {
-                existing.operator == effect.operator
-                    && existing.selector == selector
-                    && same_modifier_source(existing.origin, effect.origin)
-            })
-        {
+        /* Deduplicate incoming modifiers per operator by source attribute (and
+         * target selector for skills and implants), so the same entry applies
+         * at most once. When two effects on the same source share a key, keep
+         * the one that runs at the lowest item state. */
+        if let Some(existing) = attribute.effects.iter_mut().find(|existing| {
+            existing.operator == effect.operator
+                && existing.selector == selector
+                && same_modifier_source(existing.origin, effect.origin)
+        }) {
             if let (
                 Origin::Effect {
                     source_category: existing_category,
