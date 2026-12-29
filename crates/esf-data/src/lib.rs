@@ -19,7 +19,9 @@ pub use fold::{fold_case, fold_char};
 pub use info::{
     DogmaAttributeMeta, DogmaEffectMeta, DogmaModifier, Info, InfoEsf, InfoExport, InfoName,
 };
-pub use sde::{InfoNameSde, MIN_SDE_VERSION, Names, Sde, SkillData, SkillIndex, eve};
+pub use sde::{
+    InfoNameSde, MIN_SDE_VERSION, Names, Sde, SkillData, SkillIndex, SkillModifier, eve,
+};
 
 /// The traits hand out flatbuffers types; implementing them needs this exact
 /// version.

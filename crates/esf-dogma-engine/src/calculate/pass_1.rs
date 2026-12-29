@@ -356,11 +356,13 @@ impl PassOne {
                     &mut candidates,
                 );
                 objects.skills.reserve(candidates.len());
+                let mut skill_cursor = 0usize;
                 for skill_id in candidates {
                     let Some(&skill_level) = fit.character.skills.get(&skill_id) else {
                         continue;
                     };
-                    let Some(data) = skill_index.skill_data(skill_id) else {
+                    let Some(data) = skill_index.skill_data_from(skill_id, &mut skill_cursor)
+                    else {
                         continue;
                     };
                     let mut skill = Item::new_fake(skill_id);

@@ -8,7 +8,31 @@ const ATTRIBUTE_CAPACITY_ID: i32 = 38;
 const ATTRIBUTE_VOLUME_ID: i32 = 161;
 const ATTRIBUTE_RADIUS_ID: i32 = 162;
 
-/// Pre-decoded attributes and effect ids for one skill type.
+/// One pre-decoded modifier belonging to a skill's dogma effect, with
+/// `skill_type_id == -1` already resolved to the owning skill's type id.
+#[derive(Debug, Clone, Copy)]
+pub struct SkillModifier {
+    /// The dogma effect carrying this modifier.
+    pub effect_id: i32,
+    /// The effect's category.
+    pub effect_category: eve::EffectCategory,
+    /// Domain the modifier targets.
+    pub domain: eve::ModifierDomain,
+    /// How the modifier selects targets.
+    pub func: eve::ModifierFunc,
+    /// Arithmetic operation applied by the modifier.
+    pub operation: eve::ModifierOperation,
+    /// Required skill type id (already resolved when the SDE stores `-1`).
+    pub skill_type_id: i32,
+    /// Target group id for `LocationGroupModifier`.
+    pub group_id: i32,
+    /// Attribute on the skill providing the modifier strength.
+    pub modifying_attribute_id: i32,
+    /// Attribute on the target being modified.
+    pub modified_attribute_id: i32,
+}
+
+/// Pre-decoded attributes, effect ids, and modifiers for one skill type.
 #[derive(Debug, Clone, Copy)]
 pub struct SkillData<'a> {
     /// The skill's group id.
@@ -20,6 +44,8 @@ pub struct SkillData<'a> {
     pub attributes: &'a [(i32, f64)],
     /// Effect ids carried by this skill.
     pub effect_ids: &'a [i32],
+    /// Pre-decoded modifiers across all applicable effects of this skill.
+    pub modifiers: &'a [SkillModifier],
 }
 
 #[derive(Clone, Copy)]
@@ -29,6 +55,8 @@ struct SkillMeta {
     attrs_len: u16,
     effects_start: u16,
     effects_len: u8,
+    modifiers_start: u32,
+    modifiers_len: u16,
 }
 
 const REQUIRED_SKILL_ATTRS: [(&str, &str); 6] = [
@@ -69,6 +97,8 @@ pub struct SkillIndex {
     skill_attrs: Vec<(i32, f64)>,
     /// Flat effect id table for all skills.
     skill_effect_ids: Vec<i32>,
+    /// Flat pre-decoded modifier table for all skills.
+    skill_modifiers: Vec<SkillModifier>,
 }
 
 fn sort_dedup<T: Ord>(list: &mut Vec<T>) {
@@ -142,6 +172,7 @@ impl SkillIndex {
         let mut skill_meta = Vec::new();
         let mut skill_attrs = Vec::new();
         let mut skill_effect_ids = Vec::new();
+        let mut skill_modifiers = Vec::new();
         let mut scratch_attrs: Vec<(i32, f64)> = Vec::new();
         let mut referenced_attrs: Vec<i32> = Vec::new();
 
@@ -197,6 +228,7 @@ impl SkillIndex {
             }
 
             let effects_start = skill_effect_ids.len() as u16;
+            let modifiers_start = skill_modifiers.len() as u32;
             referenced_attrs.clear();
             /* Index modifier targets and collect referenced skill attributes. */
             for dogma_effect in r#type.dogma_effects().into_iter().flatten() {
@@ -205,6 +237,8 @@ impl SkillIndex {
                 let Some(effect) = sde.get_dogma_effect(effect_id) else {
                     continue;
                 };
+                let effect_category = effect.effect_category();
+                let record_modifiers = effect.fitting_usage_chance_attribute_id() == 0;
                 for modifier in effect.modifiers().into_iter().flatten() {
                     if modifier.operation() == eve::ModifierOperation(9) {
                         continue;
@@ -224,8 +258,28 @@ impl SkillIndex {
                         -1 => skill_id,
                         id => id,
                     };
+                    let func = modifier.func();
+                    if record_modifiers
+                        && func != eve::ModifierFunc::EffectStopper
+                        && !matches!(
+                            domain,
+                            eve::ModifierDomain::Target | eve::ModifierDomain::TargetID
+                        )
+                    {
+                        skill_modifiers.push(SkillModifier {
+                            effect_id,
+                            effect_category,
+                            domain,
+                            func,
+                            operation: modifier.operation(),
+                            skill_type_id: req_skill,
+                            group_id: modifier.group_id(),
+                            modifying_attribute_id: modifying,
+                            modified_attribute_id: modifier.modified_attribute_id(),
+                        });
+                    }
 
-                    match modifier.func() {
+                    match func {
                         eve::ModifierFunc::EffectStopper => {}
                         eve::ModifierFunc::ItemModifier => match domain {
                             eve::ModifierDomain::CharID => always.push(skill_id),
@@ -342,12 +396,15 @@ impl SkillIndex {
             prereq_spans.push((span_start, span_len));
 
             let effects_len = (skill_effect_ids.len() - usize::from(effects_start)) as u8;
+            let modifiers_len = (skill_modifiers.len() as u32 - modifiers_start) as u16;
             skill_meta.push(SkillMeta {
                 group_id: r#type.group_id(),
                 attrs_start,
                 attrs_len,
                 effects_start,
                 effects_len,
+                modifiers_start,
+                modifiers_len,
             });
         }
 
@@ -368,6 +425,7 @@ impl SkillIndex {
         skill_meta.shrink_to_fit();
         skill_attrs.shrink_to_fit();
         skill_effect_ids.shrink_to_fit();
+        skill_modifiers.shrink_to_fit();
 
         SkillIndex {
             always,
@@ -387,6 +445,7 @@ impl SkillIndex {
             skill_meta,
             skill_attrs,
             skill_effect_ids,
+            skill_modifiers,
         }
     }
 
@@ -477,20 +536,51 @@ impl SkillIndex {
         Some(&self.prereq_entries[start..start + usize::from(len)])
     }
 
-    /// Pre-decoded attributes and effect ids for `skill_id`.
     #[inline]
-    pub fn skill_data(&self, skill_id: i32) -> Option<SkillData<'_>> {
-        let index = self.skill_ids.binary_search(&skill_id).ok()?;
+    fn skill_data_at(&self, index: usize) -> SkillData<'_> {
         let meta = self.skill_meta[index];
         let attrs_start = meta.attrs_start as usize;
         let effects_start = usize::from(meta.effects_start);
-        Some(SkillData {
+        let modifiers_start = meta.modifiers_start as usize;
+        SkillData {
             group_id: meta.group_id,
             category_id: CATEGORY_SKILL,
             attributes: &self.skill_attrs[attrs_start..attrs_start + usize::from(meta.attrs_len)],
             effect_ids: &self.skill_effect_ids
                 [effects_start..effects_start + usize::from(meta.effects_len)],
-        })
+            modifiers: &self.skill_modifiers
+                [modifiers_start..modifiers_start + usize::from(meta.modifiers_len)],
+        }
+    }
+
+    /// Pre-decoded attributes, effect ids, and modifiers for `skill_id`.
+    #[inline]
+    pub fn skill_data(&self, skill_id: i32) -> Option<SkillData<'_>> {
+        let index = self.skill_ids.binary_search(&skill_id).ok()?;
+        Some(self.skill_data_at(index))
+    }
+
+    /// Pre-decoded data for `skill_id`, advancing `cursor` linearly when
+    /// queried in ascending `skill_id` order and falling back to binary search
+    /// otherwise.
+    #[inline]
+    pub fn skill_data_from(&self, skill_id: i32, cursor: &mut usize) -> Option<SkillData<'_>> {
+        let mut index = *cursor;
+        let ids = &self.skill_ids;
+        if index < ids.len() && ids[index] <= skill_id {
+            while index < ids.len() && ids[index] < skill_id {
+                index += 1;
+            }
+            *cursor = index;
+            if index < ids.len() && ids[index] == skill_id {
+                *cursor = index + 1;
+                return Some(self.skill_data_at(index));
+            }
+            return None;
+        }
+        let index = ids.binary_search(&skill_id).ok()?;
+        *cursor = index + 1;
+        Some(self.skill_data_at(index))
     }
 }
 

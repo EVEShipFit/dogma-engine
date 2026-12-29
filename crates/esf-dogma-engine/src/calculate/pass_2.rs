@@ -621,41 +621,49 @@ impl Item {
         info: &impl Info,
         origin: Object,
         skip_ship_domain: bool,
+        skill_cursor: &mut usize,
         effects: &mut Vec<Pass2Effect>,
     ) {
         if let Some(skill_data) = info
             .skill_index()
-            .and_then(|index| index.skill_data(self.type_id))
+            .and_then(|index| index.skill_data_from(self.type_id, skill_cursor))
         {
-            for &effect_id in skill_data.effect_ids {
-                if let Some((meta, modifiers)) = info.get_dogma_effect_meta(effect_id) {
-                    self.collect_effect_meta(
-                        origin,
-                        effect_id,
-                        false,
-                        false,
-                        true,
-                        true,
-                        skip_ship_domain,
-                        meta,
-                        modifiers,
-                        effects,
-                    );
-                } else if let Some(type_dogma_effect) = info.get_dogma_effect(effect_id) {
-                    self.collect_effect_table(
-                        origin,
-                        effect_id,
-                        false,
-                        false,
-                        true,
-                        true,
-                        skip_ship_domain,
-                        type_dogma_effect,
-                        effects,
-                    );
+            let packed_origin = PackedObject::from_object(origin);
+            for modifier in skill_data.modifiers {
+                if skip_ship_domain && modifier.domain == eve::ModifierDomain::ShipID {
+                    continue;
                 }
+                let Some(target) = get_target_object(modifier.domain, origin) else {
+                    continue;
+                };
+                let Some(effect_modifier) =
+                    get_modifier_func(modifier.func, modifier.skill_type_id, modifier.group_id)
+                else {
+                    continue;
+                };
+                let Some(operator) = get_effect_operator(modifier.operation) else {
+                    continue;
+                };
+                effects.push(Pass2Effect {
+                    origin: Origin::Effect {
+                        effect_id: modifier.effect_id,
+                        source: packed_origin,
+                        source_category: get_effect_category(modifier.effect_category),
+                        attribute_id: modifier.modifying_attribute_id,
+                    },
+                    modifier: effect_modifier,
+                    operator,
+                    exempt_penalty: true,
+                    from_char: true,
+                    source_quantity: 1,
+                    target,
+                    target_attribute_id: modifier.modified_attribute_id,
+                    resistance: None,
+                });
             }
-            self.finalize_states();
+            /* Skills are created via `Item::new_fake` already in
+             * `ItemState::Active` with `max_state == Active`, so
+             * `finalize_states` is a no-op for them. */
             return;
         }
         self.collect_effects(info, origin, skip_ship_domain, effects, None);
@@ -822,8 +830,15 @@ impl Pass for PassTwo {
 
         /* Collect skills before items so character skills consistently precede
          * implants, boosters, rigs, and modules. */
+        let mut skill_cursor = 0usize;
         for (index, skill) in objects.skills.iter_mut().enumerate() {
-            skill.collect_skill_effects(info, Object::Skill(index as u32), !piloted, &mut effects);
+            skill.collect_skill_effects(
+                info,
+                Object::Skill(index as u32),
+                !piloted,
+                &mut skill_cursor,
+                &mut effects,
+            );
         }
         let mut reactive_flags = (false, false);
         for (index, item) in objects.items.iter_mut().enumerate() {
