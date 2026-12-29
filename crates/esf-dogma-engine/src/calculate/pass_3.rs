@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator;
 
 use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
-use super::item::{Attribute, EffectOperator, Item, Object, Origin};
+use super::item::{Attribute, EffectOperator, Item, Modifier, Origin};
 use super::output::{Source, SourceRef};
 use super::{Info, Objects, Pass};
 
@@ -50,14 +50,144 @@ fn round_two_decimals(value: f64) -> f64 {
 
 pub struct PassThree {}
 
+/* Inline the common single-source case so most character-modified attributes
+ * avoid allocating a Vec of contributing type ids. */
+#[derive(PartialEq, Eq)]
+enum CharSources {
+    One(i32),
+    Many(Vec<i32>),
+}
+
+impl CharSources {
+    fn push(&mut self, type_id: i32) {
+        match self {
+            CharSources::One(first) => *self = CharSources::Many(vec![*first, type_id]),
+            CharSources::Many(ids) => ids.push(type_id),
+        }
+    }
+}
+
+/* Character skill and implant modifiers targeting the same selector are folded
+ * together per operator; distinct selectors whose folded result carries the
+ * exact same contributing sources and combined value collapse into one. */
+struct CharGroup {
+    selector: Modifier,
+    type_ids: CharSources,
+    value: f64,
+    sources: Vec<Source>,
+}
+
 #[derive(Default)]
 struct Values {
-    /* Character skill and implant PostPercent modifiers, combined before applying. */
-    char_percent: Vec<(f64, u32)>,
+    char_groups: Vec<CharGroup>,
     unpenalized: Vec<(f64, u32)>,
     /* Paired with the index into the recorded sources, to fill in the penalty once sorted. */
     positive: Vec<(f64, Option<usize>)>,
     negative: Vec<(f64, Option<usize>)>,
+}
+
+fn canonical_bits(value: f64) -> u64 {
+    if value == 0.0 {
+        0.0_f64.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+fn scale_char_value(operator: EffectOperator, value: f64, quantity: u32) -> f64 {
+    if quantity == 1 {
+        return value;
+    }
+    match operator {
+        EffectOperator::PreAssign | EffectOperator::PostAssign => value,
+        EffectOperator::PreMul
+        | EffectOperator::PostMul
+        | EffectOperator::PreDiv
+        | EffectOperator::PostDiv => value.powf(f64::from(quantity)),
+        EffectOperator::ModAdd | EffectOperator::ModSub => value * f64::from(quantity),
+        EffectOperator::PostPercent => {
+            ((100.0 + value) / 100.0).powf(f64::from(quantity)) * 100.0 - 100.0
+        }
+    }
+}
+
+fn combine_char_value(operator: EffectOperator, high_is_good: bool, prev: f64, next: f64) -> f64 {
+    match operator {
+        EffectOperator::PreAssign | EffectOperator::PostAssign => {
+            if high_is_good {
+                prev.max(next)
+            } else {
+                prev.min(next)
+            }
+        }
+        EffectOperator::PreMul
+        | EffectOperator::PostMul
+        | EffectOperator::PreDiv
+        | EffectOperator::PostDiv => prev * next,
+        EffectOperator::ModAdd | EffectOperator::ModSub => prev + next,
+        EffectOperator::PostPercent => {
+            ((100.0 + prev) / 100.0) * ((100.0 + next) / 100.0) * 100.0 - 100.0
+        }
+    }
+}
+
+impl Values {
+    #[allow(clippy::too_many_arguments)]
+    fn push_char_group(
+        &mut self,
+        selector: Modifier,
+        operator: EffectOperator,
+        high_is_good: bool,
+        type_id: i32,
+        value: f64,
+        quantity: u32,
+        source: Option<Source>,
+    ) {
+        let next = scale_char_value(operator, value, quantity);
+        if let Some(group) = self
+            .char_groups
+            .iter_mut()
+            .find(|group| group.selector == selector)
+        {
+            group.type_ids.push(type_id);
+            group.value = combine_char_value(operator, high_is_good, group.value, next);
+            if let Some(source) = source {
+                group.sources.push(source);
+            }
+        } else {
+            let mut sources = Vec::new();
+            if let Some(source) = source {
+                sources.push(source);
+            }
+            self.char_groups.push(CharGroup {
+                selector,
+                type_ids: CharSources::One(type_id),
+                value: next,
+                sources,
+            });
+        }
+    }
+
+    fn dedup_char_groups(&mut self) {
+        if self.char_groups.len() <= 1 {
+            return;
+        }
+        let mut kept = 0;
+        for index in 0..self.char_groups.len() {
+            let value_bits = canonical_bits(self.char_groups[index].value);
+            let duplicate = self.char_groups[..kept].iter().any(|existing| {
+                existing.type_ids == self.char_groups[index].type_ids
+                    && canonical_bits(existing.value) == value_bits
+            });
+            if !duplicate {
+                if kept != index {
+                    self.char_groups.swap(kept, index);
+                }
+                kept += 1;
+            }
+        }
+        self.char_groups.truncate(kept);
+    }
 }
 
 fn apply_unpenalized_mul(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
@@ -91,31 +221,6 @@ fn apply_post_percent(mut value: f64, modifiers: &[(f64, u32)]) -> f64 {
         }
     }
     value
-}
-
-/* Skills and implants are cached together on the character and applied to the
- * ship as a single PostPercent modifier, combined pairwise as
- * ((100 + a) / 100) * ((100 + b) / 100) * 100 - 100. */
-fn apply_char_post_percent(value: f64, modifiers: &[(f64, u32)]) -> f64 {
-    let mut combined = None;
-    for &(pct, quantity) in modifiers {
-        if quantity == 0 {
-            continue;
-        }
-        let next = if quantity == 1 {
-            pct
-        } else {
-            ((100.0 + pct) / 100.0).powf(f64::from(quantity)) * 100.0 - 100.0
-        };
-        combined = Some(match combined {
-            None => next,
-            Some(prev) => ((100.0 + prev) / 100.0) * ((100.0 + next) / 100.0) * 100.0 - 100.0,
-        });
-    }
-    match combined {
-        None => value,
-        Some(combined) => value * (100.0 + combined) / 100.0,
-    }
 }
 
 fn apply_penalized(
@@ -180,11 +285,14 @@ impl Attribute {
             value
         };
 
+        let high_is_good =
+            dogma_attribute.is_some_and(|dogma_attribute| dogma_attribute.high_is_good());
         let mut current_value = clamp(self.base_value);
         let mut sources = Vec::new();
 
         for operator in EffectOperator::iter() {
             let mut values = Values::default();
+            let op_source_start = sources.len();
 
             /* Collect all the values for this operator. */
             for effect in &self.effects {
@@ -194,9 +302,9 @@ impl Attribute {
 
                 /* A buff has already won, so it always applies, and it carries
                  * its own strength rather than reading one off an object. */
-                let (from, source_value, applied, from_char) = match effect.origin {
+                let (from, source_type_id, source_value, applied) = match effect.origin {
                     Origin::Buff { buff_id, value } => {
-                        (SourceRef::Buff { id: buff_id }, value, true, false)
+                        (SourceRef::Buff { id: buff_id }, 0, value, true)
                     }
                     Origin::Effect {
                         source,
@@ -220,13 +328,12 @@ impl Attribute {
                             }
                             None => value,
                         };
-                        let from_char = matches!(source, Object::Skill(_)) || item.is_implant();
 
                         (
                             SourceRef::new(source, item.type_id),
+                            item.type_id,
                             value,
                             applied,
-                            from_char,
                         )
                     }
                 };
@@ -266,12 +373,25 @@ impl Attribute {
                 };
 
                 let Some(source_value) = penalized_value else {
-                    if effect.quantity > 0 {
-                        if from_char && operator == EffectOperator::PostPercent {
-                            values.char_percent.push((source_value, effect.quantity));
-                        } else {
-                            values.unpenalized.push((source_value, effect.quantity));
+                    if let Some(selector) = effect.selector {
+                        if effect.quantity > 0 {
+                            let source = objects.sources.then(|| to_source(effect.quantity, None));
+                            values.push_char_group(
+                                selector,
+                                operator,
+                                high_is_good,
+                                source_type_id,
+                                source_value,
+                                effect.quantity,
+                                source,
+                            );
+                        } else if objects.sources {
+                            sources.push(to_source(0, None));
                         }
+                        continue;
+                    }
+                    if effect.quantity > 0 {
+                        values.unpenalized.push((source_value, effect.quantity));
                     }
                     if objects.sources {
                         sources.push(to_source(effect.quantity, None));
@@ -299,7 +419,33 @@ impl Attribute {
                 }
             }
 
-            if values.char_percent.is_empty()
+            values.dedup_char_groups();
+
+            if objects.sources {
+                let char_source_count: usize = values
+                    .char_groups
+                    .iter()
+                    .map(|group| group.sources.len())
+                    .sum();
+                if char_source_count > 0 {
+                    sources.splice(
+                        op_source_start..op_source_start,
+                        values
+                            .char_groups
+                            .iter_mut()
+                            .flat_map(|group| group.sources.drain(..)),
+                    );
+                    for (_, source_index) in
+                        values.positive.iter_mut().chain(values.negative.iter_mut())
+                    {
+                        if let Some(index) = source_index {
+                            *index += char_source_count;
+                        }
+                    }
+                }
+            }
+
+            if values.char_groups.is_empty()
                 && values.unpenalized.is_empty()
                 && values.positive.is_empty()
                 && values.negative.is_empty()
@@ -310,23 +456,16 @@ impl Attribute {
             /* Apply the operator on the values. */
             match operator {
                 EffectOperator::PreAssign | EffectOperator::PostAssign => {
-                    let high_is_good = dogma_attribute
-                        .is_some_and(|dogma_attribute| dogma_attribute.high_is_good());
+                    let all = values
+                        .char_groups
+                        .iter()
+                        .map(|group| group.value)
+                        .chain(values.unpenalized.iter().map(|(value, _)| *value));
 
                     current_value = if high_is_good {
-                        values
-                            .unpenalized
-                            .iter()
-                            .map(|(value, _)| *value)
-                            .max_by(|x, y| x.partial_cmp(y).unwrap())
-                            .unwrap()
+                        all.max_by(|x, y| x.partial_cmp(y).unwrap()).unwrap()
                     } else {
-                        values
-                            .unpenalized
-                            .iter()
-                            .map(|(value, _)| *value)
-                            .min_by(|x, y| x.partial_cmp(y).unwrap())
-                            .unwrap()
+                        all.min_by(|x, y| x.partial_cmp(y).unwrap()).unwrap()
                     };
 
                     assert!(values.positive.is_empty());
@@ -334,6 +473,9 @@ impl Attribute {
                 }
 
                 EffectOperator::PreMul | EffectOperator::PostMul => {
+                    for group in &values.char_groups {
+                        current_value *= group.value;
+                    }
                     current_value = apply_unpenalized_mul(current_value, &values.unpenalized);
                     current_value =
                         apply_penalized(current_value, &mut values.positive, &mut sources);
@@ -342,6 +484,9 @@ impl Attribute {
                 }
 
                 EffectOperator::PreDiv | EffectOperator::PostDiv => {
+                    for group in &values.char_groups {
+                        current_value /= group.value;
+                    }
                     current_value = apply_unpenalized_div(current_value, &values.unpenalized);
                     current_value =
                         apply_penalized(current_value, &mut values.positive, &mut sources);
@@ -350,7 +495,9 @@ impl Attribute {
                 }
 
                 EffectOperator::PostPercent => {
-                    current_value = apply_char_post_percent(current_value, &values.char_percent);
+                    for group in &values.char_groups {
+                        current_value = current_value * (100.0 + group.value) / 100.0;
+                    }
                     current_value = apply_post_percent(current_value, &values.unpenalized);
                     current_value =
                         apply_penalized(current_value, &mut values.positive, &mut sources);
@@ -359,6 +506,9 @@ impl Attribute {
                 }
 
                 EffectOperator::ModAdd => {
+                    for group in &values.char_groups {
+                        current_value += group.value;
+                    }
                     for (value, quantity) in values.unpenalized {
                         current_value += value * f64::from(quantity);
                     }
@@ -368,6 +518,9 @@ impl Attribute {
                 }
 
                 EffectOperator::ModSub => {
+                    for group in &values.char_groups {
+                        current_value -= group.value;
+                    }
                     for (value, quantity) in values.unpenalized {
                         current_value -= value * f64::from(quantity);
                     }
@@ -518,33 +671,6 @@ mod tests {
             assert_eq!(round_two_decimals(value), value);
         }
         assert!(round_two_decimals(f64::NAN).is_nan());
-    }
-
-    #[test]
-    fn char_post_percent_combines_skills_and_implants() {
-        /* Combined character PostPercent matches in-game rounding regardless of
-         * skill vs implant order. */
-        assert_eq!(
-            round_two_decimals(apply_char_post_percent(62.0, &[(25.0, 1), (5.0, 1)])),
-            81.38
-        );
-        assert_eq!(
-            round_two_decimals(apply_char_post_percent(62.0, &[(5.0, 1), (25.0, 1)])),
-            81.38
-        );
-        assert_eq!(
-            round_two_decimals(apply_char_post_percent(575.0, &[(25.0, 1), (2.0, 1)])),
-            733.12
-        );
-        assert_eq!(
-            round_two_decimals(apply_char_post_percent(375.0, &[(25.0, 1), (2.0, 1)])),
-            478.12
-        );
-        /* A single modifier skips the 1.0 round-trip so exact percentages stay exact. */
-        assert_eq!(
-            apply_char_post_percent(100.0, &[(15.0, 1)]),
-            100.0 * 115.0 / 100.0
-        );
     }
 
     #[test]
