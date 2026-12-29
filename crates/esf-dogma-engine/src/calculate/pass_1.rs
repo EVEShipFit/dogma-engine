@@ -60,6 +60,11 @@ impl Item {
                 );
             }
         }
+        if let Some(dogma_attributes) = info.get_dogma_attributes_precise(type_id) {
+            for dogma_attribute in dogma_attributes {
+                self.set_attribute(dogma_attribute.attribute_id(), dogma_attribute.value());
+            }
+        }
     }
 
     /* Some attributes of items come from the Type information. */
@@ -67,17 +72,17 @@ impl Item {
         let Some(r#type) = info.get_type(self.type_id) else {
             return;
         };
-        if let Some(mass) = r#type.mass() {
-            self.set_attribute(ATTRIBUTE_MASS_ID, sde_decimal(mass));
+        if let Some(mass) = r#type.mass_f64() {
+            self.set_attribute(ATTRIBUTE_MASS_ID, mass);
         }
-        if let Some(capacity) = r#type.capacity() {
-            self.set_attribute(ATTRIBUTE_CAPACITY_ID, sde_decimal(capacity));
+        if let Some(capacity) = r#type.capacity_f64() {
+            self.set_attribute(ATTRIBUTE_CAPACITY_ID, capacity);
         }
-        if let Some(volume) = r#type.volume() {
-            self.set_attribute(ATTRIBUTE_VOLUME_ID, sde_decimal(volume));
+        if let Some(volume) = r#type.volume_f64() {
+            self.set_attribute(ATTRIBUTE_VOLUME_ID, volume);
         }
-        if let Some(radius) = r#type.radius() {
-            self.set_attribute(ATTRIBUTE_RADIUS_ID, sde_decimal(radius));
+        if let Some(radius) = r#type.radius_f64() {
+            self.set_attribute(ATTRIBUTE_RADIUS_ID, radius);
         }
     }
 

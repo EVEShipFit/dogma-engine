@@ -13,6 +13,31 @@ use crate::sde::eve;
 pub trait Info {
     /// The attribute values a type starts with.
     fn get_dogma_attributes(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaAttribute>>;
+    /// Exact `f64` overrides for starting attributes on a type whose `f32`
+    /// value cannot losslessly reconstruct the raw SDE value.
+    fn get_dogma_attributes_precise(
+        &self,
+        type_id: i32,
+    ) -> Option<Vector<'_, eve::TypeDogmaAttributePrecise>> {
+        self.get_type(type_id)?.dogma_attributes_precise()
+    }
+    /// The starting `f64` value of `attribute_id` on `type_id`, preferring
+    /// `dogma_attributes_precise` over `dogma_attributes`.
+    fn get_dogma_attribute_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
+        crate::sde::dogma_attribute_value(
+            self.get_dogma_attributes(type_id),
+            self.get_dogma_attributes_precise(type_id),
+            attribute_id,
+        )
+    }
+    /// Every starting attribute of `type_id` as `(attribute_id, value)`, with
+    /// `dogma_attributes_precise` overriding `dogma_attributes`.
+    fn dogma_attribute_values(&self, type_id: i32) -> impl Iterator<Item = (i32, f64)> {
+        crate::sde::dogma_attribute_values(
+            self.get_dogma_attributes(type_id),
+            self.get_dogma_attributes_precise(type_id),
+        )
+    }
     /// An attribute by id.
     fn get_dogma_attribute(&self, attribute_id: i32) -> Option<eve::DogmaAttribute<'_>>;
     /// The effects a type has.
@@ -47,6 +72,31 @@ pub trait InfoName {
     fn get_dogma_effects(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaEffect>>;
     /// The attribute values a type starts with.
     fn get_dogma_attributes(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaAttribute>>;
+    /// Exact `f64` overrides for starting attributes on a type whose `f32`
+    /// value cannot losslessly reconstruct the raw SDE value.
+    fn get_dogma_attributes_precise(
+        &self,
+        type_id: i32,
+    ) -> Option<Vector<'_, eve::TypeDogmaAttributePrecise>> {
+        self.get_type(type_id)?.dogma_attributes_precise()
+    }
+    /// The starting `f64` value of `attribute_id` on `type_id`, preferring
+    /// `dogma_attributes_precise` over `dogma_attributes`.
+    fn get_dogma_attribute_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
+        crate::sde::dogma_attribute_value(
+            self.get_dogma_attributes(type_id),
+            self.get_dogma_attributes_precise(type_id),
+            attribute_id,
+        )
+    }
+    /// Every starting attribute of `type_id` as `(attribute_id, value)`, with
+    /// `dogma_attributes_precise` overriding `dogma_attributes`.
+    fn dogma_attribute_values(&self, type_id: i32) -> impl Iterator<Item = (i32, f64)> {
+        crate::sde::dogma_attribute_values(
+            self.get_dogma_attributes(type_id),
+            self.get_dogma_attributes_precise(type_id),
+        )
+    }
     /// A type by id.
     fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>>;
     /// The id of the type with this name.

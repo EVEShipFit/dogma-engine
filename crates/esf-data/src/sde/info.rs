@@ -19,6 +19,25 @@ impl Info for Sde {
         Sde::get_type(self, type_id)?.dogma_attributes()
     }
 
+    fn get_dogma_attributes_precise(
+        &self,
+        type_id: i32,
+    ) -> Option<Vector<'_, eve::TypeDogmaAttributePrecise>> {
+        Sde::get_type(self, type_id)?.dogma_attributes_precise()
+    }
+
+    fn get_dogma_attribute_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
+        Sde::get_type(self, type_id)?.dogma_attribute_value(attribute_id)
+    }
+
+    fn dogma_attribute_values(&self, type_id: i32) -> impl Iterator<Item = (i32, f64)> {
+        let r#type = Sde::get_type(self, type_id);
+        super::dogma_attribute_values(
+            r#type.and_then(|r#type| r#type.dogma_attributes()),
+            r#type.and_then(|r#type| r#type.dogma_attributes_precise()),
+        )
+    }
+
     fn get_dogma_attribute(&self, attribute_id: i32) -> Option<eve::DogmaAttribute<'_>> {
         Sde::get_dogma_attribute(self, attribute_id)
     }
@@ -133,11 +152,7 @@ impl Sde {
 
     /// The value a type gives an attribute before anything modifies it.
     fn base_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
-        Sde::get_type(self, type_id)?
-            .dogma_attributes()?
-            .iter()
-            .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| sde_decimal(attribute.value()))
+        Sde::get_type(self, type_id)?.dogma_attribute_value(attribute_id)
     }
 }
 
@@ -171,6 +186,23 @@ impl InfoName for InfoNameSde<'_> {
 
     fn get_dogma_attributes(&self, type_id: i32) -> Option<Vector<'_, eve::TypeDogmaAttribute>> {
         self.sde.get_type(type_id)?.dogma_attributes()
+    }
+
+    fn get_dogma_attributes_precise(
+        &self,
+        type_id: i32,
+    ) -> Option<Vector<'_, eve::TypeDogmaAttributePrecise>> {
+        self.sde.get_type(type_id)?.dogma_attributes_precise()
+    }
+
+    fn get_dogma_attribute_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
+        self.sde
+            .get_type(type_id)?
+            .dogma_attribute_value(attribute_id)
+    }
+
+    fn dogma_attribute_values(&self, type_id: i32) -> impl Iterator<Item = (i32, f64)> {
+        Info::dogma_attribute_values(self.sde, type_id)
     }
 
     fn get_type(&self, type_id: i32) -> Option<eve::Type<'_>> {

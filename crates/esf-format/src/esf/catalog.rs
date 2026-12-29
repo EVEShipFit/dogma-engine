@@ -2,7 +2,7 @@
 
 use elsa::FrozenMap;
 use esf::{AttributeRecord, Catalog, MutaplasmidRecord, TypeRecord};
-use esf_data::{InfoEsf, sde_decimal};
+use esf_data::InfoEsf;
 
 use super::lookup::Lookup;
 
@@ -32,8 +32,8 @@ impl<'a, I: InfoEsf> SdeCatalog<'a, I> {
             name: r#type.name().to_string(),
             kind: self.lookup.classify(type_id),
             active: self.lookup.is_active(type_id),
-            capacity: r#type.capacity().map_or(0.0, sde_decimal),
-            volume: r#type.volume().map_or(0.0, sde_decimal),
+            capacity: r#type.capacity_f64().unwrap_or(0.0),
+            volume: r#type.volume_f64().unwrap_or(0.0),
             squadron_size: self.lookup.squadron_size(type_id),
         })
     }

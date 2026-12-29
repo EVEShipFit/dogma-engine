@@ -1,7 +1,7 @@
 //! What esf/1 reads from the SDE.
 
 use esf::Kind;
-use esf_data::{InfoEsf, eve, sde_decimal};
+use esf_data::{InfoEsf, eve};
 
 use crate::hull::{is_container, is_ship};
 
@@ -117,18 +117,14 @@ impl<'a, I: InfoEsf> Lookup<'a, I> {
     }
 
     pub fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
-        self.info
-            .get_dogma_attributes(type_id)?
-            .iter()
-            .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| sde_decimal(attribute.value()))
+        self.info.get_dogma_attribute_value(type_id, attribute_id)
     }
 
     pub fn base_value(&self, type_id: i32, attribute_id: i32) -> f64 {
         self.attribute(type_id, attribute_id).unwrap_or_else(|| {
             self.info
                 .get_dogma_attribute(attribute_id)
-                .map_or(0.0, |attribute| sde_decimal(attribute.default_value()))
+                .map_or(0.0, |attribute| attribute.default_value_f64())
         })
     }
 

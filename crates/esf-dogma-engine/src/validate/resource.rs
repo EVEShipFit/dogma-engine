@@ -1,4 +1,4 @@
-use esf_data::{Info, sde_decimal};
+use esf_data::Info;
 
 use super::{Context, Resource, Rule, Target, Violation};
 use crate::fit::{Slot, State};
@@ -118,8 +118,8 @@ fn cargo<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
             let volume = context
                 .info
                 .get_type(item.fit.type_id)
-                .and_then(|r#type| r#type.volume())
-                .map_or(0.0, sde_decimal);
+                .and_then(|r#type| r#type.volume_f64())
+                .unwrap_or(0.0);
             volume * f64::from(item.fit.quantity)
         })
         .sum::<f64>();

@@ -133,12 +133,10 @@ fn find_slot(
 }
 
 fn find_character_slot(info: &impl InfoName, type_id: i32) -> Option<Slot> {
-    info.get_dogma_attributes(type_id)
-        .into_iter()
-        .flatten()
-        .find_map(|attribute| {
-            let index = attribute.value() as i64;
-            match attribute.attribute_id() {
+    info.dogma_attribute_values(type_id)
+        .find_map(|(attribute_id, value)| {
+            let index = value as i64;
+            match attribute_id {
                 ATTRIBUTE_IMPLANTNESS => Some(Slot::Implant(index.try_into().ok()?)),
                 ATTRIBUTE_BOOSTERNESS => Some(Slot::Booster(index.try_into().ok()?)),
                 _ => None,
@@ -667,10 +665,8 @@ fn max_state(info: &impl Info, item: &FitItem) -> State {
 
         /* Anything that draws capacitor can be activated. */
         let draws_capacitor = info
-            .get_dogma_attributes(type_id)
-            .into_iter()
-            .flatten()
-            .any(|attribute| attribute.attribute_id() == ATTRIBUTE_CAPACITOR_NEED);
+            .get_dogma_attribute_value(type_id, ATTRIBUTE_CAPACITOR_NEED)
+            .is_some();
         if draws_capacitor {
             state = state.max(State::Active);
         }

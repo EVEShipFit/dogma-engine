@@ -19,7 +19,7 @@ const ATTRIBUTE_BOOSTERNESS: i32 = 1087;
 /// answer it, so a format can take whichever it needs for the rest.
 pub(crate) trait Types {
     fn category_id(&self, type_id: i32) -> Option<i32>;
-    fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f32>;
+    fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f64>;
 }
 
 pub(crate) struct ByInfo<'a, I>(pub &'a I);
@@ -29,12 +29,8 @@ impl<I: Info> Types for ByInfo<'_, I> {
         self.0.get_type(type_id).map(|r#type| r#type.category_id())
     }
 
-    fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f32> {
-        self.0
-            .get_dogma_attributes(type_id)?
-            .iter()
-            .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| attribute.value())
+    fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
+        self.0.get_dogma_attribute_value(type_id, attribute_id)
     }
 }
 
@@ -45,12 +41,8 @@ impl<I: InfoName> Types for ByName<'_, I> {
         self.0.get_type(type_id).map(|r#type| r#type.category_id())
     }
 
-    fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f32> {
-        self.0
-            .get_dogma_attributes(type_id)?
-            .iter()
-            .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| attribute.value())
+    fn attribute(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
+        self.0.get_dogma_attribute_value(type_id, attribute_id)
     }
 }
 
