@@ -194,16 +194,27 @@ fn standup<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
 }
 
 fn group_limits<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
+    let ship_active = ship_active_group_limit(context);
+
     for (limit, attribute_name) in GROUP_LIMITS {
         let Some(attribute_id) = context.attribute_id(attribute_name) else {
             continue;
         };
 
         for item in &context.items {
-            let Some(allowed) = context.value(item.result, attribute_id) else {
+            if !item.is_fitted() || !counts(item, limit) {
                 continue;
-            };
-            if !item.is_fitted() {
+            }
+
+            let mut allowed = context.value(item.result, attribute_id).unwrap_or(0.0);
+            if limit == GroupLimit::Active
+                && let Some((group_id, ship_allowed)) = ship_active
+                && item.group_id == group_id
+            {
+                allowed = allowed.max(ship_allowed);
+            }
+            /* In EVE, 0 means no limit. */
+            if allowed <= 0.0 {
                 continue;
             }
 
@@ -228,16 +239,32 @@ fn group_limits<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
     }
 }
 
+/// A ship-level override that can raise `maxGroupActive` for one module group.
+fn ship_active_group_limit<I: Info>(context: &Context<'_, I>) -> Option<(i32, f64)> {
+    let group_id = context
+        .attribute_id("maxShipGroupActiveID")
+        .and_then(|attribute_id| context.value(context.ship(), attribute_id))?
+        as i32;
+    let allowed = context
+        .attribute_id("maxShipGroupActive")
+        .and_then(|attribute_id| context.value(context.ship(), attribute_id))?;
+    (group_id > 0 && allowed > 0.0).then_some((group_id, allowed))
+}
+
 fn type_limit<I: Info>(context: &Context<'_, I>, found: &mut Vec<Violation>) {
     let Some(attribute_id) = context.attribute_id("maxTypeFitted") else {
         return;
     };
 
     for item in &context.items {
+        if !item.is_fitted() {
+            continue;
+        }
         let Some(allowed) = context.value(item.result, attribute_id) else {
             continue;
         };
-        if !item.is_fitted() {
+        /* In EVE, 0 means no limit. */
+        if allowed <= 0.0 {
             continue;
         }
 
