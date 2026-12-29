@@ -48,8 +48,7 @@ ship/shipBonusMF2                            = 0.000000
 
 high_1/type                 = 200mm AutoCannon II
 high_1/state                = active
-high_1/speedWithReload      = 37083.333333
-high_1/speedOfReload        = 33333.333333
+high_1/speedWithReload      = 3750.000000
 high_1/chargeAmount         = 0.300000
 high_1/cycleTime            = 3750.000000
 high_1/maxRange             = 960.000000

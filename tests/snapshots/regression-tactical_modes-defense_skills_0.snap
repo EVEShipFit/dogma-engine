@@ -54,8 +54,7 @@ mode/type = Confessor Defense Mode
 
 high_1/type              = Small Focused Beam Laser II
 high_1/state             = active
-high_1/speedWithReload   = 4475.010000
-high_1/speedOfReload     = 0.010000
+high_1/speedWithReload   = 4475.000000
 high_1/capacitorPeakLoad = 2.016760
 high_1/cycleTime         = 4475.000000
 high_1/speed             = 4475.000000

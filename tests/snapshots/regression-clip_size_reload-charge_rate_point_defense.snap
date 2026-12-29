@@ -1,0 +1,55 @@
+---
+source: tests/harness/case.rs
+expression: "calculate_fit(text, skills, edit)"
+---
+ship/type                                    = Fortizar
+ship/capacitorStablePercentage               = 58.457513
+ship/maxTargetsCharacter                     = 2.000000
+ship/maxTargets                              = 2.000000
+ship/upgradeFree                             = 400.000000
+ship/scanStrength                            = 500.000000
+ship/passiveShieldEffectiveRechargeRate      = 0.021094
+ship/passiveShieldRechargeRate               = 0.016875
+ship/ehp                                     = 42187500.000000
+ship/shieldThermalDamageEffectiveResonance   = 0.200000
+ship/shieldKineticDamageEffectiveResonance   = 0.200000
+ship/shieldExplosiveDamageEffectiveResonance = 0.200000
+ship/shieldEmDamageEffectiveResonance        = 0.200000
+ship/hullThermalDamageEffectiveResonance     = 0.200000
+ship/hullKineticDamageEffectiveResonance     = 0.200000
+ship/hullExplosiveDamageEffectiveResonance   = 0.200000
+ship/hullEmDamageEffectiveResonance          = 0.200000
+ship/armorThermalDamageEffectiveResonance    = 0.200000
+ship/armorKineticDamageEffectiveResonance    = 0.200000
+ship/armorExplosiveDamageEffectiveResonance  = 0.200000
+ship/armorEmDamageEffectiveResonance         = 0.200000
+ship/shieldEhp                               = 8437500.000000
+ship/hullEhp                                 = 27000000.000000
+ship/armorEhp                                = 6750000.000000
+ship/shieldDamageEffectiveResonance          = 0.800000
+ship/hullDamageEffectiveResonance            = 0.800000
+ship/armorDamageEffectiveResonance           = 0.800000
+ship/damagePerSecondWithReload               = 13.888889
+ship/damagePerSecondWithoutReload            = 83.333333
+ship/damageAlpha                             = 1000.000000
+ship/powerFree                               = 2550000.000000
+ship/cpuFree                                 = 37000.000000
+ship/capacitorDepletesIn                     = -1.000000
+ship/capacitorPeakDeltaPercentage            = 28.000000
+ship/capacitorPeakDelta                      = 48.611111
+ship/capacitorPeakLoad                       = 125.000000
+ship/capacitorPeakRecharge                   = 173.611111
+ship/powerLoad                               = 150000.000000
+ship/cpuLoad                                 = 1000.000000
+
+high_1/type                         = Standup Point Defense Battery I
+high_1/state                        = active
+high_1/damageVolley                 = 1000.000000
+high_1/speedWithReload              = 72000.000000
+high_1/speedOfReload                = 60000.000000
+high_1/damagePerSecondWithReload    = 13.888889
+high_1/damagePerSecondWithoutReload = 83.333333
+high_1/chargeAmount                 = 600.000000
+high_1/capacitorPeakLoad            = 125.000000
+high_1/cycleTime                    = 12000.000000
+high_1/charge/type                  = Standup Flak Round I

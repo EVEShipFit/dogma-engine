@@ -99,8 +99,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type              = Gatling Pulse Laser I
 high_1/state             = active
-high_1/speedWithReload   = 1285.210000
-high_1/speedOfReload     = 0.010000
+high_1/speedWithReload   = 1285.200000
 high_1/capacitorPeakLoad = 0.531046
 high_1/cycleTime         = 1285.200000
 high_1/capacitorNeed     = 0.682500

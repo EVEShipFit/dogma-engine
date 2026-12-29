@@ -100,8 +100,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type              = Small Focused Beam Laser II
 high_1/state             = active
-high_1/speedWithReload   = 3222.010000
-high_1/speedOfReload     = 0.010000
+high_1/speedWithReload   = 3222.000000
 high_1/capacitorPeakLoad = 1.050396
 high_1/cycleTime         = 3222.000000
 high_1/capacitorNeed     = 3.384375

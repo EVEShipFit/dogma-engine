@@ -105,8 +105,7 @@ character/reactionSlotLimit                        = 11.000000
 
 high_1/type              = Polarized Mega Pulse Laser
 high_1/state             = active
-high_1/speedWithReload   = 4536.010000
-high_1/speedOfReload     = 0.010000
+high_1/speedWithReload   = 4536.000000
 high_1/capacitorPeakLoad = 4.464286
 high_1/cycleTime         = 4536.000000
 high_1/capacitorNeed     = 20.250000

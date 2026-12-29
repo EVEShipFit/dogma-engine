@@ -20,6 +20,7 @@ const PENALTY_DENOMINATORS: [f64; 8] = [
     966.2578108622836,
 ];
 
+mod charge_reload;
 mod reactive_hardener;
 
 /* At or above 2^46, ulp(value) >= 2^-6 = 0.015625 > 2 * 0.005, so every f64 is
@@ -594,6 +595,7 @@ impl Pass for PassThree {
     fn pass(info: &impl Info, objects: &mut Objects) {
         reactive_hardener::simulate(info, objects, &reactive_hardener::ARMOR);
         reactive_hardener::simulate(info, objects, &reactive_hardener::SHIELD);
+        charge_reload::calculate(info, objects);
 
         objects.ship.calculate_values(info, objects);
         for projected in &objects.projected {
