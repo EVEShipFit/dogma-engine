@@ -7,7 +7,7 @@ use super::attribute_ids::{
 };
 use super::item::{Attribute, Item};
 use super::outgoing::effect_buff_value;
-use super::{CATEGORY_SKILL, GROUP_SHIP_MODIFIERS, Info, Objects, Projected};
+use super::{CATEGORY_SHIP, CATEGORY_SKILL, GROUP_SHIP_MODIFIERS, Info, Objects, Projected};
 use crate::fit::{DamageProfile, Fit, Mutation, ReactiveHardener, Security, Spool};
 use crate::projection::ProjectedBuff;
 
@@ -209,22 +209,6 @@ impl PassOne {
         }
         objects.buffs = resolve(info, &buffs);
 
-        objects.skills.reserve(fit.character.skills.len());
-        for (skill_id, skill_level) in &fit.character.skills {
-            let Some(r#type) = info.get_type(*skill_id) else {
-                continue;
-            };
-            if r#type.category_id() != CATEGORY_SKILL {
-                continue;
-            }
-            let mut skill = Item::new_fake(*skill_id);
-
-            skill.set_attributes_from_type(r#type);
-            skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, *skill_level as f64);
-
-            objects.skills.push(skill);
-        }
-
         let attr_spool_multiplier_bonus_id = info.attribute_name_to_id("spoolMultiplierBonus");
         let attr_security_modifier_id = info.attribute_name_to_id("securityModifier");
         let attr_system_modifier_id = info.attribute_name_to_id(match fit.environment.security {
@@ -233,6 +217,7 @@ impl PassOne {
             Security::NullSec | Security::Wormhole => "nullSecModifier",
         });
 
+        objects.items.reserve(fit.items.len());
         for fit_item in &fit.items {
             let r#type = info.get_type(fit_item.type_id);
             let mut item = Item::new_fit(fit_item, r#type);
@@ -271,7 +256,186 @@ impl PassOne {
             objects.items.push(item);
         }
 
+        /* Only materialize skills whose modifiers can reach the hull, character,
+         * or a fitted item/charge. Skills are not part of the calculation result,
+         * and on a full-skill character ~80%+ of skills never touch the fit. */
+        if !fit.character.skills.is_empty() {
+            let targets = FitTargets::new(&objects);
+            for (skill_id, skill_level) in &fit.character.skills {
+                let Some(r#type) = info.get_type(*skill_id) else {
+                    continue;
+                };
+                if r#type.category_id() != CATEGORY_SKILL {
+                    continue;
+                }
+                if !targets.skill_can_affect(info, *skill_id, r#type, &objects.ship) {
+                    continue;
+                }
+                let mut skill = Item::new_fake(*skill_id);
+
+                skill.set_attributes_from_type(r#type);
+                skill.set_attribute(ATTRIBUTE_SKILL_LEVEL_ID, *skill_level as f64);
+
+                objects.skills.push(skill);
+            }
+        }
+
         objects
+    }
+}
+
+/// Summary of the groups and required skills present in a fit, used in Pass 1
+/// to skip materializing skills that cannot match any target in Pass 2.
+struct FitTargets {
+    piloted: bool,
+    ship_groups: Vec<i32>,
+    ship_required_skills: Vec<i32>,
+    char_required_skills: Vec<i32>,
+    owner_required_skills: Vec<i32>,
+}
+
+fn push_unique(list: &mut Vec<i32>, value: i32) {
+    if !list.contains(&value) {
+        list.push(value);
+    }
+}
+
+fn push_required_skills(list: &mut Vec<i32>, item: &Item) {
+    for &attribute_skill_id in &ATTRIBUTE_SKILLS {
+        if let Some(attribute) = item.attributes.get(attribute_skill_id) {
+            push_unique(list, attribute.base_value as i32);
+        }
+    }
+}
+
+impl FitTargets {
+    fn new(objects: &Objects) -> FitTargets {
+        let piloted = objects.ship.category_id == CATEGORY_SHIP;
+        let mut ship_groups = vec![objects.ship.group_id];
+        let mut ship_required_skills = Vec::new();
+        let mut char_required_skills = Vec::new();
+        let mut owner_required_skills = Vec::new();
+
+        for item in &objects.items {
+            if item.is_in_ship() {
+                push_unique(&mut ship_groups, item.group_id);
+                push_required_skills(&mut ship_required_skills, item);
+                if let Some(charge) = item.charge.as_deref() {
+                    push_unique(&mut ship_groups, charge.group_id);
+                    push_required_skills(&mut ship_required_skills, charge);
+                }
+            }
+            if item.is_on_char() {
+                push_required_skills(&mut char_required_skills, item);
+                if let Some(charge) = item.charge.as_deref() {
+                    push_required_skills(&mut char_required_skills, charge);
+                }
+            }
+            if item.is_owner_modifiable() {
+                push_required_skills(&mut owner_required_skills, item);
+            }
+            if let Some(charge) = item.charge.as_deref() {
+                push_required_skills(&mut owner_required_skills, charge);
+            }
+        }
+
+        FitTargets {
+            piloted,
+            ship_groups,
+            ship_required_skills,
+            char_required_skills,
+            owner_required_skills,
+        }
+    }
+
+    fn skill_can_affect(
+        &self,
+        info: &impl Info,
+        skill_id: i32,
+        r#type: eve::Type<'_>,
+        ship: &Item,
+    ) -> bool {
+        for dogma_effect in r#type.dogma_effects().into_iter().flatten() {
+            let Some(effect) = info.get_dogma_effect(dogma_effect.effect_id()) else {
+                continue;
+            };
+            for modifier in effect.modifiers().into_iter().flatten() {
+                if modifier.operation() == eve::ModifierOperation(9) {
+                    continue;
+                }
+                let domain = modifier.domain();
+                if !self.piloted && domain == eve::ModifierDomain::ShipID {
+                    continue;
+                }
+                let required_skill = || match modifier.skill_type_id() {
+                    -1 => skill_id,
+                    id => id,
+                };
+                let matches = match modifier.func() {
+                    eve::ModifierFunc::EffectStopper => false,
+                    eve::ModifierFunc::ItemModifier => match domain {
+                        eve::ModifierDomain::CharID => true,
+                        eve::ModifierDomain::ShipID | eve::ModifierDomain::StructureID => ship
+                            .attributes
+                            .contains_key(modifier.modified_attribute_id()),
+                        eve::ModifierDomain::ItemID
+                        | eve::ModifierDomain::Target
+                        | eve::ModifierDomain::TargetID
+                        | eve::ModifierDomain::OtherID => false,
+                        _ => true,
+                    },
+                    eve::ModifierFunc::LocationModifier => matches!(
+                        domain,
+                        eve::ModifierDomain::ShipID
+                            | eve::ModifierDomain::StructureID
+                            | eve::ModifierDomain::CharID
+                    ),
+                    eve::ModifierFunc::LocationGroupModifier => match domain {
+                        eve::ModifierDomain::ShipID | eve::ModifierDomain::StructureID => {
+                            self.ship_groups.contains(&modifier.group_id())
+                        }
+                        /* CharID visits character, skills, and on-char items. */
+                        eve::ModifierDomain::CharID => true,
+                        eve::ModifierDomain::ItemID
+                        | eve::ModifierDomain::Target
+                        | eve::ModifierDomain::TargetID
+                        | eve::ModifierDomain::OtherID => false,
+                        _ => true,
+                    },
+                    eve::ModifierFunc::LocationRequiredSkillModifier => match domain {
+                        eve::ModifierDomain::ShipID
+                        | eve::ModifierDomain::StructureID
+                        | eve::ModifierDomain::ItemID => {
+                            self.ship_required_skills.contains(&required_skill())
+                        }
+                        eve::ModifierDomain::CharID => {
+                            self.char_required_skills.contains(&required_skill())
+                        }
+                        eve::ModifierDomain::Target
+                        | eve::ModifierDomain::TargetID
+                        | eve::ModifierDomain::OtherID => false,
+                        _ => true,
+                    },
+                    eve::ModifierFunc::OwnerRequiredSkillModifier => match domain {
+                        eve::ModifierDomain::ShipID
+                        | eve::ModifierDomain::StructureID
+                        | eve::ModifierDomain::CharID
+                        | eve::ModifierDomain::ItemID => {
+                            self.owner_required_skills.contains(&required_skill())
+                        }
+                        eve::ModifierDomain::Target
+                        | eve::ModifierDomain::TargetID
+                        | eve::ModifierDomain::OtherID => false,
+                        _ => true,
+                    },
+                    _ => true,
+                };
+                if matches {
+                    return true;
+                }
+            }
+        }
+        false
     }
 }
 
