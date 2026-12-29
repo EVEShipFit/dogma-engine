@@ -1,4 +1,3 @@
-use esf_data::sde_decimal;
 use strum::IntoEnumIterator;
 
 use super::attribute_ids::ATTRIBUTE_ROUND_TWO_DECIMALS;
@@ -401,9 +400,7 @@ impl Item {
             Some(attribute) => attribute.calculate_value(info, objects, self, attribute_id),
             None => info
                 .get_dogma_attribute(attribute_id)
-                .map_or(0.0, |dogma_attribute| {
-                    sde_decimal(dogma_attribute.default_value())
-                }),
+                .map_or(0.0, |dogma_attribute| dogma_attribute.default_value_f64()),
         }
     }
 

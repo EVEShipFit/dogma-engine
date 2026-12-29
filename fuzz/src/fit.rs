@@ -165,14 +165,7 @@ fn pick_item(u: &mut Unstructured) -> Result<i32> {
 }
 
 fn attribute_value(type_id: i32, attribute_id: i32) -> Option<f64> {
-    info()
-        .get_dogma_attributes(type_id)
-        .and_then(|attributes| {
-            attributes
-                .iter()
-                .find(|attribute| attribute.attribute_id() == attribute_id)
-        })
-        .map(|attribute| f64::from(attribute.value()))
+    info().get_dogma_attribute_value(type_id, attribute_id)
 }
 
 /// Either a real mutaplasmid roll, or any base and attributes.
@@ -221,15 +214,9 @@ fn effects_of(type_id: i32) -> Vec<i32> {
 /// Some attributes of a type, each at a value near its own.
 fn attributes_of(u: &mut Unstructured, type_id: i32) -> Result<BTreeMap<i32, f64>> {
     let attributes: Vec<(i32, f64)> = info()
-        .get_dogma_attributes(type_id)
-        .map(|attributes| {
-            attributes
-                .iter()
-                .map(|attribute| (attribute.attribute_id(), f64::from(attribute.value())))
-                .filter(|&(_, value)| value != 0.0)
-                .collect()
-        })
-        .unwrap_or_default();
+        .dogma_attribute_values(type_id)
+        .filter(|&(_, value)| value != 0.0)
+        .collect();
 
     let mut out = BTreeMap::new();
     if attributes.is_empty() {
@@ -257,7 +244,7 @@ fn effect_attributes(
         let attribute_id = modifier.modifying_attribute_id();
         let value = attribute_value(type_id, attribute_id).or_else(|| {
             info.get_dogma_attribute(attribute_id)
-                .map(|attribute| f64::from(attribute.default_value()))
+                .map(|attribute| attribute.default_value_f64())
         });
         if let Some(value) = value {
             out.insert(attribute_id, value * float(u, 0.5, 1.5)?);

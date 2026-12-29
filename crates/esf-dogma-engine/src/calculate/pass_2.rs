@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use esf_data::{eve, sde_decimal};
+use esf_data::eve;
 
 use super::attribute_ids::{
     ATTRIBUTE_CAPACITOR_NEED_ID, ATTRIBUTE_REMOTE_RESISTANCE_ID, ATTRIBUTE_SKILLS,
@@ -310,7 +310,7 @@ impl Item {
 
         let attr = info.get_dogma_attribute(attribute_id);
         let attribute = self.attributes.entry(attribute_id).or_insert_with(|| {
-            Attribute::unowned(attr.map_or(0.0, |attr| sde_decimal(attr.default_value())))
+            Attribute::unowned(attr.map_or(0.0, |attr| attr.default_value_f64()))
         });
 
         /* EVE attributes (positive ids) deduplicate incoming modifiers per

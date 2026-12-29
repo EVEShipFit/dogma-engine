@@ -5,7 +5,7 @@ use serde::Serialize;
 #[cfg(feature = "typescript")]
 use tsify::Tsify;
 
-use esf_data::{Info, eve, sde_decimal};
+use esf_data::{Info, eve};
 
 use crate::calculate::{
     CATEGORY_DRONE, CATEGORY_FIGHTER, CATEGORY_IMPLANT, CATEGORY_SHIP, CATEGORY_STRUCTURE,
@@ -361,12 +361,7 @@ impl<'a, I: Info> Context<'a, I> {
 
     /// What an attribute starts at on a type the fit does not hold.
     fn base_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
-        self.info
-            .get_dogma_attributes(type_id)
-            .into_iter()
-            .flatten()
-            .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| sde_decimal(attribute.value()))
+        self.info.get_dogma_attribute_value(type_id, attribute_id)
     }
 
     fn ship(&self) -> &ItemResult {

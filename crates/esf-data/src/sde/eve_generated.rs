@@ -1132,6 +1132,134 @@ impl<'a> TypeDogmaAttribute {
 
 }
 
+// struct TypeDogmaAttributePrecise, aligned to 8
+#[repr(transparent)]
+#[derive(Clone, Copy, PartialEq)]
+pub struct TypeDogmaAttributePrecise(pub [u8; 16]);
+impl Default for TypeDogmaAttributePrecise { 
+  fn default() -> Self { 
+    Self([0; 16])
+  }
+}
+impl core::fmt::Debug for TypeDogmaAttributePrecise {
+  fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+    f.debug_struct("TypeDogmaAttributePrecise")
+      .field("attribute_id", &self.attribute_id())
+      .field("value", &self.value())
+      .finish()
+  }
+}
+
+impl flatbuffers::SimpleToVerifyInSlice for TypeDogmaAttributePrecise {}
+impl<'a> flatbuffers::Follow<'a> for TypeDogmaAttributePrecise {
+  type Inner = &'a TypeDogmaAttributePrecise;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    <&'a TypeDogmaAttributePrecise>::follow(buf, loc)
+  }
+}
+impl<'a> flatbuffers::Follow<'a> for &'a TypeDogmaAttributePrecise {
+  type Inner = &'a TypeDogmaAttributePrecise;
+  #[inline]
+  unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+    flatbuffers::follow_cast_ref::<TypeDogmaAttributePrecise>(buf, loc)
+  }
+}
+impl<'b> flatbuffers::Push for TypeDogmaAttributePrecise {
+    type Output = TypeDogmaAttributePrecise;
+    #[inline]
+    unsafe fn push(&self, dst: &mut [u8], _written_len: usize) {
+        let src = ::core::slice::from_raw_parts(self as *const TypeDogmaAttributePrecise as *const u8, <Self as flatbuffers::Push>::size());
+        dst.copy_from_slice(src);
+    }
+    #[inline]
+    fn alignment() -> flatbuffers::PushAlignment {
+        flatbuffers::PushAlignment::new(8)
+    }
+}
+
+impl<'a> flatbuffers::Verifiable for TypeDogmaAttributePrecise {
+  #[inline]
+  fn run_verifier(
+    v: &mut flatbuffers::Verifier, pos: usize
+  ) -> Result<(), flatbuffers::InvalidFlatbuffer> {
+    use self::flatbuffers::Verifiable;
+    v.in_buffer::<Self>(pos)
+  }
+}
+
+impl<'a> TypeDogmaAttributePrecise {
+  #[allow(clippy::too_many_arguments)]
+  pub fn new(
+    attribute_id: i32,
+    value: f64,
+  ) -> Self {
+    let mut s = Self([0; 16]);
+    s.set_attribute_id(attribute_id);
+    s.set_value(value);
+    s
+  }
+
+  pub fn attribute_id(&self) -> i32 {
+    let mut mem = core::mem::MaybeUninit::<<i32 as EndianScalar>::Scalar>::uninit();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    EndianScalar::from_little_endian(unsafe {
+      core::ptr::copy_nonoverlapping(
+        self.0[0..].as_ptr(),
+        mem.as_mut_ptr() as *mut u8,
+        core::mem::size_of::<<i32 as EndianScalar>::Scalar>(),
+      );
+      mem.assume_init()
+    })
+  }
+
+  pub fn set_attribute_id(&mut self, x: i32) {
+    let x_le = x.to_little_endian();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    unsafe {
+      core::ptr::copy_nonoverlapping(
+        &x_le as *const _ as *const u8,
+        self.0[0..].as_mut_ptr(),
+        core::mem::size_of::<<i32 as EndianScalar>::Scalar>(),
+      );
+    }
+  }
+
+  pub fn value(&self) -> f64 {
+    let mut mem = core::mem::MaybeUninit::<<f64 as EndianScalar>::Scalar>::uninit();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    EndianScalar::from_little_endian(unsafe {
+      core::ptr::copy_nonoverlapping(
+        self.0[8..].as_ptr(),
+        mem.as_mut_ptr() as *mut u8,
+        core::mem::size_of::<<f64 as EndianScalar>::Scalar>(),
+      );
+      mem.assume_init()
+    })
+  }
+
+  pub fn set_value(&mut self, x: f64) {
+    let x_le = x.to_little_endian();
+    // Safety:
+    // Created from a valid Table for this object
+    // Which contains a valid value in this slot
+    unsafe {
+      core::ptr::copy_nonoverlapping(
+        &x_le as *const _ as *const u8,
+        self.0[8..].as_mut_ptr(),
+        core::mem::size_of::<<f64 as EndianScalar>::Scalar>(),
+      );
+    }
+  }
+
+}
+
 // struct TypeDogmaEffect, aligned to 4
 #[repr(transparent)]
 #[derive(Clone, Copy, PartialEq)]
@@ -2064,6 +2192,11 @@ impl<'a> Type<'a> {
   pub const VT_FIGHTER_ABILITIES: flatbuffers::VOffsetT = 34;
   pub const VT_MODE_TYPE_IDS: flatbuffers::VOffsetT = 36;
   pub const VT_VARIATION_PARENT_TYPE_ID: flatbuffers::VOffsetT = 38;
+  pub const VT_DOGMA_ATTRIBUTES_PRECISE: flatbuffers::VOffsetT = 40;
+  pub const VT_CAPACITY_PRECISE: flatbuffers::VOffsetT = 42;
+  pub const VT_MASS_PRECISE: flatbuffers::VOffsetT = 44;
+  pub const VT_RADIUS_PRECISE: flatbuffers::VOffsetT = 46;
+  pub const VT_VOLUME_PRECISE: flatbuffers::VOffsetT = 48;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -2075,6 +2208,11 @@ impl<'a> Type<'a> {
     args: &'args TypeArgs<'args>
   ) -> flatbuffers::WIPOffset<Type<'bldr>> {
     let mut builder = TypeBuilder::new(_fbb);
+    if let Some(x) = args.volume_precise { builder.add_volume_precise(x); }
+    if let Some(x) = args.radius_precise { builder.add_radius_precise(x); }
+    if let Some(x) = args.mass_precise { builder.add_mass_precise(x); }
+    if let Some(x) = args.capacity_precise { builder.add_capacity_precise(x); }
+    if let Some(x) = args.dogma_attributes_precise { builder.add_dogma_attributes_precise(x); }
     builder.add_variation_parent_type_id(args.variation_parent_type_id);
     if let Some(x) = args.mode_type_ids { builder.add_mode_type_ids(x); }
     if let Some(x) = args.fighter_abilities { builder.add_fighter_abilities(x); }
@@ -2234,6 +2372,41 @@ impl<'a> Type<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<i32>(Type::VT_VARIATION_PARENT_TYPE_ID, Some(0)).unwrap()}
   }
+  #[inline]
+  pub fn dogma_attributes_precise(&self) -> Option<flatbuffers::Vector<'a, TypeDogmaAttributePrecise>> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'a, TypeDogmaAttributePrecise>>>(Type::VT_DOGMA_ATTRIBUTES_PRECISE, None)}
+  }
+  #[inline]
+  pub fn capacity_precise(&self) -> Option<f64> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<f64>(Type::VT_CAPACITY_PRECISE, None)}
+  }
+  #[inline]
+  pub fn mass_precise(&self) -> Option<f64> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<f64>(Type::VT_MASS_PRECISE, None)}
+  }
+  #[inline]
+  pub fn radius_precise(&self) -> Option<f64> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<f64>(Type::VT_RADIUS_PRECISE, None)}
+  }
+  #[inline]
+  pub fn volume_precise(&self) -> Option<f64> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<f64>(Type::VT_VOLUME_PRECISE, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for Type<'_> {
@@ -2261,6 +2434,11 @@ impl flatbuffers::Verifiable for Type<'_> {
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, TypeFighterAbility>>>("fighter_abilities", Self::VT_FIGHTER_ABILITIES, false)?
      .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, i32>>>("mode_type_ids", Self::VT_MODE_TYPE_IDS, false)?
      .visit_field::<i32>("variation_parent_type_id", Self::VT_VARIATION_PARENT_TYPE_ID, false)?
+     .visit_field::<flatbuffers::ForwardsUOffset<flatbuffers::Vector<'_, TypeDogmaAttributePrecise>>>("dogma_attributes_precise", Self::VT_DOGMA_ATTRIBUTES_PRECISE, false)?
+     .visit_field::<f64>("capacity_precise", Self::VT_CAPACITY_PRECISE, false)?
+     .visit_field::<f64>("mass_precise", Self::VT_MASS_PRECISE, false)?
+     .visit_field::<f64>("radius_precise", Self::VT_RADIUS_PRECISE, false)?
+     .visit_field::<f64>("volume_precise", Self::VT_VOLUME_PRECISE, false)?
      .finish();
     Ok(())
   }
@@ -2284,6 +2462,11 @@ pub struct TypeArgs<'a> {
     pub fighter_abilities: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, TypeFighterAbility>>>,
     pub mode_type_ids: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, i32>>>,
     pub variation_parent_type_id: i32,
+    pub dogma_attributes_precise: Option<flatbuffers::WIPOffset<flatbuffers::Vector<'a, TypeDogmaAttributePrecise>>>,
+    pub capacity_precise: Option<f64>,
+    pub mass_precise: Option<f64>,
+    pub radius_precise: Option<f64>,
+    pub volume_precise: Option<f64>,
 }
 impl<'a> Default for TypeArgs<'a> {
   #[inline]
@@ -2307,6 +2490,11 @@ impl<'a> Default for TypeArgs<'a> {
       fighter_abilities: None,
       mode_type_ids: None,
       variation_parent_type_id: 0,
+      dogma_attributes_precise: None,
+      capacity_precise: None,
+      mass_precise: None,
+      radius_precise: None,
+      volume_precise: None,
     }
   }
 }
@@ -2389,6 +2577,26 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> TypeBuilder<'a, 'b, A> {
     self.fbb_.push_slot::<i32>(Type::VT_VARIATION_PARENT_TYPE_ID, variation_parent_type_id, 0);
   }
   #[inline]
+  pub fn add_dogma_attributes_precise(&mut self, dogma_attributes_precise: flatbuffers::WIPOffset<flatbuffers::Vector<'b , TypeDogmaAttributePrecise>>) {
+    self.fbb_.push_slot_always::<flatbuffers::WIPOffset<_>>(Type::VT_DOGMA_ATTRIBUTES_PRECISE, dogma_attributes_precise);
+  }
+  #[inline]
+  pub fn add_capacity_precise(&mut self, capacity_precise: f64) {
+    self.fbb_.push_slot_always::<f64>(Type::VT_CAPACITY_PRECISE, capacity_precise);
+  }
+  #[inline]
+  pub fn add_mass_precise(&mut self, mass_precise: f64) {
+    self.fbb_.push_slot_always::<f64>(Type::VT_MASS_PRECISE, mass_precise);
+  }
+  #[inline]
+  pub fn add_radius_precise(&mut self, radius_precise: f64) {
+    self.fbb_.push_slot_always::<f64>(Type::VT_RADIUS_PRECISE, radius_precise);
+  }
+  #[inline]
+  pub fn add_volume_precise(&mut self, volume_precise: f64) {
+    self.fbb_.push_slot_always::<f64>(Type::VT_VOLUME_PRECISE, volume_precise);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> TypeBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     TypeBuilder {
@@ -2425,6 +2633,11 @@ impl core::fmt::Debug for Type<'_> {
       ds.field("fighter_abilities", &self.fighter_abilities());
       ds.field("mode_type_ids", &self.mode_type_ids());
       ds.field("variation_parent_type_id", &self.variation_parent_type_id());
+      ds.field("dogma_attributes_precise", &self.dogma_attributes_precise());
+      ds.field("capacity_precise", &self.capacity_precise());
+      ds.field("mass_precise", &self.mass_precise());
+      ds.field("radius_precise", &self.radius_precise());
+      ds.field("volume_precise", &self.volume_precise());
       ds.finish()
   }
 }
@@ -3200,6 +3413,7 @@ impl<'a> DogmaAttribute<'a> {
   pub const VT_MAX_ATTRIBUTE_ID: flatbuffers::VOffsetT = 22;
   pub const VT_CATEGORY_ID: flatbuffers::VOffsetT = 24;
   pub const VT_ICON_ID: flatbuffers::VOffsetT = 26;
+  pub const VT_DEFAULT_VALUE_PRECISE: flatbuffers::VOffsetT = 28;
 
   #[inline]
   pub unsafe fn init_from_table(table: flatbuffers::Table<'a>) -> Self {
@@ -3211,6 +3425,7 @@ impl<'a> DogmaAttribute<'a> {
     args: &'args DogmaAttributeArgs<'args>
   ) -> flatbuffers::WIPOffset<DogmaAttribute<'bldr>> {
     let mut builder = DogmaAttributeBuilder::new(_fbb);
+    if let Some(x) = args.default_value_precise { builder.add_default_value_precise(x); }
     builder.add_icon_id(args.icon_id);
     builder.add_category_id(args.category_id);
     builder.add_max_attribute_id(args.max_attribute_id);
@@ -3321,6 +3536,13 @@ impl<'a> DogmaAttribute<'a> {
     // which contains a valid value in this slot
     unsafe { self._tab.get::<i32>(DogmaAttribute::VT_ICON_ID, Some(0)).unwrap()}
   }
+  #[inline]
+  pub fn default_value_precise(&self) -> Option<f64> {
+    // Safety:
+    // Created from valid Table for this object
+    // which contains a valid value in this slot
+    unsafe { self._tab.get::<f64>(DogmaAttribute::VT_DEFAULT_VALUE_PRECISE, None)}
+  }
 }
 
 impl flatbuffers::Verifiable for DogmaAttribute<'_> {
@@ -3342,6 +3564,7 @@ impl flatbuffers::Verifiable for DogmaAttribute<'_> {
      .visit_field::<i32>("max_attribute_id", Self::VT_MAX_ATTRIBUTE_ID, false)?
      .visit_field::<i32>("category_id", Self::VT_CATEGORY_ID, false)?
      .visit_field::<i32>("icon_id", Self::VT_ICON_ID, false)?
+     .visit_field::<f64>("default_value_precise", Self::VT_DEFAULT_VALUE_PRECISE, false)?
      .finish();
     Ok(())
   }
@@ -3359,6 +3582,7 @@ pub struct DogmaAttributeArgs<'a> {
     pub max_attribute_id: i32,
     pub category_id: i32,
     pub icon_id: i32,
+    pub default_value_precise: Option<f64>,
 }
 impl<'a> Default for DogmaAttributeArgs<'a> {
   #[inline]
@@ -3376,6 +3600,7 @@ impl<'a> Default for DogmaAttributeArgs<'a> {
       max_attribute_id: 0,
       category_id: 0,
       icon_id: 0,
+      default_value_precise: None,
     }
   }
 }
@@ -3434,6 +3659,10 @@ impl<'a: 'b, 'b, A: flatbuffers::Allocator + 'a> DogmaAttributeBuilder<'a, 'b, A
     self.fbb_.push_slot::<i32>(DogmaAttribute::VT_ICON_ID, icon_id, 0);
   }
   #[inline]
+  pub fn add_default_value_precise(&mut self, default_value_precise: f64) {
+    self.fbb_.push_slot_always::<f64>(DogmaAttribute::VT_DEFAULT_VALUE_PRECISE, default_value_precise);
+  }
+  #[inline]
   pub fn new(_fbb: &'b mut flatbuffers::FlatBufferBuilder<'a, A>) -> DogmaAttributeBuilder<'a, 'b, A> {
     let start = _fbb.start_table();
     DogmaAttributeBuilder {
@@ -3464,6 +3693,7 @@ impl core::fmt::Debug for DogmaAttribute<'_> {
       ds.field("max_attribute_id", &self.max_attribute_id());
       ds.field("category_id", &self.category_id());
       ds.field("icon_id", &self.icon_id());
+      ds.field("default_value_precise", &self.default_value_precise());
       ds.finish()
   }
 }

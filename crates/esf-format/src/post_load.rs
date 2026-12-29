@@ -1,7 +1,7 @@
 //! Sets up a loaded fit the way EVE does on import.
 
 use crate::esf::lookup::Lookup;
-use esf_data::{Info, InfoEsf, sde_decimal};
+use esf_data::{Info, InfoEsf};
 use esf_dogma_engine::{
     Calculation, Fit, GroupLimit, ItemResult, Options, Resource, Rule, Slot, State, calculate,
 };
@@ -142,11 +142,8 @@ fn base_value(info: &impl Info, type_id: i32, name: &str) -> f64 {
     let Some(attribute_id) = info.attribute_name_to_id(name) else {
         return 0.0;
     };
-    info.get_dogma_attributes(type_id)
-        .into_iter()
-        .flatten()
-        .find(|attribute| attribute.attribute_id() == attribute_id)
-        .map_or(0.0, |attribute| sde_decimal(attribute.value()))
+    info.get_dogma_attribute_value(type_id, attribute_id)
+        .unwrap_or(0.0)
 }
 
 fn in_rack(slot: Slot) -> bool {

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use esf_data::{Info, InfoName, InfoNameSde, Names, Sde, fold_case, sde_decimal};
+use esf_data::{Info, InfoName, InfoNameSde, Names, Sde, fold_case};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -317,21 +317,12 @@ impl Game {
 
     /// The value an attribute of a type starts with, before anything modifies it.
     pub(crate) fn base_value(&self, type_id: i32, attribute_id: i32) -> Option<f64> {
-        self.sde
-            .get_dogma_attributes(type_id)?
-            .iter()
-            .find(|attribute| attribute.attribute_id() == attribute_id)
-            .map(|attribute| sde_decimal(attribute.value()))
+        self.sde.get_dogma_attribute_value(type_id, attribute_id)
     }
 
     /// Every attribute of a type, as it starts.
     pub(crate) fn info_attributes(&self, type_id: i32) -> Vec<(i32, f64)> {
-        self.sde
-            .get_dogma_attributes(type_id)
-            .into_iter()
-            .flatten()
-            .map(|attribute| (attribute.attribute_id(), sde_decimal(attribute.value())))
-            .collect()
+        self.sde.dogma_attribute_values(type_id).collect()
     }
 
     /// A value as EVE shows it, with its unit.

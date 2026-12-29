@@ -81,7 +81,7 @@ impl IdIndex {
 }
 
 /// The lowest major version of `sde.dat` this crate reads.
-pub const MIN_SDE_VERSION: i32 = 15;
+pub const MIN_SDE_VERSION: i32 = 16;
 
 /// Reader for `sde.dat`, everything needed to calculate a fit.
 ///
