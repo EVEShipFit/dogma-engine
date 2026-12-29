@@ -9,7 +9,7 @@ mod fighter;
 impl Item {
     pub fn add_attribute(&mut self, attribute_id: i32, base_value: f64, value: f64) {
         let attribute = Attribute::new(base_value);
-        attribute.value.set(Some(value));
+        attribute.set_value(value);
         self.attributes.insert(attribute_id, attribute);
     }
 }

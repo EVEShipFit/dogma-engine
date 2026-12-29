@@ -132,7 +132,7 @@ fn is_hardener(info: &impl Info, item: &Item, ids: &Ids) -> bool {
         && ids
             .resonance
             .iter()
-            .all(|attribute_id| item.attributes.contains_key(attribute_id))
+            .all(|&attribute_id| item.attributes.contains_key(attribute_id))
         && info
             .get_dogma_effects(item.type_id)
             .into_iter()
@@ -160,12 +160,12 @@ fn ship_resonances(
  * ones. Nothing else has been calculated off them yet, so they are all that
  * has to go. */
 fn set_resonances(objects: &Objects, ids: &Ids, hardener: &Item, resonances: &[f64; 4]) {
-    for (attribute_id, resonance) in ids.resonance.iter().zip(resonances) {
+    for (&attribute_id, &resonance) in ids.resonance.iter().zip(resonances) {
         if let Some(attribute) = hardener.attributes.get(attribute_id) {
-            attribute.value.set(Some(*resonance));
+            attribute.set_value(resonance);
         }
         if let Some(attribute) = objects.ship.attributes.get(attribute_id) {
-            attribute.value.set(None);
+            attribute.clear_value();
         }
     }
 }

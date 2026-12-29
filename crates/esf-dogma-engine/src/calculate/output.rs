@@ -137,47 +137,55 @@ impl SourceRef {
             Object::Ship => SourceRef::Ship,
             Object::Mode => SourceRef::Mode,
             Object::Char => SourceRef::Character,
-            Object::Item(index) => SourceRef::Item { index },
-            Object::Charge(index) => SourceRef::Charge { index },
+            Object::Item(index) => SourceRef::Item {
+                index: index as usize,
+            },
+            Object::Charge(index) => SourceRef::Charge {
+                index: index as usize,
+            },
             Object::Skill(_) => SourceRef::Skill { type_id },
-            Object::Projected(index) => SourceRef::Projected { index },
+            Object::Projected(index) => SourceRef::Projected {
+                index: index as usize,
+            },
         }
     }
 }
 
 impl ItemResult {
-    fn new(item: &Item) -> ItemResult {
+    fn new(item: Item) -> ItemResult {
         ItemResult {
             attributes: item
                 .attributes
-                .iter()
+                .into_iter()
                 .map(|(attribute_id, attribute)| {
-                    let value = AttributeValue {
-                        base: attribute.base_value,
-                        value: attribute.value.get().unwrap_or(attribute.base_value),
-                        sources: attribute.sources.borrow().clone(),
-                    };
-                    (*attribute_id, value)
+                    let base = attribute.base_value;
+                    let value = attribute.value().unwrap_or(base);
+                    let sources = attribute.take_sources();
+                    (
+                        attribute_id,
+                        AttributeValue {
+                            base,
+                            value,
+                            sources,
+                        },
+                    )
                 })
                 .collect(),
             state: item.state.into(),
             max_state: item.max_state.into(),
-            charge: item
-                .charge
-                .as_deref()
-                .map(|charge| Box::new(ItemResult::new(charge))),
+            charge: item.charge.map(|charge| Box::new(ItemResult::new(*charge))),
         }
     }
 }
 
 impl Calculation {
-    pub(super) fn new(objects: &Objects, outgoing: Projection) -> Calculation {
+    pub(super) fn new(objects: Objects, outgoing: Projection) -> Calculation {
         Calculation {
-            ship: ItemResult::new(&objects.ship),
-            mode: objects.mode.as_ref().map(ItemResult::new),
-            items: objects.items.iter().map(ItemResult::new).collect(),
-            character: ItemResult::new(&objects.char),
-            buffs: objects.buffs.clone(),
+            ship: ItemResult::new(objects.ship),
+            mode: objects.mode.map(ItemResult::new),
+            items: objects.items.into_iter().map(ItemResult::new).collect(),
+            character: ItemResult::new(objects.char),
+            buffs: objects.buffs,
             outgoing,
             violations: None,
         }

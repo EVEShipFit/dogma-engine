@@ -283,11 +283,11 @@ impl Attribute {
         owner: &Item,
         attribute_id: i32,
     ) -> f64 {
-        if let Some(value) = self.value.get() {
+        if let Some(value) = self.value() {
             return value;
         }
         /* A modifier that reads the attribute it changes gets its base value. */
-        self.value.set(Some(self.base_value));
+        self.set_value(self.base_value);
 
         /* An attribute can name two others as its cap and its floor, both read
          * off the same item. Both clamp the base value before modifiers run and
@@ -320,7 +320,7 @@ impl Attribute {
             if ATTRIBUTE_ROUND_TWO_DECIMALS.contains(&attribute_id) {
                 current_value = round_two_decimals(current_value);
             }
-            self.value.set(Some(current_value));
+            self.set_value(current_value);
             return current_value;
         }
 
@@ -371,7 +371,12 @@ impl Attribute {
                         let value = item.calculated_value(info, objects, attribute_id);
                         let value = match effect.resistance {
                             Some(resistance_id) => {
-                                value * objects.ship.calculated_value(info, objects, resistance_id)
+                                value
+                                    * objects.ship.calculated_value(
+                                        info,
+                                        objects,
+                                        resistance_id.get(),
+                                    )
                             }
                             None => value,
                         };
@@ -588,9 +593,9 @@ impl Attribute {
             current_value = round_two_decimals(current_value);
         }
 
-        self.value.set(Some(current_value));
+        self.set_value(current_value);
         if objects.sources {
-            self.sources.replace(sources);
+            self.set_sources(sources);
         }
         current_value
     }
@@ -600,7 +605,7 @@ impl Item {
     /* Force an attribute, calculating it when pass 3 has not reached it yet,
      * and fall back to what the SDE says an attribute starts at. */
     fn calculated_value(&self, info: &impl Info, objects: &Objects, attribute_id: i32) -> f64 {
-        match self.attributes.get(&attribute_id) {
+        match self.attributes.get(attribute_id) {
             Some(attribute) => attribute.calculate_value(info, objects, self, attribute_id),
             None => info
                 .get_dogma_attribute(attribute_id)
@@ -609,8 +614,8 @@ impl Item {
     }
 
     fn calculate_values(&self, info: &impl Info, objects: &Objects) {
-        for (attribute_id, attribute) in &self.attributes {
-            attribute.calculate_value(info, objects, self, *attribute_id);
+        for (attribute_id, attribute) in self.attributes.iter() {
+            attribute.calculate_value(info, objects, self, attribute_id);
         }
     }
 }

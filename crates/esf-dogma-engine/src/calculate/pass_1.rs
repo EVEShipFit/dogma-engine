@@ -20,8 +20,8 @@ impl Item {
 
     /* What pass 3 worked out, or the base value until it has run. */
     pub(super) fn value_of(&self, attribute_id: i32) -> f64 {
-        self.attributes.get(&attribute_id).map_or(0.0, |attribute| {
-            attribute.value.get().unwrap_or(attribute.base_value)
+        self.attributes.get(attribute_id).map_or(0.0, |attribute| {
+            attribute.value().unwrap_or(attribute.base_value)
         })
     }
 
@@ -60,7 +60,7 @@ impl Item {
             self.set_dogma_attributes_from_type(base);
         }
         for attribute_id in ATTRIBUTE_SKILLS.into_iter().chain(ATTRIBUTE_SKILL_LEVELS) {
-            self.attributes.remove(&attribute_id);
+            self.attributes.remove(attribute_id);
         }
         if let Some(r#type) = r#type {
             self.set_attributes_from_type(r#type);
@@ -73,6 +73,7 @@ impl Item {
 
     fn set_dogma_attributes_from_type(&mut self, r#type: eve::Type<'_>) {
         if let Some(dogma_attributes) = r#type.dogma_attributes() {
+            self.attributes.reserve(dogma_attributes.len() + 4);
             for dogma_attribute in dogma_attributes {
                 self.set_attribute(
                     dogma_attribute.attribute_id(),
@@ -151,7 +152,7 @@ impl PassOne {
         if objects
             .ship
             .attributes
-            .contains_key(&ATTRIBUTE_PILOT_SECURITY_STATUS_ID)
+            .contains_key(ATTRIBUTE_PILOT_SECURITY_STATUS_ID)
         {
             objects.ship.set_attribute(
                 ATTRIBUTE_PILOT_SECURITY_STATUS_ID,
@@ -208,6 +209,7 @@ impl PassOne {
         }
         objects.buffs = resolve(info, &buffs);
 
+        objects.skills.reserve(fit.character.skills.len());
         for (skill_id, skill_level) in &fit.character.skills {
             let Some(r#type) = info.get_type(*skill_id) else {
                 continue;
@@ -257,7 +259,7 @@ impl PassOne {
                 }
 
                 let system_modifier = attr_system_modifier_id
-                    .and_then(|attribute_id| item.attributes.get(&attribute_id))
+                    .and_then(|attribute_id| item.attributes.get(attribute_id))
                     .map(|attribute| attribute.base_value);
                 if let (Some(modifier), Some(attribute_id)) =
                     (system_modifier, attr_security_modifier_id)

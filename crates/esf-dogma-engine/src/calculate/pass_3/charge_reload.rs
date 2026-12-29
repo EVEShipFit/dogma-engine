@@ -35,8 +35,8 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
 
         if !item
             .attributes
-            .get(&ATTRIBUTE_CAPACITY_ID)
-            .is_some_and(|attribute| attribute.owned)
+            .get(ATTRIBUTE_CAPACITY_ID)
+            .is_some_and(|attribute| attribute.is_owned())
         {
             continue;
         }
@@ -52,7 +52,7 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
         pin(item, attr_charge_amount, charges);
 
         let charge_rate = attr_charge_rate
-            .filter(|id| item.attributes.contains_key(id))
+            .filter(|&id| item.attributes.contains_key(id))
             .map(|id| item.calculated_value(info, objects, id));
         let cycles = match charge_rate {
             Some(rate) if rate.is_finite() && rate > 0.0 => (charges / rate).floor(),
@@ -67,13 +67,13 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
             }
         } else if item.state.is_active()
             && let Some(reload_time_id) = attr_reload_time
-            && item.attributes.contains_key(&reload_time_id)
-            && attr_speed_of_reload.is_some_and(|id| item.attributes.contains_key(&id))
+            && item.attributes.contains_key(reload_time_id)
+            && attr_speed_of_reload.is_some_and(|id| item.attributes.contains_key(id))
         {
             let reload_time = item.calculated_value(info, objects, reload_time_id);
             if reload_time.is_finite() && reload_time >= 0.0 {
                 let reactivation_delay = attr_reactivation_delay
-                    .filter(|id| item.attributes.contains_key(id))
+                    .filter(|&id| item.attributes.contains_key(id))
                     .map(|id| item.calculated_value(info, objects, id))
                     .filter(|delay| delay.is_finite());
                 let delay = match reactivation_delay {
@@ -87,8 +87,8 @@ pub fn calculate(info: &impl Info, objects: &Objects) {
 }
 
 fn pin(item: &Item, attribute_id: Option<i32>, value: f64) {
-    if let Some(attribute) = attribute_id.and_then(|id| item.attributes.get(&id)) {
-        attribute.value.set(Some(value));
+    if let Some(attribute) = attribute_id.and_then(|id| item.attributes.get(id)) {
+        attribute.set_value(value);
     }
 }
 
