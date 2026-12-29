@@ -1,6 +1,7 @@
 //! Duplicate modifiers from the same source attribute and operator on the same
-//! target attribute apply only once, while modifiers from distinct sources
-//! still combine normally.
+//! target attribute apply only once for ships, modules, rigs, and projected
+//! effects, while skill and implant modifiers with distinct target selectors
+//! (such as different required skills) apply independently.
 
 use esf_dogma_engine::Security;
 
@@ -36,6 +37,20 @@ Standup Point Defense Battery II !on
 Upwell M2RO Outpost Rig
 "#;
 
+/* Poteque 'Prospector' Environmental Analysis EY-1005 has two separate
+ * LocationRequiredSkillModifier effects (Archaeology and Hacking) reading the
+ * same virusCoherenceBonus (+5) and accessDifficultyBonusModifier (+5%).
+ * Because implant modifiers with different target selectors apply
+ * independently, both apply to a dual-skill Zeugma Integrated Analyzer:
+ * virusCoherence is 30 + 50 + 50 + 5 + 5 = 140 (not 135). */
+const IMPLANT_DUAL_SKILL_ANALYZER: &str = r#"%esf/1
+Heron "Implant dual-skill analyzer"
+
+Zeugma Integrated Analyzer !on
+
+Poteque 'Prospector' Environmental Analysis EY-1005
+"#;
+
 regression! {
     dual_skill_analyzer_skills_0 = DUAL_SKILL_ANALYZER, skills: all(0);
     dual_skill_analyzer_skills_5 = DUAL_SKILL_ANALYZER, skills: all(5);
@@ -45,4 +60,5 @@ regression! {
     outpost_rig = OUTPOST_RIG, skills: all(0), edit: |fit| {
         fit.environment.security = Security::NullSec;
     };
+    implant_dual_skill_analyzer_skills_5 = IMPLANT_DUAL_SKILL_ANALYZER, skills: all(5);
 }
