@@ -7,19 +7,22 @@ use super::super::item::{EffectOperator, Item, Origin};
 const EFFECT_POWER_BOOSTER: i32 = 48;
 /* Margin below peak recharge where discrete module ticks can still drain the capacitor dry. */
 const SIMULATE_PEAK_DELTA_PERCENTAGE: f64 = 5.0;
+/* EVE's simulation clock ticks at 100 ns (10,000 ticks per millisecond). */
+const TICKS_PER_MS: f64 = 10_000.0;
+const TICKS_PER_SECOND: u64 = 10_000_000;
 /* A near-peak fit that survives a full hour of discrete ticks is treated as stable. */
-const CAP_STABLE_TIME_MS: f64 = 3_600_000.0;
+const CAP_STABLE_TIME_TICKS: u64 = 3_600 * TICKS_PER_SECOND;
 
 struct Reload {
     max_charges: u64,
-    reload_time: f64,
+    reload_time: u64,
     cycles_since_reload: u64,
 }
 
 struct Module {
     capacitor_need: f64,
-    duration: f64,
-    time_next: f64,
+    duration: u64,
+    time_next: u64,
     reload: Option<Reload>,
 }
 
@@ -109,7 +112,7 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
         return;
     };
 
-    let mut depletes_in = -1000.0;
+    let mut depletes_in = -1.0;
 
     let peak_delta_percentage = value_of(
         &objects.ship,
@@ -152,7 +155,12 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                 continue;
             };
 
-            if duration <= 0.0 {
+            if duration.is_nan() {
+                continue;
+            }
+
+            let duration_ticks = (duration * TICKS_PER_MS) as u64;
+            if duration_ticks == 0 {
                 instant |= capacitor_peak_load > 0.0;
                 continue;
             }
@@ -179,8 +187,10 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
                     && max_charges.is_finite()
                     && max_charges >= 1.0
                 {
-                    let reload_time = value_of(item, attr_reload_time_id).unwrap_or(0.0);
-                    let reload = (reload_time.is_finite() && reload_time > 0.0).then_some(Reload {
+                    let reload_time = value_of(item, attr_reload_time_id)
+                        .filter(|time| time.is_finite() && *time > 0.0)
+                        .map_or(0, |time| (time * TICKS_PER_MS) as u64);
+                    let reload = (reload_time > 0).then_some(Reload {
                         max_charges: max_charges as u64,
                         reload_time,
                         cycles_since_reload: 0,
@@ -188,8 +198,8 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
 
                     modules.push(Module {
                         capacitor_need: -injection * item.quantity as f64,
-                        duration,
-                        time_next: 0.0,
+                        duration: duration_ticks,
+                        time_next: 0,
                         reload,
                     });
                 }
@@ -207,8 +217,8 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
 
             modules.push(Module {
                 capacitor_need: per_cycle_need * item.quantity as f64,
-                duration,
-                time_next: 0.0,
+                duration: duration_ticks,
+                time_next: 0,
                 reload: None,
             });
         }
@@ -228,55 +238,58 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
         } else if !modules.is_empty() || projected_load > 0.0 {
             let capacitor_capacity = attr_capacitor_capacity.value().unwrap();
             let recharge_rate = attr_recharge_rate.value().unwrap();
+            let tau = recharge_rate * (TICKS_PER_MS / 5.0);
 
             let mut capacitor = capacitor_capacity;
-            let mut time_last = 0.0;
-            let mut time_next = 0.0;
+            let mut time_last: u64 = 0;
+            let mut time_next: u64 = 0;
 
             let horizon = match near_peak {
-                true => CAP_STABLE_TIME_MS,
-                false => f64::INFINITY,
+                true => CAP_STABLE_TIME_TICKS,
+                false => u64::MAX,
             };
 
             /* Simulate the capacitor to find out when it depletes. */
             while capacitor > 0.0 && time_next < horizon {
                 if time_next > time_last {
+                    let elapsed_ticks = (time_next - time_last) as f64;
                     if capacitor < capacitor_capacity {
                         capacitor = (1.0
                             + (f64::sqrt(capacitor / capacitor_capacity) - 1.0)
-                                * f64::exp(5.0 * (time_last - time_next) / recharge_rate))
+                                * f64::exp(-elapsed_ticks / tau))
                         .powi(2)
                             * capacitor_capacity;
                     }
                     if projected_load != 0.0 {
-                        capacitor -= projected_load * (time_next - time_last) / 1000.0;
+                        capacitor -= projected_load * elapsed_ticks / TICKS_PER_SECOND as f64;
                     }
                 }
 
                 time_last = time_next;
-                time_next = f64::INFINITY;
+                time_next = u64::MAX;
 
                 for module in &mut modules {
                     if module.time_next <= time_last {
                         capacitor -= module.capacitor_need;
-                        module.time_next += module.duration;
+                        module.time_next = module.time_next.saturating_add(module.duration);
                         if let Some(reload) = &mut module.reload {
                             reload.cycles_since_reload += 1;
                             if reload.cycles_since_reload >= reload.max_charges {
-                                module.time_next += reload.reload_time;
+                                module.time_next =
+                                    module.time_next.saturating_add(reload.reload_time);
                                 reload.cycles_since_reload = 0;
                             }
                         }
                     }
 
                     /* Find the next module that would use capacitor. */
-                    time_next = f64::min(time_next, module.time_next);
+                    time_next = time_next.min(module.time_next);
                 }
 
                 /* Without a module to tick the clock, step a second at a
                  * time so a drain from outside still gets simulated. */
-                if !time_next.is_finite() {
-                    time_next = time_last + 1000.0;
+                if time_next == u64::MAX && projected_load > 0.0 {
+                    time_next = time_last.saturating_add(TICKS_PER_SECOND);
                 }
 
                 /* Clamped after the whole step, so module order does not matter. */
@@ -286,14 +299,14 @@ pub fn attribute_capacitor_depletes_in(info: &impl Info, objects: &mut Objects) 
             }
 
             if capacitor <= 0.0 {
-                depletes_in = time_last;
+                depletes_in = time_last as f64 / TICKS_PER_SECOND as f64;
             }
         }
     }
 
     objects
         .ship
-        .add_attribute(attr_capacitor_depletes_in_id, 0.0, depletes_in / 1000.0);
+        .add_attribute(attr_capacitor_depletes_in_id, 0.0, depletes_in);
 }
 
 pub fn attribute_capacitor_stable_percentage(info: &impl Info, objects: &mut Objects) {
