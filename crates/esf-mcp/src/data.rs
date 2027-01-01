@@ -136,6 +136,11 @@ fn parse_version(version: &str) -> Option<(u64, u64, u64)> {
 
 fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .provider(ureq::tls::TlsProvider::NativeTls)
+                .build(),
+        )
         .timeout_global(Some(timeout))
         .build()
         .into()

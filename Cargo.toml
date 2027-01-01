@@ -40,7 +40,7 @@ strum_macros = "0.28"
 tar = "0.4"
 tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "io-std"] }
 tsify = { version = "0.5.8", default-features = false, features = ["js"] }
-ureq = "3.5"
+ureq = { version = "3.5", default-features = false, features = ["native-tls", "gzip"] }
 wasm-bindgen = "0.2"
 
 # WASM is shipped over the wire, so it trades speed for size.
