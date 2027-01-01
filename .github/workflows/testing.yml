@@ -55,7 +55,7 @@ jobs:
     - name: Install flatc
       # Keep in sync with the flatbuffers version in Cargo.toml.
       run: |
-        curl -sSfL -o /tmp/flatc.zip https://github.com/google/flatbuffers/releases/download/v25.2.10/Linux.flatc.binary.g++-13.zip
+        curl -sSfL -o /tmp/flatc.zip https://github.com/google/flatbuffers/releases/download/v26.12.11/Linux.flatc.binary.g++-13.zip
         sudo unzip -o /tmp/flatc.zip -d /usr/local/bin
         flatc --version
 
